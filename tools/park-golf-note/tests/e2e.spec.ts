@@ -380,6 +380,274 @@ test('copies the round when the browser cannot share', async ({ page, context })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('1번: 3타 (E) · 1홀');
 });
 
+/** Everything the scorer taps on a hole: the par choice, each player's row and penalty, and every key. */
+const holeControls = ['.par-pick button', '#players .player-pick', '#players .penalty', '#keypad .key'];
+
+async function boxes(page: Page, selector: string) {
+  return Promise.all((await page.locator(selector).all()).map(async (el) => (await el.boundingBox())!));
+}
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 600 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('enters four players by touch with the hole card and the hole bar on one screen', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: '4명', exact: true }).tap();
+    await page.locator('#next-hole').tap();
+    await expect(page.locator('#hole-title')).toHaveText('A코스 2번 홀');
+    const summary = (await page.locator('.summary').boundingBox())!;
+    const bar = (await page.locator('.hole-move').boundingBox())!;
+    expect(bar.y + bar.height).toBeCloseTo(600, 0);
+    for (const selector of holeControls) {
+      for (const box of await boxes(page, selector)) {
+        expect(box.y, selector).toBeGreaterThanOrEqual(summary.y + summary.height);
+        expect(box.y + box.height, selector).toBeLessThanOrEqual(bar.y);
+        expect(box.height, selector).toBeGreaterThanOrEqual(48);
+        expect(box.width, selector).toBeGreaterThanOrEqual(44);
+      }
+    }
+    for (const shots of [3, 4, 2, 5]) await page.getByRole('button', { name: `${shots}타`, exact: true }).tap();
+    await expect(page.locator('#pad-label')).toHaveText('고칠 사람을 누르세요');
+    await expect(total(page, 3)).toHaveText('5');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+
+  test('keeps the end of the page clear of the hole bar', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const bar = (await page.locator('.hole-move').boundingBox())!;
+    const button = (await page.locator('#new-round').boundingBox())!;
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+  });
+
+  test('fits a 320px screen with keys still large enough to tap', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/');
+    await page.getByRole('button', { name: '4명', exact: true }).tap();
+    await page.getByRole('button', { name: '36홀', exact: true }).tap();
+    await page.getByRole('button', { name: '3타', exact: true }).tap();
+    for (const selector of holeControls) {
+      for (const box of await boxes(page, selector)) {
+        expect(box.height, selector).toBeGreaterThanOrEqual(44);
+        expect(box.width, selector).toBeGreaterThanOrEqual(44);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+});
+
+for (const [width, height] of [[375, 553], [390, 664]]) {
+  test.describe(`on a short phone screen ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    test('shows the whole hole card for four players between the summary and the hole bar after moving holes', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: '4명', exact: true }).tap();
+      await page.locator('#next-hole').tap();
+      await expect(page.locator('#hole-title')).toHaveText('A코스 2번 홀');
+      const summary = (await page.locator('.summary').boundingBox())!;
+      const bar = (await page.locator('.hole-move').boundingBox())!;
+      const below = summary.y + summary.height;
+      expect((await page.locator('#hole-title').boundingBox())!.y).toBeGreaterThanOrEqual(below);
+      for (const selector of holeControls) {
+        for (const box of await boxes(page, selector)) {
+          expect(box.y, selector).toBeGreaterThanOrEqual(below);
+          expect(box.y + box.height, selector).toBeLessThanOrEqual(bar.y);
+          expect(box.height, selector).toBeGreaterThanOrEqual(48);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+
+    test('keeps the link back to the site visible but away from the top edge', async ({ page }) => {
+      await page.goto('/');
+      const home = page.locator('a.home-link');
+      await expect(home).toBeVisible();
+      const box = (await home.boundingBox())!;
+      const header = (await page.locator('header.top').boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(16);
+      // Sits low in the header, not in the top corner, with small text.
+      expect(box.y + box.height / 2).toBeGreaterThan(header.y + header.height / 2 + 4);
+      expect(await home.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(12);
+    });
+  });
+}
+
+test('uses buttons at least 56px tall on a regular phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '2명', exact: true }).click();
+  for (const selector of ['#players .player-pick', '#players .penalty', '#keypad .key', '#player-count .btn', '#course-count .btn', '.hole-move .btn']) {
+    for (const box of await boxes(page, selector)) expect(box.height, selector).toBeGreaterThanOrEqual(56);
+  }
+  for (const box of await boxes(page, '.par-pick button')) expect(box.height).toBeGreaterThanOrEqual(48);
+});
+
+test('scrolls a hole card to just below the summary, whatever its height', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto('/');
+  const padding = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+  const summary = (await page.locator('.summary').boundingBox())!;
+  expect(padding).toBeGreaterThanOrEqual(summary.height);
+  expect(padding).toBeLessThanOrEqual(summary.height + 8);
+});
+
+test('labels are large and dark enough to read in sunlight', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '2명', exact: true }).click();
+  await key(page, 3);
+  await row(page, 1).locator('.penalty').click();
+  await key(page, 1);
+  const checks = await page.evaluate(() => {
+    const rgb = (s: string) => s.match(/[\d.]+/g)!.map(Number);
+    const lum = (s: string) => {
+      const [r, g, b] = rgb(s).slice(0, 3).map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const background = (el: Element | null): string => {
+      while (el) {
+        const bg = getComputedStyle(el).backgroundColor;
+        if (rgb(bg)[3] !== 0) return bg;
+        el = el.parentElement;
+      }
+      return 'rgb(255, 255, 255)';
+    };
+    const selectors = [
+      '.stat .label', '.tab-no', '.player-name', '.player-detail', '.player-score', '.penalty', '.pad-label', '#keypad .key:not(:disabled)',
+      '.tee-order', '.hint', '.choice legend', '.scorecard th[scope="row"]', '.scorecard .mark', '.analysis th[scope="row"]', '.analysis td',
+      '.ranking li', '.insights li', '#save-state', '.course-chip', '.tab-course',
+    ];
+    return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => {
+      const style = getComputedStyle(el);
+      const [a, b] = [lum(style.color), lum(background(el))].sort((x, y) => y - x);
+      return { selector, size: parseFloat(style.fontSize), contrast: (a + 0.05) / (b + 0.05) };
+    }));
+  });
+  expect(checks.length).toBeGreaterThan(30);
+  for (const { selector, size, contrast } of checks) {
+    expect(size, selector).toBeGreaterThanOrEqual(15);
+    expect(contrast, selector).toBeGreaterThanOrEqual(7);
+  }
+});
+
+test('makes usable keys clearly stronger than disabled ones', async ({ page }) => {
+  await page.goto('/');
+  const look = (selector: string) => page.locator(selector).first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { opacity: Number(s.opacity), color: s.color };
+  });
+  const on = await look('#keypad .key[data-shots]');
+  await key(page, 3);
+  const off = await look('#keypad .key[data-shots]');
+  expect(on.opacity).toBe(1);
+  expect(off.opacity).toBeLessThanOrEqual(0.5);
+  expect(on.color).not.toBe(off.color);
+});
+
+test('keeps the screen on while recording when the browser allows it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { wakeRequests: string[] };
+    w.wakeRequests = [];
+    Object.defineProperty(Navigator.prototype, 'wakeLock', {
+      configurable: true,
+      value: { request: async (type: string) => { w.wakeRequests.push(type); return { released: false, release: async () => {}, addEventListener() {} }; } },
+    });
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { wakeRequests: string[] }).wakeRequests)).toEqual(['screen']);
+});
+
+test('works without errors when screen wake is missing or refused', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, value: undefined });
+  });
+  await page.goto('/');
+  await key(page, 3);
+  await expect(total(page, 0)).toHaveText('3');
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'wakeLock', {
+      configurable: true,
+      value: { request: async () => { throw new DOMException('no', 'NotAllowedError'); } },
+    });
+  });
+  await page.reload();
+  await expect(total(page, 0)).toHaveText('3');
+});
+
+test('can be added to the home screen', async ({ page, request }) => {
+  await page.goto('/');
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(href).toBe('./manifest.webmanifest');
+  const manifest = await (await request.get(href!)).json();
+  expect(manifest).toMatchObject({ name: '파크골프 노트', short_name: '파크골프 노트', lang: 'ko', start_url: './', scope: './', display: 'standalone' });
+  for (const icon of [...manifest.icons.map((i: { src: string }) => i.src), 'apple-touch-icon.png']) {
+    const response = await request.get(icon);
+    expect(response.status(), icon).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/png');
+  }
+});
+
+test('opens and records offline after the first visit', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#hole-title')).toHaveText('A코스 1번 홀');
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.summary')!).position)).toBe('sticky');
+  await key(page, 3);
+  await expect(total(page, 0)).toHaveText('3');
+  await context.setOffline(false);
+});
+
+test('precaches every built file under the tool path', async ({ request }) => {
+  const source = await (await request.get('sw.js')).text();
+  for (const file of ['index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+    expect(source).toContain(`"${file}"`);
+  }
+  expect(source).toMatch(/"assets\/[^"]+\.js"/);
+  expect(source).toMatch(/"assets\/[^"]+\.css"/);
+  expect(source).not.toMatch(/"\//);
+  expect(source).toMatch(/park-golf-note-[0-9a-f]{12}/);
+});
+
+test('offers to reopen when a new version is waiting', async ({ page }) => {
+  // The next deploy is the same ./sw.js URL with different bytes, as on GitHub Pages. The preview
+  // server reads dist/ from disk and the browser cannot be intercepted for its worker fetch, so the
+  // built file is changed in place and restored afterwards.
+  const swPath = fileURLToPath(new URL('../dist/sw.js', import.meta.url));
+  const original = readFileSync(swPath, 'utf8');
+  try {
+    await page.goto('/');
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    const prompt = page.getByRole('button', { name: '새 버전이 있습니다 · 다시 열기' });
+    await expect(prompt).toHaveCount(0);
+    await key(page, 3);
+
+    writeFileSync(swPath, `${original}\n// next deploy\n`);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+    await expect(prompt).toBeVisible();
+    // The prompt does not block the page.
+    await page.locator('#next-hole').click();
+    await key(page, 4);
+    await expect(total(page, 0)).toHaveText('7');
+
+    const reloaded = page.waitForEvent('load');
+    await prompt.click();
+    await reloaded;
+    await expect(total(page, 0)).toHaveText('7');
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.waiting)).toBeNull();
+    await expect(prompt).toHaveCount(0);
+  } finally {
+    writeFileSync(swPath, original);
+  }
+});
+
 test('links back to the site and fits a 360px screen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
