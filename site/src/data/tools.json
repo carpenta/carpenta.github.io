@@ -28,5 +28,15 @@
       "en": "Pick a course to start from its official pars, then tap to count drives, approaches, putts, OBs and mulligans on each hole, with live totals and a round analysis."
     },
     "tags": ["Golf", "Scorecard"]
+  },
+  {
+    "slug": "park-golf-note",
+    "kind": "built",
+    "title": { "ko": "파크골프 노트 — 여럿이 쓰는 파크골프 스코어 노트", "en": "Park Golf Note — park golf scorecard for a group" },
+    "description": {
+      "ko": "휴대폰 하나로 최대 4명의 홀별 타수와 벌타를 큰 버튼으로 적고, 코스별 합계·순위·홀인원을 바로 봅니다.",
+      "en": "Record strokes and two-stroke penalties for up to four players on one phone with large buttons, with course totals, the ranking and hole-in-ones."
+    },
+    "tags": ["Park golf", "Scorecard"]
   }
 ]
