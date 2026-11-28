@@ -16,6 +16,8 @@ import {
   preserveHistory,
   readEntry,
   readHistory,
+  replaceEntry,
+  restoreEntry,
   saveHistory,
   trends,
   withRound,
@@ -227,6 +229,57 @@ describe('merging', () => {
     expect(result.entries.map((e) => e.id)).toEqual(['a', 'b', 'c']);
     expect(result.imported).toBe(1);
     expect(result.skipped).toBe(4);
+  });
+});
+
+describe('fixing a kept round (v50)', () => {
+  it('puts the fixed round in its place, under the same id and keeping time, leaving the others and the list as they were', () => {
+    const a = entry('a', one('2026-11-01'), 100);
+    const b = entry('b', one('2026-11-02'), 200);
+    const c = entry('c', one('2026-11-03'), 300);
+    const list = [a, b, c];
+    const fixed = roundOn('2026-11-02', [hole(4, 1, 2, 2)]);
+    const next = replaceEntry(list, 'b', fixed)!;
+    expect(next).toEqual([a, { id: 'b', endedAt: 200, round: fixed }, c]);
+    expect(next[0]).toBe(a);
+    expect(next[2]).toBe(c);
+    expect(list).toEqual([a, b, c]);
+    expect(list[1]).toBe(b);
+    // A new day moves it in the list as any round of that day: the order follows the round's date.
+    const moved = replaceEntry(list, 'b', roundOn('2026-11-04', [hole(4, 1, 2, 2)]))!;
+    expect(newestFirst(moved).map((e) => e.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('refuses an id not kept and a round with nothing finished, which the history would drop on reading', () => {
+    const list = [entry('a', one('2026-11-01'))];
+    expect(replaceEntry(list, 'x', one('2026-11-01'))).toBeNull();
+    expect(replaceEntry(list, 'a', newRound())).toBeNull();
+    expect(replaceEntry(list, 'a', roundOn('2026-11-01', [hole(4, 1, 0, 0)], 0))).toBeNull();
+  });
+
+  it('keeps the fixed values when an older backup with the round is brought in again', () => {
+    const kv = memory();
+    const before = entry('a', one('2026-11-01'), 100);
+    const backup = [before];
+    const fixed = replaceEntry([before], 'a', roundOn('2026-11-01', [hole(4, 1, 2, 2)]))!;
+    expect(saveHistory(fixed, kv)).toBe(true);
+    const merged = mergeEntries(loadHistory(kv), backup);
+    expect(merged.imported).toBe(0);
+    expect(merged.skipped).toBe(1);
+    expect(merged.entries).toEqual(fixed);
+  });
+
+  it('brings a removed round back in its place, as it was, and only once', () => {
+    const a = entry('a', one('2026-11-01'), 100);
+    const b = entry('b', one('2026-11-02'), 200);
+    const c = entry('c', one('2026-11-03'), 300);
+    const left = withoutEntry([a, b, c], 'b');
+    const back = restoreEntry(left, b, 1);
+    expect(back).toEqual([a, b, c]);
+    expect(back[1]).toBe(b);
+    expect(restoreEntry(back, b, 1)).toBe(back);
+    // A place past the end, after other rounds went: at the end.
+    expect(restoreEntry([a], c, 2)).toEqual([a, c]);
   });
 });
 

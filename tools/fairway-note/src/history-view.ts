@@ -11,6 +11,7 @@ import {
   loadHistory,
   newestFirst,
   preserveHistory,
+  restoreEntry,
   saveHistory,
   trends,
   withoutEntry,
@@ -43,7 +44,12 @@ let entries: Entry[] = [];
 let unreadable: 'none' | 'kept' | 'failed' = 'none';
 let started = false;
 /** The mounted view, once renderHistory() has run. */
-let view: { list: HTMLOListElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement } | null = null;
+let view: { list: HTMLOListElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement; undo: HTMLButtonElement } | null = null;
+/**
+ * The round just removed and its place (v50), for 되돌리기 beside what was said. Kept in memory only, until the rounds
+ * change another way (kept, removed, brought in, or changed in another tab) or the page is reloaded.
+ */
+let removed: { entry: Entry; at: number } | null = null;
 
 /** No kept rounds yet: a quiet line icon on a small glass circle (v39; the flag drawing read as tacky) and two calm lines. */
 function emptyState(): HTMLElement {
@@ -195,7 +201,30 @@ function render(): void {
 export function refreshHistory(): void {
   entries = loadHistory();
   if (unreadable !== 'none') unreadable = preserveHistory();
+  // v50: any change to the rounds ends the chance to bring back the one removed (removeShown offers it again after).
+  offerUndo(null);
   render();
+}
+
+/** Shows 되돌리기 for a round just removed, taking the focus its button had, or puts it away. */
+function offerUndo(r: typeof removed): void {
+  removed = r;
+  if (!view) return;
+  view.undo.hidden = r === null;
+  if (r) view.undo.focus();
+}
+
+/** 되돌리기 (v50): the removed round back as it was, its id, keeping time and place, and the focus on it in the list. */
+function undoRemove(): void {
+  const r = removed;
+  if (!r) return;
+  if (!saveHistory(restoreEntry(loadHistory(), r.entry, r.at))) {
+    say('되돌리지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
+    return;
+  }
+  refreshHistory();
+  say(`${dateLabel(r.entry.round.date)} 라운드를 되돌렸어요.`);
+  view?.list.querySelector<HTMLButtonElement>(`button[data-id="${CSS.escape(r.entry.id)}"]`)?.focus();
 }
 
 /* ---------- one past round ---------- */
@@ -276,14 +305,18 @@ function removeShown(): void {
   const e = shown;
   if (!e || !sheet) return;
   const t = analyze(e.round).totals;
-  if (!confirm(`${dateLabel(e.round.date)} 라운드(${t.strokes}타)를 지난 라운드에서 지울까요? 백업 파일에 없으면 되돌릴 수 없어요.`)) return;
-  if (!saveHistory(withoutEntry(loadHistory(), e.id))) {
+  if (!confirm(`${dateLabel(e.round.date)} 라운드(${t.strokes}타)를 지난 라운드에서 지울까요? 지운 바로 뒤에는 되돌릴 수 있어요.`)) return;
+  const all = loadHistory();
+  const at = all.findIndex((x) => x.id === e.id);
+  if (!saveHistory(withoutEntry(all, e.id))) {
     setText(sheet.status, '지우지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
     return;
   }
   sheet.dialog.close();
   refreshHistory();
   say(`${dateLabel(e.round.date)} 라운드를 지웠어요.`);
+  // v50: 되돌리기 beside it; the round's button is gone, so the focus goes there.
+  if (at >= 0) offerUndo({ entry: all[at], at });
 }
 
 /* ---------- for the page ---------- */
@@ -335,12 +368,16 @@ export function renderHistory(container: HTMLElement, p: Page): void {
     note: h('p', { id: 'history-note', class: 'muted small', hidden: '' }),
     empty: emptyState(),
     status: h('p', { id: 'history-status', class: 'muted small', role: 'status' }),
+    undo: h('button', { type: 'button', id: 'history-undo', class: 'btn', hidden: '' }, '되돌리기'),
   };
+  view.undo.addEventListener('click', undoRemove);
   container.setAttribute('aria-labelledby', 'history-title');
   // v49: 지난 라운드 넣기 as wide as the box, first under its heading, in the thumb's reach (the header's 넣기 stays).
   const add = p.addRound;
   const enter = add ? h('button', { type: 'button', id: 'hist-enter', class: 'btn hist-enter' }, '지난 라운드 넣기') : null;
   enter?.addEventListener('click', () => add?.());
-  container.replaceChildren(h('h2', { id: 'history-title' }, '지난 라운드'), ...(enter ? [enter] : []), view.note, view.trends, view.list, view.empty, view.status);
+  // v50: 되돌리기 beside the line that says a round was removed, outside it, so the status line reads as before.
+  container.replaceChildren(h('h2', { id: 'history-title' }, '지난 라운드'), ...(enter ? [enter] : []), view.note, view.trends, view.list, view.empty,
+    h('div', { class: 'hist-said' }, view.status, view.undo));
   refreshHistory();
 }

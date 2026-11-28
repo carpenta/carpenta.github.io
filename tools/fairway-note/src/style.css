@@ -768,6 +768,10 @@ body.big .legend { --lg-col: 100px; }
 #backup-share { grid-column: 1 / -1; }
 #history-status, #backup-status, #past-status { margin: 8px 0 0; }
 #history-status:empty, #backup-status:empty, #past-status:empty { display: none; }
+/* v50: 되돌리기 beside the line saying a round was removed, under it where the two do not fit side by side. */
+.hist-said { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.hist-said > .btn { margin-top: 8px; }
+.hist-said > [hidden] { display: none; }
 /* In 기록's frame since v35 (a white header over paper until v34): deep behind the header (`.sc-top`) and round the
    paper sheet's top corners (`.sc-body`), as 스코어카드 and 지난 라운드. Sets display only while open, so the closed
    dialog stays hidden by the browser's own rule. */

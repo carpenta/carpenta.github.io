@@ -144,6 +144,23 @@ export function withoutEntry(entries: Entry[], id: string): Entry[] {
   return entries.filter((e) => e.id !== id);
 }
 
+/**
+ * A kept round fixed (v50): the same entry, its id, keeping time and place unchanged, holding `round`; the list order
+ * still follows the round's date. Null for an id not kept, or a round with nothing finished (one the history would
+ * drop on reading). No mark of the fix is kept anywhere.
+ */
+export function replaceEntry(entries: Entry[], id: string, round: Round): Entry[] | null {
+  const at = entries.findIndex((e) => e.id === id);
+  if (at < 0 || !hasFinishedHole(round)) return null;
+  return entries.map((e, i) => (i === at ? { ...e, round } : e));
+}
+
+/** A round just removed, back as it was in its place (v50: 되돌리기); the same list when its id is kept again already. */
+export function restoreEntry(entries: Entry[], entry: Entry, at: number): Entry[] {
+  if (entries.some((e) => e.id === entry.id)) return entries;
+  return [...entries.slice(0, at), entry, ...entries.slice(at)];
+}
+
 /** Adds incoming entries unless their id or the same round is already kept. */
 export function mergeEntries(entries: Entry[], incoming: Entry[]): { entries: Entry[]; imported: number; skipped: number } {
   const ids = new Set(entries.map((e) => e.id));

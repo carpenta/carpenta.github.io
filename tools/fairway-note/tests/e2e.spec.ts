@@ -4363,7 +4363,8 @@ test('opens a past round read-only with its report, and deletes it only after as
     void d.dismiss();
   });
   await dialog.getByRole('button', { name: '이 라운드 지우기' }).click();
-  expect(question).toContain('되돌릴 수 없어요');
+  // v50: right after, 되돌리기 brings it back (tested on its own).
+  expect(question).toContain('지운 바로 뒤에는 되돌릴 수 있어요');
   await expect(dialog).toBeVisible();
   await expect(pastItems(page)).toHaveCount(1);
   await dialog.getByRole('button', { name: '닫기' }).click();
@@ -10117,3 +10118,67 @@ for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.
     }
   });
 }
+
+/* ---------- v50: a kept round fixed, and one removed brought back ---------- */
+
+/** The kept rounds as stored, by id and keeping time, in their stored order. */
+const storedIds = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '[]') as { id: string; endedAt: number }[]).map((e) => `${e.id}@${e.endedAt}`), HISTORY_KEY);
+
+test('a round removed from 지난 라운드 comes back with 되돌리기, as it was, until another change or a reload (v50)', async ({ page }) => {
+  await open(page);
+  await seedHistory(page, [3, 5]);
+  await showPast(page);
+  await expect(pastItems(page)).toHaveCount(2);
+  const before = await storedIds(page);
+  const shownIds = () => pastItems(page).evaluateAll((list) => list.map((el) => (el as HTMLElement).dataset.id));
+  const order = await shownIds();
+  const undo = page.locator('#history-undo');
+  await expect(undo).toBeHidden();
+  // The newest first: 10월 2일.
+  await pastItems(page).first().click();
+  const asked = accept(page);
+  await page.locator('#past-delete').click();
+  expect(await asked).toMatch(/지울까요\? 지운 바로 뒤에는 되돌릴 수 있어요\.$/);
+  await expect(page.locator('#past')).toBeHidden();
+  await expect(pastItems(page)).toHaveCount(1);
+  await expect(page.locator('#history-status')).toHaveText('2026년 10월 2일 라운드를 지웠어요.');
+  // The round's button is gone, so the focus goes to 되돌리기, beside what was said.
+  await expect(undo).toHaveText('되돌리기');
+  await expect(undo).toBeFocused();
+  // Once 홈 has faded with the page scrolled to 되돌리기 (v39).
+  await settled(page);
+  expect(await layoutFaults(page)).toEqual([]);
+  const b = (await undo.boundingBox())!;
+  expect(Math.min(b.width, b.height), '되돌리기 big enough').toBeGreaterThanOrEqual(44);
+  await undo.click();
+  await expect(pastItems(page)).toHaveCount(2);
+  expect(await shownIds()).toEqual(order);
+  expect(await storedIds(page)).toEqual(before);
+  await expect(page.locator('#history-status')).toHaveText('2026년 10월 2일 라운드를 되돌렸어요.');
+  await expect(undo).toBeHidden();
+  await expect(pastItems(page).first()).toBeFocused();
+
+  // Two removed: only the last comes back.
+  for (let i = 0; i < 2; i++) {
+    await pastItems(page).first().click();
+    const again = accept(page);
+    await page.locator('#past-delete').click();
+    await again;
+    await expect(pastItems(page)).toHaveCount(1 - i);
+  }
+  await undo.click();
+  await expect(pastItems(page)).toHaveCount(1);
+  await expect(pastItems(page).first()).toHaveAttribute('data-id', 'seed-0');
+  await expect(undo).toBeHidden();
+
+  // Kept in memory only: a reload ends the chance.
+  await pastItems(page).first().click();
+  const last = accept(page);
+  await page.locator('#past-delete').click();
+  await last;
+  await expect(undo).toBeVisible();
+  await page.reload();
+  await showPast(page);
+  await expect(pastItems(page)).toHaveCount(0);
+  await expect(undo).toBeHidden();
+});
