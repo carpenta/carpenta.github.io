@@ -212,7 +212,7 @@ The UI icons are Tabler Icons 3.52.0 outline SVGs from `vendor/tabler/`: a 24px 
 
 ## UI
 
-### v50: fixing a kept round, and bringing back one removed
+### v50: fixing a kept round, bringing back one removed, and putts in 넣기
 
 - **The way in.** In 지난 라운드 열기 a kept round's hole columns are buttons (`nineTable` mode `'fix'`, named "n번 홀
   고치기, Par …, …"), and a line under the tables says what a tap does, where 스코어카드 says what its columns do.
@@ -230,6 +230,16 @@ The UI icons are Tabler Icons 3.52.0 outline SVGs from `vendor/tabler/`: a 24px 
   the list's order follows the round's date. No field is added and nothing marks a fix. An older backup brought in
   later is skipped by id (`mergeEntries`), so the fix stands. The window is drawn again from the stored round, the
   focus goes back to the hole's column, and a status line says it was fixed.
+- **Putts in 넣기 (B1, the user's calls).** "늘 두 단계": a place is a hole and a step; a strokes chip moves on to the
+  hole's putts and a putts chip (1 to 5, 모름) to the next hole, through `nextHole` over the steps, 36 taps for 18
+  holes. Putts are fewer than the hole's strokes (larger chips are off), an ace takes none, and fewer strokes than a
+  hole's putts ask for them again; a line names the hole and step, its 퍼트 going to a hole's putts alone. The putts
+  chips take the strokes chips' place in as many rows; under 260px the cells go three to a row. "형식 그대로":
+  `enteredRound` keeps a hole's putts in `putts` and the strokes before them in `approach` (no field added); 0 is none
+  entered, so a chip-in stays unknown. "넣은 만큼 쓰기": `Analysis.puttHoles` counts the finished holes with putts known
+  (all of a round recorded hole by hole), putts and greens are counted over them and shown where entered, a nine sums
+  its putts only with every finished hole putted, and the trends add an entered round to putts and greens only with
+  putts on all 18 (`Average.putted`), never to OB.
 - **되돌리기.** `restoreEntry(entries, entry, at)` brings a removed round back as it was, in its place. The chance is
   kept in memory beside the line saying the round was removed, takes the focus the round's button had, and ends with
   any other change to the rounds (`refreshHistory`) or a reload. The question before removing says so.
