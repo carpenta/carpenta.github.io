@@ -212,6 +212,28 @@ The UI icons are Tabler Icons 3.52.0 outline SVGs from `vendor/tabler/`: a 24px 
 
 ## UI
 
+### v50: fixing a kept round, and bringing back one removed
+
+- **The way in.** In 지난 라운드 열기 a kept round's hole columns are buttons (`nineTable` mode `'fix'`, named "n번 홀
+  고치기, Par …, …"), and a line under the tables says what a tap does, where 스코어카드 says what its columns do.
+  `Page.fixHole(entry, index, keep)` opens the fixing; `keep` (history-view.ts) puts the fixed round in its place.
+- **A round entered with 넣기** opens in 넣기 again (`QuickEntry.fix`): its own course, pars, day and strokes, the hole
+  tapped picked. A hole kept empty opens as 모름 (모름 and 비워 두기 are kept alike, as no strokes), so every hole is
+  decided: the progress reads 18/18, `nextHole` keeps the pick on the hole a chip changed, and saving asks nothing. The
+  round itself is left out of the same-day warning. 넣기 closes before the round is kept, so the focus returns first.
+- **A round recorded hole by hole** opens the hole in `#fix` (fix-hole.ts): its par as three chips, 기록's capsules at
+  상세's size (티샷 on a par 3; 세컨 and 어프로치 where the hole was split), the menu's steppers for OB, 벙커, 해저드 and
+  멀리건 one to a row (a container query puts every stepper under its name at once under 13em), and 넣기's foot. It
+  counts with `bump`/`bumpPart`, so a shot taken off goes with its tag. Fixing the hole the round stopped on sets
+  `closed`, so that hole counts without a putt; a fix that leaves no hole finished cannot be kept.
+- **In its place.** `replaceEntry(entries, id, round)` keeps the entry's id and keeping time (`endedAt`) and its place;
+  the list's order follows the round's date. No field is added and nothing marks a fix. An older backup brought in
+  later is skipped by id (`mergeEntries`), so the fix stands. The window is drawn again from the stored round, the
+  focus goes back to the hole's column, and a status line says it was fixed.
+- **되돌리기.** `restoreEntry(entries, entry, at)` brings a removed round back as it was, in its place. The chance is
+  kept in memory beside the line saying the round was removed, takes the focus the round's button had, and ends with
+  any other change to the rounds (`refreshHistory`) or a reload. The question before removing says so.
+
 ### v49: 넣기 hole by hole, holes left empty, words on the round buttons, 넣기 within reach
 
 - **넣기 in order.** A chip moves on to the next hole not entered yet (`nextHole`: after the picked hole, then from
