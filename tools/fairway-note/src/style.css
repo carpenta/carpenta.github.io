@@ -2141,12 +2141,21 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
 .fix-clubs[data-n='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
 .fix-club { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .fix-name { max-width: 100%; font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); white-space: nowrap; }
-.fix-pens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px 16px; }
-.fix-pen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0; }
-.fix-pen-t { display: grid; min-width: 0; }
+/* The penalties and the mulligan one to a row, as the menu's 멀리건: the name (and, for what adds no stroke, its line) on
+   the left, the stepper at the right edge. The name takes what the stepper leaves, down to its longest word, so its line
+   wraps under it rather than push the stepper down; and the block decides for every row at once: narrower than 13em
+   (the longest name, 3em, beside a 128px stepper, with room for wider fonts) each stepper goes under its name alike. */
+.fix-pens { container: fix-pens / inline-size; display: grid; gap: 8px; }
+.fix-pen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.fix-pen-t { flex: 1 1 0; display: grid; }
+@container fix-pens (max-width: 13em) { .fix-pen { flex-direction: column; align-items: flex-start; } .fix-pen-t { flex: none; } }
 .fix-pen-t b { font-size: var(--t-m); font-weight: var(--w-label); }
 .fix-pen-t small { font-size: var(--t-s); color: var(--muted); }
-@media (max-width: 339px) { .fix-clubs, .fix-clubs[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Two capsules to a row under 340px; an odd last one centred under them, so the row does not read as one missing. */
+@media (max-width: 339px) {
+  .fix-clubs, .fix-clubs[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fix-clubs > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); }
+}
 .qe-progress { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
 .past-meta, .hist-add { white-space: nowrap; }
 .spark-line .spark-hole { fill: none; stroke: var(--deep); stroke-width: 3.5; stroke-linecap: round; }

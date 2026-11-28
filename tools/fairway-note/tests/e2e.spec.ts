@@ -9451,9 +9451,10 @@ test.describe('큰 글씨 on every screen, measured word by word (v48)', () => {
  * of it, other words lying on a control, and words cut short. Hidden things and the screen reader's words are left out,
  * and so is the tab bar, which floats over the paper screens as they scroll clear of it (checked on its own below). The
  * long-press coach mark and the capsules' counts lie on the capsules on purpose; they are only checked to stay on the
- * screen.
+ * screen. v50: `within` names the dialog to check where two are open (the last open modal is not the last in the page:
+ * 지난 라운드 열기 is appended at the page's end, so a sheet opened over it comes before it).
  */
-const layoutFaults = (page: Page) => page.evaluate(() => {
+const layoutFaults = (page: Page, within?: string) => page.evaluate((sel) => {
   const faults: string[] = [];
   const vw = document.documentElement.clientWidth;
   const shut = (el: Element) => {
@@ -9478,7 +9479,7 @@ const layoutFaults = (page: Page) => page.evaluate(() => {
     return v;
   };
   const meet = (a: Box, b: Box) => ({ w: Math.min(a.r, b.r) - Math.max(a.l, b.l), h: Math.min(a.b, b.b) - Math.max(a.t, b.t) });
-  const scope = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')).pop() ?? document.body;
+  const scope = (sel ? document.querySelector(sel) : null) ?? [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')).pop() ?? document.body;
   const sideways = document.documentElement.scrollWidth - vw;
   if (sideways > 0.5) faults.push(`the page scrolls sideways by ${sideways}px`);
   const CONTROL = 'button, a[href], input, select, textarea, summary, [role="tab"], [role="switch"], [role="radio"]';
@@ -9531,7 +9532,7 @@ const layoutFaults = (page: Page) => page.evaluate(() => {
     if (s.overflowX !== 'visible' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) faults.push(`"${el.textContent!.trim().slice(0, 20)}" is cut short in ${name(el)} (${el.scrollWidth}px in ${el.clientWidth}px)`);
   }
   return [...new Set(faults)];
-});
+}, within ?? null);
 
 /**
  * The tab bar (v48): on the screen, each tab's words inside the tab (on two lines where one does not fit, never
@@ -10444,3 +10445,111 @@ test('a fixed hole reaches all that is made from the round: its text, its image,
   expect(saved.history[0]).toMatchObject({ id: 'kept-1', round: { date: '2026-10-03' } });
   expect(saved.history[0].round.holes[0]).toMatchObject({ driver: 1, approach: 2, putts: 1 });
 });
+
+/**
+ * The hole sheet's parts, as drawn: the content edges, the capsules with their names and halves, the par chips, each
+ * penalty row's name and stepper, and the foot.
+ */
+const fixParts = (page: Page) => page.locator('#fix').evaluate((d) => {
+  const box = (el: Element) => (({ left, top, right, bottom, width, height }) => ({ left, top, right, bottom, width, height }))(el.getBoundingClientRect());
+  const all = (sel: string) => [...d.querySelectorAll(sel)].map(box);
+  const s = getComputedStyle(d);
+  const r = d.getBoundingClientRect();
+  return {
+    inner: { left: r.left + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.paddingRight) },
+    pills: all('.fix-club .pill'),
+    names: all('.fix-name'),
+    halves: [...d.querySelectorAll('.fix-club .pill')].map((p) => [box(p.querySelector('.plus')!), box(p.querySelector('.minus')!)]),
+    pars: all('.fix-par button'),
+    pens: [...d.querySelectorAll('.fix-pen')].map((row) => {
+      const [minus, plus] = row.querySelectorAll('.step-sm');
+      return { name: box(row.querySelector('.fix-pen-t')!), minus: box(minus), count: box(row.querySelector('output')!), plus: box(plus) };
+    }),
+    total: box(d.querySelector('#fix-total')!),
+    cancel: box(d.querySelector('#fix-cancel')!),
+    done: box(d.querySelector('#fix-done')!),
+  };
+});
+
+// v50: the hole sheet on the sizes v48 checks (360 and 320px phones, 130% = 277×569, 200% = 195×422), 큰 글씨 off and on,
+// and with wider letters and other fonts as on Linux and Android: nothing runs off, lies on another or is cut short; the
+// capsules one size, on one line (two to a row under 340px, an odd last one centred), each name over its capsule's
+// middle; the par chips one size at the right edge; every penalty row arranged alike, its −, count and + on one line;
+// the foot as 넣기's, 완료 at the right edge.
+for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.3], [195, 422, 2]] as const) {
+  test.describe(`a kept hole's 고치기 sheet on a ${width}×${height} screen (v50)`, () => {
+    // Only to add the widening styles: the page's own CSP blocks injected styles.
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
+    const least = Math.floor(48 / zoom);
+
+    for (const big of [false, true]) {
+      test(`fits and lines up${big ? ' in 큰 글씨' : ''}, in other fonts too`, async ({ page }) => {
+        await page.goto('/');
+        if (big) await bigText(page);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        await seedRecorded(page, '2026-10-03', { 1: { approach: 2, ob: 1 }, 3: { par: 5, approach: 2, short: 1, putts: 1 } });
+        await showPast(page);
+        await pastItems(page).first().click();
+        const fix = page.locator('#fix');
+        // Three capsules, then four on a hole split in 상세.
+        for (const hole of [1, 3]) {
+          await page.locator(`#past-scorecard button[data-hole="${hole - 1}"]`).click();
+          await expect(fix).toBeVisible();
+          for (const style of [null, WIDER, OTHER_TYPE]) {
+            const added = style ? await page.addStyleTag({ content: style }) : null;
+            const where = `hole ${hole}${style === WIDER ? ', wider' : style ? ', other fonts' : ''}`;
+            for (const end of ['top', 'bottom'] as const) {
+              await fix.evaluate((d, e) => { d.scrollTop = e === 'top' ? 0 : d.scrollHeight; }, end);
+              await settled(page);
+              expect.soft(await layoutFaults(page, '#fix'), `${where}, ${end}`).toEqual([]);
+            }
+            const m = await fixParts(page);
+            // The capsules: one size; one row from 340px, else two to a row with an odd last one centred.
+            for (const p of m.pills) {
+              within1px(p.width, m.pills[0].width, `${where}: capsules one width`);
+              within1px(p.height, m.pills[0].height, `${where}: capsules one height`);
+            }
+            const perRow = width >= 340 ? m.pills.length : 2;
+            m.pills.forEach((p, i) => within1px(p.top, m.pills[i - (i % perRow)].top, `${where}: capsule ${i + 1} on its row`));
+            if (perRow === 2 && m.pills.length % 2) within1px((m.pills.at(-1)!.left + m.pills.at(-1)!.right) / 2, (m.inner.left + m.inner.right) / 2, `${where}: the odd last capsule centred`);
+            m.names.forEach((n, i) => within1px((n.left + n.right) / 2, (m.pills[i].left + m.pills[i].right) / 2, `${where}: name ${i + 1} over its capsule`));
+            for (const [plus, minus] of m.halves) {
+              within1px(plus.height, minus.height, `${where}: the halves one height`);
+              expect(Math.min(plus.height, plus.width), `${where}: a half big enough`).toBeGreaterThanOrEqual(least);
+            }
+            // The par chips: one size, the last at the right edge.
+            for (const c of m.pars) {
+              within1px(c.width, m.pars[0].width, `${where}: par chips one width`);
+              expect(Math.min(c.width, c.height), `${where}: a par chip big enough`).toBeGreaterThanOrEqual(Math.min(least, 36));
+            }
+            within1px(m.pars.at(-1)!.right, m.inner.right, `${where}: the par chips at the right edge`);
+            // Every penalty row alike: the stepper beside the name at the right edge, or under it from the left edge.
+            const beside = m.pens.map((p) => p.minus.top < p.name.bottom);
+            expect(new Set(beside).size, `${where}: every penalty row arranged alike`).toBe(1);
+            for (const p of m.pens) {
+              const mid = (b: { top: number; bottom: number }) => (b.top + b.bottom) / 2;
+              within1px(mid(p.count), mid(p.minus), `${where}: count on the stepper's line`);
+              within1px(mid(p.plus), mid(p.minus), `${where}: + on the stepper's line`);
+              expect(Math.min(p.minus.width, p.minus.height), `${where}: a stepper button big enough`).toBeGreaterThanOrEqual(least);
+              if (beside[0]) within1px(p.plus.right, m.inner.right, `${where}: the stepper at the right edge`);
+              else within1px(p.minus.left, m.inner.left, `${where}: the stepper from the left edge`);
+            }
+            // The foot: 취소 and 완료 on one row, 8px apart, 완료 at the right edge, the score clear of both.
+            within1px(m.cancel.top, m.done.top, `${where}: 취소 and 완료 on one row`);
+            within1px(m.done.left - m.cancel.right, 8, `${where}: 8px between 취소 and 완료`);
+            within1px(m.done.right, m.inner.right, `${where}: 완료 at the right edge`);
+            for (const b of [m.cancel, m.done]) {
+              const meets = Math.min(m.total.right, b.right) - Math.max(m.total.left, b.left) > 0.5 && Math.min(m.total.bottom, b.bottom) - Math.max(m.total.top, b.top) > 0.5;
+              expect(meets, `${where}: the score clear of the buttons`).toBe(false);
+            }
+            expect(await sideScroll(page), where).toBe(0);
+            await added?.evaluate((el) => el.remove());
+          }
+          await page.locator('#fix-cancel').click();
+          await expect(fix).toBeHidden();
+        }
+      });
+    }
+  });
+}
