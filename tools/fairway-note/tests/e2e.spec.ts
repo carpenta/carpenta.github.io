@@ -10696,3 +10696,65 @@ test('an entered round with putts shows them in its window, opens in 넣기 with
   await expect(past.locator('.ct-col .c-putt').nth(0)).toHaveText('1');
   await expect(past.locator('.ct-col .c-putt').nth(9)).toHaveText('2');
 });
+
+// v50 (B1): 넣기's putts step on the sizes v48 checks, 큰 글씨 off and on, with wider letters and other fonts: the putts
+// chips take the strokes chips' place in the same height, so nothing under them moves; they are one size, at least
+// 48px ÷ the zoom, from the cells' left edge to their right; the step line keeps 타수 and 퍼트 big enough at the right
+// edge, or under the hole's name from the left; and nothing runs off, lies on another or is cut short.
+for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.3], [195, 422, 2]] as const) {
+  test.describe(`넣기's putts step on a ${width}×${height} screen (v50)`, () => {
+    // Only to add the widening styles: the page's own CSP blocks injected styles.
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
+    const least = Math.floor(48 / zoom);
+
+    for (const big of [false, true]) {
+      test(`the putts chips and the step line fit and line up${big ? ' in 큰 글씨' : ''}, in other fonts too`, async ({ page }) => {
+        await page.goto('/');
+        if (big) await bigText(page);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        await openQuickEntry(page);
+        const box = (sel: string) => page.locator(sel).evaluate((el) => (({ left, top, right, bottom, width, height }) => ({ left, top, right, bottom, width, height }))(el.getBoundingClientRect()));
+        // Hole 1 with its putts, so a cell shows "퍼트 2"; then hole 2 in 5 strokes, its putts next.
+        await qeChip(page, '+1').click();
+        await qeChip(page, '2').click();
+        await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 2');
+        const strokesChips = await box('#quick .qe-chips:not(.qe-putts)');
+        await qeChip(page, '+1').click();
+        await expect(page.locator('#quick .qe-putts')).toBeVisible();
+        for (const style of [null, WIDER, OTHER_TYPE]) {
+          const added = style ? await page.addStyleTag({ content: style }) : null;
+          const where = style === WIDER ? 'wider' : style ? 'other fonts' : 'as drawn';
+          for (const end of ['top', 'bottom'] as const) {
+            await page.locator('#quick').evaluate((d, e) => { d.scrollTop = e === 'top' ? 0 : d.scrollHeight; }, end);
+            await settled(page);
+            expect.soft(await layoutFaults(page, '#quick'), `${where}, ${end}`).toEqual([]);
+          }
+          await page.locator('#quick').evaluate((d) => { d.scrollTop = 0; });
+          if (!style) within1px((await box('#quick .qe-putts')).height, strokesChips.height, `${where}: the putts chips as tall as the strokes chips`);
+          const chips = await page.locator('#quick .qe-pchip').evaluateAll((list) => list.map((el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, width: b.width, height: b.height }; }));
+          const cells = await page.locator('#quick .qe-cell').evaluateAll((list) => list.map((el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right }; }));
+          expect(chips).toHaveLength(6);
+          for (const c of chips) {
+            within1px(c.width, chips[0].width, `${where}: putts chips one width`);
+            within1px(c.height, chips[0].height, `${where}: putts chips one height`);
+            expect(Math.min(c.width, c.height), `${where}: a putts chip big enough`).toBeGreaterThanOrEqual(least);
+          }
+          expect(new Set(chips.map((c) => Math.round(c.top))).size, `${where}: rows`).toBe(width >= 350 ? 2 : 3);
+          within1px(Math.min(...chips.map((c) => c.left)), Math.min(...cells.map((c) => c.left)), `${where}: the putts chips from the cells' left edge`);
+          within1px(Math.max(...chips.map((c) => c.right)), Math.max(...cells.map((c) => c.right)), `${where}: the putts chips to the cells' right edge`);
+          // The step line: 타수 and 퍼트 big enough, at the right edge beside the hole's name or from the left under it.
+          const at = await box('#qe-at');
+          const toS = await box('#qe-to-strokes');
+          const toP = await box('#qe-to-putts');
+          for (const b of [toS, toP]) expect(Math.min(b.width, b.height), `${where}: 타수 and 퍼트 big enough`).toBeGreaterThanOrEqual(Math.min(least, 44));
+          within1px(toS.top, toP.top, `${where}: 타수 and 퍼트 on one line`);
+          if (toS.top < at.bottom) within1px(toP.right, Math.max(...cells.map((c) => c.right)), `${where}: 퍼트 at the right edge`);
+          else within1px(toS.left, Math.min(...cells.map((c) => c.left)), `${where}: under the hole's name, from the left edge`);
+          expect(await sideScroll(page), where).toBe(0);
+          await added?.evaluate((el) => el.remove());
+        }
+      });
+    }
+  });
+}

@@ -2097,6 +2097,9 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
 .qe-date { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; font-size: var(--t-m); font-weight: var(--w-label); }
 .qe-date input { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-tile); background: var(--fill); color: var(--ink); font: inherit; }
 .qe-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+/* v50 (B1): under 260px (200%) six cells to a row are 22px, narrower than a cell's "퍼트 2" ("퍼트" cannot break) or a
+   wider font's "10": three to a row there, a nine in three rows. */
+@media (max-width: 259px) { .qe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .qe-cell { min-height: 56px; padding: 4px 0; border: 0; border-radius: var(--r-tile); background: var(--fill); color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 1px; font: inherit; }
 .qe-cell b { font-size: var(--t-l); font-weight: var(--w-value); }
 .qe-cell .qe-no, .qe-cell .qe-d { font-size: var(--t-s); font-weight: var(--w-help); }
