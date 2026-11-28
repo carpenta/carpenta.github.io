@@ -56,7 +56,8 @@ import { $, h, setText } from './dom';
 import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, type Page } from './history-view';
 import { openQuickEntry } from './quick-entry';
 import { kakaoInApp, openKakaoNotice } from './kakao';
-import { HISTORY_KEY, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
+import { HISTORY_KEY, courseName, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
+import { openFixHole } from './fix-hole';
 import { renderBackup } from './backup-view';
 import { createRoundShare, dressRoundButtons } from './share-round';
 import { VIEWS as CLUBS, bindShotPanel, renderShotPanel, type View as ClubKey } from './shot-panel';
@@ -2553,10 +2554,12 @@ const lent: Page = {
     $('picker-missing').hidden = true;
     if (pickerOpen()) closePicker();
   },
-  // v50: a round entered with 넣기 is fixed in 넣기 again, from the hole tapped.
-  scorecard: (r, a) => [...scorecardNodes(r, a, r.entered ? 'fix' : 'read'), totalLine(a)],
+  // v50: a kept round's hole columns open its fixing: a round entered with 넣기 in 넣기 again, from the hole tapped; a
+  // round recorded hole by hole in a sheet for that hole (fix-hole.ts).
+  scorecard: (r, a) => [...scorecardNodes(r, a, 'fix'), totalLine(a)],
   fixHole: (entry, index, keep) => {
     if (entry.round.entered) fixEntered(entry, index, keep);
+    else openFixHole($<HTMLDialogElement>('fix'), { round: entry.round, index, where: `${dateLabel(entry.round.date).replace(/^\d+년 /, '')} · ${courseName(entry.round)}`, keep });
   },
   analysis: (a, r) => analysisNodes(a, r.holes.length),
   share: shareReport,

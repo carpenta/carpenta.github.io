@@ -2127,6 +2127,26 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
 .qe-sum { flex: 1000 1 auto; min-width: 0; display: grid; gap: 2px; }
 .qe-acts { flex: 1 0 auto; display: flex; gap: 8px; }
 .qe-acts > .btn { flex: 1 0 auto; }
+/* v50: one hole of a kept round, fixed in 넣기's sheet: its par as three chips (넣기's chips, the chosen one with the lime
+   edge), 기록's capsules at 상세's size for the clubs, the menu's steppers for the penalties and the mulligan, and 넣기's
+   foot. Under 340px the capsules go two to a row, so their names stay whole and their halves wide. */
+.fix-sheet { --pill-h: 132px; --glyph: 32px; --glyph-inset: 6px; --mark: 18px; --mark-line: 3; --t-count: 1.5rem;
+  --on-capsule: rgb(255 255 255 / .62); --on-capsule-soft: rgb(255 255 255 / .35); }
+.fix-par { display: grid; grid-template-columns: 1fr repeat(3, minmax(0, 56px)); align-items: center; gap: 8px; margin: 14px 0; }
+.fix-par > span { font-size: var(--t-m); font-weight: var(--w-label); }
+.fix-par button { min-height: 48px; border-radius: var(--r-ctl); background: var(--fill-2); color: var(--ink); font-size: var(--t-l); font-weight: var(--w-value); }
+.fix-par button:active { background: var(--fill-press); }
+.fix-par button[aria-pressed='true'] { box-shadow: var(--chosen-edge); }
+.fix-clubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.fix-clubs[data-n='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+.fix-club { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.fix-name { max-width: 100%; font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); white-space: nowrap; }
+.fix-pens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px 16px; }
+.fix-pen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0; }
+.fix-pen-t { display: grid; min-width: 0; }
+.fix-pen-t b { font-size: var(--t-m); font-weight: var(--w-label); }
+.fix-pen-t small { font-size: var(--t-s); color: var(--muted); }
+@media (max-width: 339px) { .fix-clubs, .fix-clubs[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .qe-progress { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
 .past-meta, .hist-add { white-space: nowrap; }
 .spark-line .spark-hole { fill: none; stroke: var(--deep); stroke-width: 3.5; stroke-linecap: round; }

@@ -4344,8 +4344,9 @@ test('opens a past round read-only with its report, and deletes it only after as
   await expect(page.locator('#past-title')).toHaveText(/^\d{1,2}월 \d{1,2}일 라운드$/);
   await expect(page.locator('#past-course')).toHaveText('에버리스 골프리조트 새별·레이크');
   await expect(dialog.locator('.nine-tbl')).toHaveCount(2);
-  // Read-only: no links to holes, no par buttons and nothing to tap a stroke into.
-  await expect(dialog.locator('#past-scorecard button, .step, .pen')).toHaveCount(0);
+  // v50: each hole's column opens that hole's fixing (tested on its own); nothing here takes a stroke straight in.
+  await expect(dialog.locator('#past-scorecard button[data-hole]')).toHaveCount(18);
+  await expect(dialog.locator('.step, .pen')).toHaveCount(0);
   await expect(dialog.locator('.ct-sum .c-score').first()).toHaveText('7');
   await expect(dialog.locator('.headline')).toContainText('2홀 7타');
   const body = new URL((await dialog.getByRole('link', { name: '이메일로 보내기' }).getAttribute('href'))!).searchParams.get('body')!;
@@ -5738,7 +5739,8 @@ for (const [width, height] of [[360, 640], [375, 667], [390, 844]]) {
       const heads = await spansOf(page, '#past-scorecard .nt-h');
       expect(heads[1].y).toBeGreaterThanOrEqual(tables[0].y + tables[0].height + 15);
       within1px(midOf(await spanOf(page, '#past-scorecard .tot-n')), midOf(sums[1]), '합계 in the sum column');
-      await expect(page.locator('#past-scorecard button')).toHaveCount(0);
+      // v50: the hole columns are buttons that open the hole's fixing, in the same places.
+      await expect(page.locator('#past-scorecard button')).toHaveCount(18);
       // Its analysis tiles keep one line per value at 360 too, and Par별 평균's three tiles one height.
       expect(await oneLine(page, '#past-analysis .metrics dd')).not.toContain(false);
       const three = await spansOf(page, '#past-analysis .metrics.three > div');
@@ -10276,4 +10278,169 @@ test('an entered round fixed to nothing entered, every hole 모름, cannot be ke
   await expect(page.locator('#qe-none')).toHaveText('타수를 넣은 홀이 하나는 있어야 저장할 수 있어요.');
   await page.locator('#qe-cancel').click();
   expect(await storedStrokes(page)).toEqual(PARS_72.map((p, i) => (i < 2 ? p : 0)));
+});
+
+type SeedHole = { par?: number; driver?: number; approach?: number; putts?: number; ob?: number; hazard?: number; mulligan?: number; bunker?: number; short?: number; tags?: Record<string, unknown> };
+
+/**
+ * Puts one round recorded hole by hole on `date` into the history: the first `played` holes par 4s in 4 (a drive, an
+ * approach, two putts), the rest blank, with the holes in `holes` (by number) changed as given.
+ */
+async function seedRecorded(page: Page, date: string, holes: Record<number, SeedHole>, { played = 18, current = 17 } = {}) {
+  await page.evaluate(([key, d, given, n, cur]) => {
+    const blank = { par: 4, driver: 0, approach: 0, putts: 0, ob: 0, hazard: 0, mulligan: 0, bunker: 0 };
+    const list = Array.from({ length: 18 }, (_, i) => ({ ...blank, ...(i < n ? { driver: 1, approach: 1, putts: 2 } : {}), ...(given[i + 1] ?? {}) }));
+    localStorage.setItem(key, JSON.stringify([{ id: 'kept-1', endedAt: Date.parse(`${d}T18:00:00`), round: { version: 1, date: d, current: cur, holes: list } }]));
+  }, [HISTORY_KEY, date, holes, played, current] as const);
+  await page.reload();
+}
+
+/** The first stored round, and one of its holes by number. */
+const storedRound = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key)!) as { round: { closed?: boolean; holes: Record<string, unknown>[] } }[])[0].round, HISTORY_KEY);
+const storedHole = async (page: Page, n: number) => (await storedRound(page)).holes[n - 1];
+
+test('a recorded round’s hole opens a sheet of its own: its par, 기록’s capsules, the penalties and mulligans, kept in place on 완료 (v50)', async ({ page }) => {
+  await open(page);
+  // Par 4s in 4, but hole 1 a bogey with its last putt tagged, hole 2 a par 3 in 3, hole 3 a par 5 split in 상세.
+  await seedRecorded(page, '2026-10-03', {
+    1: { approach: 2, tags: { putts: [null, 'in'] } },
+    2: { par: 3, approach: 0 },
+    3: { par: 5, approach: 2, short: 1, putts: 1 },
+  });
+  await showPast(page);
+  const stored = await storedIds(page);
+  await pastItems(page).first().click();
+  const past = page.locator('#past');
+  const cell = (n: number) => past.locator(`#past-scorecard button[data-hole="${n - 1}"]`);
+  await expect(past.locator('#past-scorecard button[data-hole]')).toHaveCount(18);
+  await expect(page.locator('#past-tip')).toHaveText('홀 칸을 누르면 그 홀을 고칠 수 있어요.');
+  await expect(cell(1)).toHaveAccessibleName(/^1번 홀 고치기, Par 4, 5타 .+, 퍼트 2$/);
+
+  await cell(1).click();
+  const fix = page.locator('#fix');
+  await expect(fix).toBeVisible();
+  await expect(page.locator('#fix-title')).toHaveText('1번 홀 고치기');
+  await expect(page.locator('#fix-where')).toHaveText('10월 3일 · 에버리스 골프리조트 새별·레이크');
+  await expect(fix.locator('.fix-par button')).toHaveText(['3', '4', '5']);
+  await expect(fix.locator('.fix-par [aria-pressed="true"]')).toHaveText('4');
+  await expect(fix.locator('.fix-name')).toHaveText(['드라이버', '그린까지', '퍼터']);
+  await expect(fix.locator('.fix-club .count')).toHaveText(['1', '2', '2']);
+  await expect(fix.locator('.fix-pen b')).toHaveText(['OB', '벙커', '해저드', '멀리건']);
+  await expect(fix.locator('.fix-pen output')).toHaveText(['0', '0', '0', '0']);
+  await expect(page.locator('#fix-total')).toHaveText('5타 (+1)');
+  await fix.getByRole('button', { name: '퍼터 하나 빼기' }).click();
+  await expect(fix.locator('.fix-club .count').nth(2)).toHaveText('1');
+  await expect(page.locator('#fix-total')).toHaveText('4타 (E)');
+  await fix.getByRole('button', { name: 'OB 하나 더하기' }).click();
+  await expect(fix.locator('.fix-pen output').first()).toHaveText('1');
+  await expect(page.locator('#fix-total')).toHaveText('5타 (+1)');
+  // Nothing is kept before 완료.
+  expect(await storedHole(page, 1)).toMatchObject({ putts: 2, ob: 0 });
+  await page.locator('#fix-done').click();
+  await expect(fix).toBeHidden();
+
+  // In its place under its id and keeping time; the window drawn again, the focus back on the hole, a line saying so.
+  await expect(page.locator('#past-status')).toHaveText('1번 홀을 고쳤어요.');
+  await expect(cell(1)).toBeFocused();
+  await expect(past.locator('.ct-col .c-score').first()).toHaveText('5');
+  await expect(past.locator('.ct-col .c-putt').first()).toHaveText('1');
+  expect(await storedIds(page)).toEqual(stored);
+  const first = await storedHole(page, 1);
+  expect(first).toMatchObject({ par: 4, driver: 1, approach: 2, putts: 1, ob: 1 });
+  // The putt taken off went with its tag, as on 기록.
+  expect((first.tags as { putts?: unknown } | undefined)?.putts).toBeUndefined();
+  await expect(pastItems(page).first()).toHaveAttribute('aria-label', /OB 1/);
+
+  // A par 3's tee shot reads 티샷; 취소 keeps nothing.
+  await cell(2).click();
+  await expect(fix.locator('.fix-name').first()).toHaveText('티샷');
+  await fix.getByRole('button', { name: '퍼터 하나 더하기' }).click();
+  await page.locator('#fix-cancel').click();
+  await expect(fix).toBeHidden();
+  expect(await storedHole(page, 2)).toMatchObject({ par: 3, putts: 2 });
+
+  // A hole split in 상세 shows 세컨 and 어프로치, and its par can change.
+  await cell(3).click();
+  await expect(fix.locator('.fix-name')).toHaveText(['드라이버', '세컨', '어프로치', '퍼터']);
+  await expect(fix.locator('.fix-club .count')).toHaveText(['1', '1', '1', '1']);
+  await fix.getByRole('button', { name: '어프로치 하나 빼기' }).click();
+  await expect(fix.locator('.fix-club .count')).toHaveText(['1', '1', '0', '1']);
+  await fix.locator('.fix-par button', { hasText: '4' }).click();
+  await expect(fix.locator('.fix-par [aria-pressed="true"]')).toHaveText('4');
+  await expect(page.locator('#fix-total')).toHaveText('3타 (-1)');
+  await page.locator('#fix-done').click();
+  await expect(page.locator('#past-status')).toHaveText('3번 홀을 고쳤어요.');
+  expect(await storedHole(page, 3)).toMatchObject({ par: 4, driver: 1, approach: 1, short: 0, putts: 1 });
+});
+
+test('fixing the hole a round stopped on counts it even without a putt, and no fix may leave nothing finished (v50)', async ({ page }) => {
+  await open(page);
+  // Holes 1 and 2 in 4; hole 3 started with a drive, no putt yet, and left there: not counted.
+  await seedRecorded(page, '2026-10-04', { 3: { driver: 1 } }, { played: 2, current: 2 });
+  await showPast(page);
+  await pastItems(page).first().click();
+  const past = page.locator('#past');
+  const fix = page.locator('#fix');
+  await expect(past.locator('#past-scorecard button[data-hole="2"]')).toHaveAccessibleName('3번 홀 고치기, Par 4, 기록 없음');
+  await past.locator('#past-scorecard button[data-hole="2"]').click();
+  await expect(fix.locator('.fix-club .count')).toHaveText(['1', '0', '0']);
+  await fix.getByRole('button', { name: '그린까지 하나 더하기' }).click();
+  await page.locator('#fix-done').click();
+  await expect(fix).toBeHidden();
+  // A chip-in now: counted as after 라운드 마치기.
+  await expect(past.locator('.ct-col .c-score').nth(2)).toHaveText('2');
+  expect(await storedRound(page)).toMatchObject({ closed: true });
+
+  // A round with one hole finished: taking every stroke off it waits, saying why.
+  await page.keyboard.press('Escape');
+  await seedRecorded(page, '2026-10-04', {}, { played: 1, current: 1 });
+  await showPast(page);
+  await pastItems(page).first().click();
+  await past.locator('#past-scorecard button[data-hole="0"]').click();
+  for (const name of ['드라이버', '그린까지', '퍼터', '퍼터']) await fix.getByRole('button', { name: `${name} 하나 빼기` }).click();
+  await expect(fix.getByRole('button', { name: '퍼터 하나 빼기' })).toBeDisabled();
+  await expect(page.locator('#fix-done')).toBeDisabled();
+  await expect(page.locator('#fix-none')).toHaveText('끝낸 홀이 하나는 있어야 저장할 수 있어요.');
+  await page.locator('#fix-cancel').click();
+  expect(await storedHole(page, 1)).toMatchObject({ driver: 1, approach: 1, putts: 2 });
+});
+
+test('a fixed hole reaches all that is made from the round: its text, its image, the CSV of all rounds and the backup file (v50)', async ({ page }, testInfo) => {
+  await useShare(page, 'text');
+  await open(page);
+  await seedRecorded(page, '2026-10-03', { 1: { approach: 2 } });
+  await showPast(page);
+  await pastItems(page).first().click();
+  const past = page.locator('#past');
+  const image = async (name: string) => {
+    await expect(past.locator('.round-actions')).toHaveAttribute('data-state', 'ready');
+    const [download] = await Promise.all([page.waitForEvent('download'), past.locator('#past-save').click()]);
+    const file = testInfo.outputPath(name);
+    await download.saveAs(file);
+    return readFileSync(file);
+  };
+  const before = await image('before.png');
+  await past.locator('#past-scorecard button[data-hole="0"]').click();
+  await page.locator('#fix').getByRole('button', { name: '퍼터 하나 빼기' }).click();
+  await page.locator('#fix-done').click();
+  await expect(page.locator('#past-status')).toHaveText('1번 홀을 고쳤어요.');
+  await past.locator('#past-share').click();
+  await expect.poll(async () => (await sharedData(page)).length).toBe(1);
+  expect((await sharedData(page))[0].text).toContain('1번 Par4: 4타 (E) 드1 그2 퍼1');
+  // The image is drawn again from the fixed round.
+  expect((await image('after.png')).equals(before)).toBe(false);
+  await page.keyboard.press('Escape');
+  await showBackup(page);
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('#backup-csv').click()]);
+  const csvFile = testInfo.outputPath('all.csv');
+  await csv.saveAs(csvFile);
+  const rows = readFileSync(csvFile).subarray(3).toString('utf8').split('\r\n');
+  expect(rows[1]).toBe('2026-10-03,에버리스 골프리조트,새별,레이크,1,4,4,1,0,0,');
+  const [backup] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '백업 파일 저장' }).click()]);
+  const backupFile = testInfo.outputPath('backup.json');
+  await backup.saveAs(backupFile);
+  const saved = JSON.parse(readFileSync(backupFile, 'utf8'));
+  expect(saved.history).toHaveLength(1);
+  expect(saved.history[0]).toMatchObject({ id: 'kept-1', round: { date: '2026-10-03' } });
+  expect(saved.history[0].round.holes[0]).toMatchObject({ driver: 1, approach: 2, putts: 1 });
 });
