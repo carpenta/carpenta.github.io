@@ -1338,8 +1338,10 @@ function nineTable(r: Round, a: Analysis, start: number, mode: CardMode): HTMLEl
   const t = start === 0 ? a.front : a.back;
   const par = r.holes.slice(start, start + 9).reduce((n, x) => n + x.par, 0);
   const heading = `${mode}-nine-${start}`;
-  // v47: an entered round knows strokes only, so its 퍼트 row reads "–" and its spoken lines leave putts out.
-  const known = r.entered !== true;
+  // v47: an entered round knows strokes only, so its 퍼트 row reads "–" and its spoken lines leave putts out. v50 (B1): a
+  // hole entered with putts shows them (0 is none entered), and the nine sums them once every finished hole has them.
+  const puttsKnown = (x: Hole) => r.entered !== true || x.putts > 0;
+  const known = r.holes.slice(start, start + 9).every((x, k) => !finished(r, start + k) || puttsKnown(x));
   /** The four cells of a column; screen readers get the column's name or line instead. */
   const cells = (hole: string, parCell: HTMLElement, score: Node | string, putts: string) => [
     h('span', { class: 'c-hole', 'aria-hidden': 'true' }, hole), parCell,
@@ -1353,8 +1355,8 @@ function nineTable(r: Round, a: Analysis, start: number, mode: CardMode): HTMLEl
     const published = publishedPar(course, i);
     const changed = mode === 'edit' && published !== null && x.par !== published;
     const content = cells(String(i + 1), h('span', { class: `c-par${changed ? ' changed' : ''}`, 'aria-hidden': 'true' }, String(x.par)),
-      done ? h('span', { class: 'm', 'data-mark': markOf(d), 'data-tone': toneOf(d) }, h('b', {}, String(s))) : '', done ? (known ? String(x.putts) : '–') : '');
-    const state = done ? `${s}타 ${scoreWord(s, x.par)}${known ? `, 퍼트 ${x.putts}` : ''}` : '기록 없음';
+      done ? h('span', { class: 'm', 'data-mark': markOf(d), 'data-tone': toneOf(d) }, h('b', {}, String(s))) : '', done ? (puttsKnown(x) ? String(x.putts) : '–') : '');
+    const state = done ? `${s}타 ${scoreWord(s, x.par)}${puttsKnown(x) ? `, 퍼트 ${x.putts}` : ''}` : '기록 없음';
     if (mode === 'read') return h('div', { class: 'ct-col', 'data-hole': String(i) }, h('span', { class: 'sr-only' }, `${i + 1}번 홀, Par ${x.par}, ${state}`), ...content);
     // v50: in a kept round a column opens that hole's fixing (history-view.ts), as 기록's opens the hole.
     if (mode === 'fix') return h('button', { type: 'button', class: 'ct-col', 'data-hole': String(i), 'aria-label': `${i + 1}번 홀 고치기, Par ${x.par}, ${state}` }, ...content);
@@ -1514,7 +1516,20 @@ function analysisNodes(a: Analysis, holes = round.holes.length): (Node | string)
   ];
   // v44: an entered round knows strokes only; its view says so and leaves out putts, greens, penalties and areas. v47:
   // it shows what strokes tell instead of a second total line (the scorecard above already ends with the total).
-  if (a.entered) return [h('p', { class: 'muted entered-note' }, '넣은 기록은 타수만 있어요. 퍼트·그린 적중·벌타는 세지 않아요.'), ...fromStrokes];
+  // v50 (B1, "넣은 만큼 쓰기"): with putts, its putts and greens over the holes with putts, saying on how many.
+  if (a.entered && !a.puttHoles) return [h('p', { class: 'muted entered-note' }, '넣은 기록은 타수만 있어요. 퍼트·그린 적중·벌타는 세지 않아요.'), ...fromStrokes];
+  if (a.entered) {
+    const some = a.puttHoles < t.holes ? ` 퍼트와 그린 적중은 퍼트를 넣은 ${a.puttHoles}홀로 셌어요.` : '';
+    return [
+      h('p', { class: 'muted entered-note' }, `넣은 기록은 타수와 퍼트만 있어요.${some} 벌타는 세지 않아요.`),
+      h('dl', { class: 'metrics' },
+        tile('평균 퍼트', `${one(a.puttsPerHole)}개/홀`),
+        tile('1퍼트', `${a.onePutts}홀`),
+        tile('3퍼트 이상', `${a.threePutts}홀`),
+        tile('그린 적중', `${a.girHoles}/${a.puttHoles}`, rateSub(a.girHoles, a.puttHoles))),
+      ...fromStrokes,
+    ];
+  }
   const advice = adviceLines(a);
   return [
     h('p', { class: 'headline' }, `${t.holes}홀 ${t.strokes}타`, h('span', { class: a.toPar < 0 ? 'under' : '' }, ` ${formatToPar(a.toPar)}`),

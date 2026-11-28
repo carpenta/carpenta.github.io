@@ -129,6 +129,15 @@ export function reportSubject(round: Round): string {
  */
 export const ENTERED_NOTE = '홀별 타수만 넣은 기록입니다. 퍼트·벌타·샷은 기록하지 않았습니다.';
 
+/** v50 (B1): an entered round with putts says so, and on how many holes when not on every one it counts. */
+function enteredNote(a: Analysis): string {
+  if (!a.puttHoles) return ENTERED_NOTE;
+  return `홀별 타수와 퍼트를 넣은 기록입니다${a.puttHoles < a.totals.holes ? `(퍼트는 ${a.puttHoles}홀)` : ''}. 벌타·샷은 기록하지 않았습니다.`;
+}
+
+/** "(퍼트를 넣은 9홀)" after a count of putts where not every finished hole has them (v50, B1). */
+const puttHolesNote = (a: Analysis) => (a.puttHoles < a.totals.holes ? ` (퍼트를 넣은 ${a.puttHoles}홀)` : '');
+
 /** "분포: 파 3 · 보기 9" over the finished holes. */
 const distLine = (a: Analysis) => `분포: ${(Object.keys(SCORE_LABELS) as ScoreName[])
   .filter((k) => a.distribution[k])
@@ -152,15 +161,23 @@ export function reportText(round: Round): string {
     // A round of one nine has no nines to compare.
     ...(round.holes.length === 9 ? [] : [`전반 ${a.front.holes ? `${a.front.strokes}타` : '-'} · 후반 ${a.back.holes ? `${a.back.strokes}타` : '-'}`]),
   );
-  // v47: an entered round gives its strokes, hole by hole, and what follows from strokes alone; nothing else.
+  // v47: an entered round gives its strokes, hole by hole, and what follows from strokes alone; nothing else. v50 (B1):
+  // and each hole's putts where entered, with putts and greens over those holes.
   if (a.entered) {
-    lines.push(ENTERED_NOTE, '', '[홀별] 타수 (파 대비)');
+    lines.push(enteredNote(a), '', '[홀별] 타수 (파 대비)');
     round.holes.forEach((h, i) => {
       if (!finished(round, i)) return;
       const s = strokes(h);
-      lines.push(`${i + 1}번 Par${h.par}: ${s}타 (${formatToPar(s - h.par)})`);
+      lines.push(`${i + 1}번 Par${h.par}: ${s}타 (${formatToPar(s - h.par)})${h.putts > 0 ? ` 퍼${h.putts}` : ''}`);
     });
-    lines.push('', '[분석]', distLine(a), byParLine(a));
+    lines.push('', '[분석]');
+    if (a.puttHoles) {
+      lines.push(
+        `평균 퍼트 ${one(a.puttsPerHole)}개 · 1퍼트 ${a.onePutts}홀 · 3퍼트 이상 ${a.threePutts}홀${puttHolesNote(a)}`,
+        `그린 적중 ${a.girHoles}/${a.puttHoles} (${pct(a.girHoles, a.puttHoles)}%)`,
+      );
+    }
+    lines.push(distLine(a), byParLine(a));
     return lines.join('\n');
   }
   lines.push(
@@ -229,7 +246,8 @@ export function historyCsv(entries: readonly { round: Round }[]): string {
     round.holes.forEach((h, i) => {
       if (!finished(round, i)) return;
       const known = round.entered !== true;
-      rows.push([round.date, c.name, c.front, c.back, i + 1, h.par, strokes(h), known ? h.putts : '', known ? h.ob : '', known ? h.hazard : '', known ? '' : '예']);
+      // v50 (B1): an entered hole's putts where entered; 0 is none entered there.
+      rows.push([round.date, c.name, c.front, c.back, i + 1, h.par, strokes(h), known || h.putts > 0 ? h.putts : '', known ? h.ob : '', known ? h.hazard : '', known ? '' : '예']);
     });
   }
   return `${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
@@ -256,15 +274,19 @@ export function analysisText(round: Round): string {
     `날짜: ${round.date}`,
     `기록한 홀: ${t.holes}/${round.holes.length}`,
   ];
-  // v47: an entered round is strokes per hole, so its facts are strokes and to-par; no counts it never had.
+  // v47: an entered round is strokes per hole, so its facts are strokes and to-par; no counts it never had. v50 (B1): a
+  // putts column where any hole has putts ("-" on a hole without), and putts and greens over those holes.
   if (a.entered) {
-    lines.push(ENTERED_NOTE, '', '[홀별] 홀 | 파 | 타수 | 파 대비');
+    const putted = a.puttHoles > 0;
+    lines.push(enteredNote(a), '', `[홀별] 홀 | 파 | 타수 | 파 대비${putted ? ' | 퍼트' : ''}`);
     round.holes.forEach((h, i) => {
       const s = strokes(h);
-      lines.push(finished(round, i) ? [i + 1, h.par, s, formatToPar(s - h.par)].join(' | ') : `${i + 1} | ${h.par} | 기록 없음`);
+      const row = [i + 1, h.par, s, formatToPar(s - h.par), ...(putted ? [h.putts > 0 ? h.putts : '-'] : [])];
+      lines.push(finished(round, i) ? row.join(' | ') : `${i + 1} | ${h.par} | 기록 없음`);
     });
-    lines.push('', '[합계]', `타수 ${t.strokes} (${formatToPar(a.toPar)})`);
+    lines.push('', '[합계]', `타수 ${t.strokes} (${formatToPar(a.toPar)})${putted ? ` · 퍼트 ${t.putts}${puttHolesNote(a)}` : ''}`);
     if (!single) lines.push(`전반 ${a.front.holes ? `${a.front.strokes}타 (${a.front.holes}홀)` : '기록 없음'} · 후반 ${a.back.holes ? `${a.back.strokes}타 (${a.back.holes}홀)` : '기록 없음'}`);
+    if (putted) lines.push(`그린 적중 ${a.girHoles}/${a.puttHoles} · 1퍼트 ${a.onePutts}홀 · 3퍼트 이상 ${a.threePutts}홀`);
     return lines.join('\n');
   }
   lines.push('', `[홀별] 홀 | 파 | 드라이버 | ${AREA_LABELS.approach} | ${PART_LABELS.second} | ${PART_LABELS.short} | 퍼트 | OB | 해저드 | 타수 | 파 대비`);

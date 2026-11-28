@@ -120,8 +120,8 @@ function cardHole(round: Round, i: number): ScorecardHole {
   const x = round.holes[i];
   if (!finished(round, i)) return { hole: i + 1, par: x.par, score: null, putts: null, mark: null, tone: null };
   const s = strokes(x);
-  // An entered round (v47) has no putts to show: its cells read "–", never 0.
-  return { hole: i + 1, par: x.par, score: s, putts: round.entered ? null : x.putts, mark: scoreName(s - x.par), tone: toneOf(s - x.par) };
+  // An entered round (v47) has no putts to show: its cells read "–", never 0. v50 (B1): a hole entered with putts shows them.
+  return { hole: i + 1, par: x.par, score: s, putts: round.entered && x.putts === 0 ? null : x.putts, mark: scoreName(s - x.par), tone: toneOf(s - x.par) };
 }
 
 export function shareCardContent(round: Round): ShareCardContent {
@@ -131,6 +131,8 @@ export function shareCardContent(round: Round): ShareCardContent {
   const nine = playedNine(round);
   const names: [string, string] = [course.front || '전반', course.back || '후반'];
   const half = (n: Totals) => ({ strokes: n.holes ? String(n.strokes) : '–', toPar: n.holes ? toParText(n.strokes - n.par) : '' });
+  // v50 (B1): an entered round's nine totals its putts once every finished hole of it has them.
+  const putted = (start: number) => !a.entered || round.holes.slice(start, start + 9).every((x, k) => !finished(round, start + k) || x.putts > 0);
   const nineCard = (start: 0 | 9): ScorecardNine => {
     const front = start === 0;
     const n = front ? a.front : a.back;
@@ -141,7 +143,7 @@ export function shareCardContent(round: Round): ShareCardContent {
       par: round.holes.slice(start, start + 9).reduce((sum, x) => sum + x.par, 0),
       ...half(n),
       tone: n.holes ? toneOf(n.strokes - n.par) : null,
-      putts: n.holes && !a.entered ? String(n.putts) : '–',
+      putts: n.holes && putted(start) ? String(n.putts) : '–',
       holes: Array.from({ length: 9 }, (_, k) => cardHole(round, start + k)),
     };
   };
@@ -162,8 +164,14 @@ export function shareCardContent(round: Round): ShareCardContent {
     halves: nine ? [] : [{ label: '전반', ...half(a.front) }, { label: '후반', ...half(a.back) }],
     scorecard: nine === 'front' ? [nineCard(0)] : nine === 'back' ? [nineCard(9)] : [nineCard(0), nineCard(9)],
     // v47: an entered round shows its best hole and says it holds strokes only; putts, greens, fairways and penalties
-    // were never entered, so they are not drawn as zeros.
-    stats: a.entered ? [bestStat, { key: 'entered', label: '넣은 기록', value: '타수만', sub: '퍼트·벌타 없음' }] : [
+    // were never entered, so they are not drawn as zeros. v50 (B1): with putts, its putts and greens over the holes with
+    // putts come first, and the word says it holds strokes and putts.
+    stats: a.entered ? (a.puttHoles ? [
+      { key: 'putts', label: '퍼트', value: String(t.putts), sub: `${a.puttHoles < t.holes ? `${a.puttHoles}홀 · ` : ''}홀당 ${one(a.puttsPerHole)}` },
+      { key: 'gir', label: '그린 적중', value: `${a.girHoles}/${a.puttHoles}`, sub: rateSub(a.girHoles, a.puttHoles) },
+      bestStat,
+      { key: 'entered', label: '넣은 기록', value: '타수·퍼트', sub: '벌타 없음' },
+    ] : [bestStat, { key: 'entered', label: '넣은 기록', value: '타수만', sub: '퍼트·벌타 없음' }]) : [
       { key: 'putts', label: '퍼트', value: String(t.putts), sub: t.holes ? `홀당 ${one(a.puttsPerHole)}` : '' },
       { key: 'gir', label: '그린 적중', value: t.holes ? `${a.girHoles}/${t.holes}` : '–', sub: t.holes ? rateSub(a.girHoles, t.holes) : '' },
       { key: 'fairway', label: '페어웨이', value: drives ? `${hit}/${drives}` : '–', sub: drives ? rateSub(hit, drives) : '기록 없음' },

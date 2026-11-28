@@ -105,17 +105,19 @@ function item(e: Entry): HTMLLIElement {
   const when = dateLabel(e.round.date);
   const where = courseName(e.round);
   const ob = t.ob ? `, OB ${t.ob}` : '';
+  // An entered round names no putts it does not have; v50 (B1): it gives its putts once every finished hole has them.
+  const putts = !a.entered || a.puttHoles === t.holes ? `, 퍼트 ${t.putts}` : '';
   return h('li', {},
     h('button', {
       type: 'button',
       class: 'past-item',
       'data-id': e.id,
-      'aria-label': `${when} ${where}, ${t.strokes}타 ${formatToPar(a.toPar)}, ${t.holes}홀, 퍼트 ${t.putts}${t.ob ? `, OB ${t.ob}` : ''}`,
+      'aria-label': `${when} ${where}, ${t.strokes}타 ${formatToPar(a.toPar)}, ${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`,
     },
       h('span', { class: 'past-when' }, when),
       h('span', { class: 'past-score' }, `${t.strokes}타 `, h('span', { class: toParClass(a.toPar) }, formatToPar(a.toPar))),
       h('span', { class: 'past-where' }, where),
-      h('span', { class: 'past-meta' }, a.entered ? `${t.holes}홀, 넣은 기록` : `${t.holes}홀, 퍼트 ${t.putts}${ob}`),
+      h('span', { class: 'past-meta' }, `${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`),
     ),
   );
 }
@@ -179,8 +181,9 @@ function renderTrends(box: HTMLElement, t: Trends): void {
   if (t.all) {
     items.push(['평균 타수', one(t.all.strokes), averageToPar(t.all.toPar)]);
     if (t.recent) items.push([`최근 ${t.recent.rounds}라운드`, one(t.recent.strokes), averageToPar(t.recent.toPar)]);
-    // v44: putts and greens from rounds recorded hole by hole only; none when every round was entered as strokes.
-    if (t.all.recorded) items.push(['라운드당 퍼트', `${one(t.all.putts)}개`, ''], ['그린 적중', `${Math.round(t.all.gir)}%`, '']);
+    // v44: putts and greens from rounds recorded hole by hole only; none when every round was entered as strokes. v50
+    // (B1): and from entered rounds with putts on every hole.
+    if (t.all.putted) items.push(['라운드당 퍼트', `${one(t.all.putts)}개`, ''], ['그린 적중', `${Math.round(t.all.gir)}%`, '']);
     // No 0.0 OB line (v29): a tile of nothing.
     if (t.all.recorded && t.all.ob) items.push(['라운드당 OB', `${one(t.all.ob)}회`, '']);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE_PARS, DEFAULT_COURSE, analyze, enteredRound, finished } from '../src/round';
+import { COURSE_PARS, DEFAULT_COURSE, analyze, enteredRound, finished, strokes } from '../src/round';
 import { parseRound } from '../src/storage';
 import { historyCsv } from '../src/report';
 import type { Entry } from '../src/history';
@@ -183,5 +183,113 @@ describe('trends with entered rounds (v44)', () => {
     expect(t.all?.recorded).toBe(1);
     expect(t.series).toEqual([72, 90]);
     expect(t.entered).toEqual([false, true]);
+  });
+});
+
+// v50 (B1, the user's calls "형식 그대로" and "넣은 만큼 쓰기"): 넣기 takes each hole's putts too. They are kept in the hole's
+// own putts count and the strokes before them in approach, so the saved form is unchanged; 0 is no putts entered (every
+// entered round before v50 has 0 on each hole), so a chip-in stays unknown. A hole with putts shows them everywhere and
+// one without reads – as before; the round's analysis counts putts and greens over the holes with putts, and the trends
+// add an entered round to putts and greens only with putts on all 18, never to OB.
+describe('an entered round with putts (v50)', () => {
+  // Bogey golf, with putts on the front nine only: 2 on each hole, but 3 on hole 3 and 1 on hole 4.
+  const putts = COURSE_PARS.map((_, i) => (i >= 9 ? 0 : i === 2 ? 3 : i === 3 ? 1 : 2));
+  const r = enteredRound('2026-11-21', setup, bogeyGolf, putts);
+
+  it('keeps the putts in the putts count and the strokes before them in approach, in the saved form as it was', () => {
+    expect(r.holes[0]).toMatchObject({ driver: 0, approach: bogeyGolf[0] - 2, putts: 2, ob: 0, hazard: 0 });
+    expect(r.holes[9]).toMatchObject({ approach: bogeyGolf[9], putts: 0 });
+    expect(r.holes.map(strokes)).toEqual(bogeyGolf);
+    expect(parseRound(JSON.stringify(r))).toEqual(r);
+    expect(Object.keys(r.holes[0]).sort()).toEqual(Object.keys(enteredRound('2026-11-21', setup, bogeyGolf).holes[0]).sort());
+    expect(enteredRound('2026-11-21', setup, bogeyGolf, COURSE_PARS.map(() => 0))).toEqual(enteredRound('2026-11-21', setup, bogeyGolf));
+  });
+
+  it('refuses putts that do not fit: one count a hole, whole numbers, none on a hole left empty, fewer than its strokes', () => {
+    expect(() => enteredRound('2026-11-21', setup, bogeyGolf, putts.slice(0, 17))).toThrow();
+    expect(() => enteredRound('2026-11-21', setup, bogeyGolf, [-1, ...putts.slice(1)])).toThrow();
+    expect(() => enteredRound('2026-11-21', setup, bogeyGolf, [1.5, ...putts.slice(1)])).toThrow();
+    expect(() => enteredRound('2026-11-21', setup, [0, ...bogeyGolf.slice(1)], [2, ...putts.slice(1)])).toThrow();
+    expect(() => enteredRound('2026-11-21', setup, bogeyGolf, [bogeyGolf[0], ...putts.slice(1)])).toThrow();
+    expect(() => enteredRound('2026-11-21', setup, bogeyGolf, [bogeyGolf[0] - 1, ...putts.slice(1)])).not.toThrow();
+  });
+
+  it('counts putts and greens over the holes with putts; a round recorded hole by hole over all its finished holes', async () => {
+    const a = analyze(r);
+    expect(a.puttHoles).toBe(9);
+    expect(a.totals.putts).toBe(18);
+    expect(a.puttsPerHole).toBe(2);
+    expect(a.onePutts).toBe(1);
+    expect(a.threePutts).toBe(1);
+    // A bogey: on in par − 1 with two putts, in par with one; only the three-putt bogey was on in regulation.
+    expect(a.girHoles).toBe(1);
+    expect(analyze(enteredRound('2026-11-21', setup, bogeyGolf)).puttHoles).toBe(0);
+    const { newRound } = await import('../src/round');
+    const base = newRound(new Date(2026, 10, 10));
+    const rec = { ...base, current: 17, closed: true as const, holes: base.holes.map((x, i) => ({ ...x, driver: 1, approach: x.par - 2, putts: i === 0 ? 0 : 2 })) };
+    expect(analyze(rec).puttHoles).toBe(18);
+  });
+
+  it('shares each hole\'s putts where entered, and says on how many holes', async () => {
+    const { reportText } = await import('../src/report');
+    const text = reportText(r);
+    expect(text).toContain('홀별 타수와 퍼트를 넣은 기록입니다(퍼트는 9홀). 벌타·샷은 기록하지 않았습니다.');
+    expect(text).toContain(`1번 Par${COURSE_PARS[0]}: ${COURSE_PARS[0] + 1}타 (+1) 퍼2`);
+    expect(text).toMatch(new RegExp(`^10번 Par${COURSE_PARS[9]}: ${COURSE_PARS[9] + 1}타 \\(\\+1\\)$`, 'm'));
+    expect(text).toContain('평균 퍼트 2.0개 · 1퍼트 1홀 · 3퍼트 이상 1홀 (퍼트를 넣은 9홀)');
+    expect(text).toContain('그린 적중 1/9 (11%)');
+    for (const never of ['퍼0', 'OB 0', '멀리건 0', '드0', '[잃은 타수]', '가장 많이 잃은']) expect(text, never).not.toContain(never);
+    const all = reportText(enteredRound('2026-11-21', setup, bogeyGolf, COURSE_PARS.map(() => 2)));
+    expect(all).toContain('홀별 타수와 퍼트를 넣은 기록입니다. 벌타·샷은 기록하지 않았습니다.');
+    expect(all).toContain('평균 퍼트 2.0개 · 1퍼트 0홀 · 3퍼트 이상 0홀');
+    expect(all).not.toContain('퍼트를 넣은 18홀');
+  });
+
+  it('adds a putts column to the analysis text, - where none was entered', async () => {
+    const { analysisText } = await import('../src/report');
+    const text = analysisText(r);
+    expect(text).toContain('[홀별] 홀 | 파 | 타수 | 파 대비 | 퍼트');
+    expect(text).toContain(`1 | ${COURSE_PARS[0]} | ${COURSE_PARS[0] + 1} | +1 | 2`);
+    expect(text).toContain(`10 | ${COURSE_PARS[9]} | ${COURSE_PARS[9] + 1} | +1 | -`);
+    expect(text).toContain('타수 90 (+18) · 퍼트 18 (퍼트를 넣은 9홀)');
+    expect(text).toContain('그린 적중 1/9 · 1퍼트 1홀 · 3퍼트 이상 1홀');
+    expect(text).not.toContain('[잃은 타수]');
+  });
+
+  it('draws the putts on the share card where entered, a nine\'s total only with every hole of it, and putts and greens among the stats', async () => {
+    const { shareCardContent } = await import('../src/share-card');
+    const c = shareCardContent(r);
+    const holes = c.scorecard.flatMap((n) => n.holes);
+    expect(holes.slice(0, 9).map((x) => x.putts)).toEqual(putts.slice(0, 9));
+    expect(holes.slice(9).every((x) => x.putts === null)).toBe(true);
+    expect(c.scorecard.map((n) => n.putts)).toEqual(['18', '–']);
+    expect(c.stats.map((s) => s.key)).toEqual(['putts', 'gir', 'best', 'entered']);
+    expect(c.stats[0]).toMatchObject({ label: '퍼트', value: '18', sub: '9홀 · 홀당 2.0' });
+    expect(c.stats[1]).toMatchObject({ label: '그린 적중', value: '1/9' });
+    expect(c.stats[3]).toMatchObject({ label: '넣은 기록', value: '타수·퍼트', sub: '벌타 없음' });
+  });
+
+  it('writes the putts in the CSV of all rounds where entered', () => {
+    const rows = historyCsv([{ round: r }]).split('\r\n');
+    expect(rows[1]).toBe(`2026-11-21,에버리스 골프리조트,새별,레이크,1,${COURSE_PARS[0]},${COURSE_PARS[0] + 1},2,,,예`);
+    expect(rows[10]).toBe(`2026-11-21,에버리스 골프리조트,새별,레이크,10,${COURSE_PARS[9]},${COURSE_PARS[9] + 1},,,,예`);
+  });
+
+  it('adds an entered round to the putts and greens of the trends only with putts on all 18 holes, and never to OB', async () => {
+    const { newRound } = await import('../src/round');
+    const { trends } = await import('../src/history');
+    const base = newRound(new Date(2026, 10, 10));
+    // Two putts everywhere, on in regulation but on hole 1, where an OB cost a stroke: 36 putts, 17 greens.
+    const recorded = { ...base, date: '2026-11-10', current: 17, closed: true as const, holes: base.holes.map((x, i) => ({ ...x, driver: 1, approach: x.par - 3, putts: 2, ob: i === 0 ? 1 : 0 })) };
+    const full = enteredRound('2026-11-22', setup, bogeyGolf, COURSE_PARS.map(() => 2));
+    const entry = (id: string, round: typeof full): Entry => ({ id, endedAt: Date.parse(`${round.date}T18:00:00`), round });
+    const t = trends([entry('rec', recorded), entry('full', full), entry('part', r)]);
+    expect(t.all?.rounds).toBe(3);
+    expect(t.all?.putted).toBe(2);
+    expect(t.all?.recorded).toBe(1);
+    expect(t.all?.putts).toBe(36);
+    // 17 greens of the recorded round and none of the bogeys with two putts, over the 36 holes of the two.
+    expect(t.all?.gir).toBeCloseTo((17 / 36) * 100, 10);
+    expect(t.all?.ob).toBe(1);
   });
 });
