@@ -10182,3 +10182,98 @@ test('a round removed from 지난 라운드 comes back with 되돌리기, as it 
   await expect(pastItems(page)).toHaveCount(0);
   await expect(undo).toBeHidden();
 });
+
+/** 에버리스's pars (a par 72), and the course an entered round names. */
+const PARS_72 = [4, 4, 5, 3, 4, 4, 3, 5, 4, 4, 3, 4, 4, 5, 5, 3, 4, 4];
+const EVERIS = { id: 'everis', name: '에버리스 골프리조트', front: '새별', back: '레이크' };
+
+/** Puts one round entered with 넣기 (strokes only, v44) on `date` into the history: strokes per hole, 0 for one left empty. */
+async function seedEntered(page: Page, date: string, strokes: number[]) {
+  await page.evaluate(([key, d, list, pars, course]) => {
+    const holes = list.map((n, i) => ({ par: pars[i], driver: 0, approach: n, putts: 0, ob: 0, hazard: 0, mulligan: 0, bunker: 0 }));
+    const round = { version: 1, date: d, current: holes.length - 1, holes, course, closed: true, entered: true };
+    localStorage.setItem(key, JSON.stringify([{ id: 'entered-1', endedAt: Date.parse(`${d}T18:00:00`), round }]));
+  }, [HISTORY_KEY, date, strokes, PARS_72, EVERIS] as const);
+  await page.reload();
+}
+
+/** The strokes kept per hole for the first stored round. */
+const storedStrokes = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key)!) as { round: { holes: { approach: number }[] } }[])[0].round.holes.map((x) => x.approach), HISTORY_KEY);
+
+test('an entered round opens again in 넣기 from the hole tapped, holes left empty as 모름, and is fixed in its place (v50)', async ({ page }) => {
+  await open(page);
+  // Par everywhere but hole 3 (par 5) in 7 and hole 7 (par 3) left empty: 71 on the 69 of the holes entered.
+  await seedEntered(page, '2026-10-05', PARS_72.map((p, i) => (i === 2 ? p + 2 : i === 6 ? 0 : p)));
+  await showPast(page);
+  const stored = await storedIds(page);
+  await pastItems(page).first().click();
+  const past = page.locator('#past');
+  await expect(past).toBeVisible();
+  const cell = (n: number) => past.locator(`#past-scorecard button[data-hole="${n - 1}"]`);
+  await expect(past.locator('#past-scorecard button[data-hole]')).toHaveCount(18);
+  await expect(cell(3)).toHaveAccessibleName(/^3번 홀 고치기, Par 5, 7타/);
+  await expect(cell(7)).toHaveAccessibleName('7번 홀 고치기, Par 3, 기록 없음');
+  // Under the tables, where 스코어카드 says what its columns do.
+  await expect(page.locator('#past-tip')).toHaveText('홀 칸을 누르면 넣기 화면에서 고칠 수 있어요.');
+
+  await cell(3).click();
+  const quick = page.locator('#quick');
+  await expect(quick).toBeVisible();
+  await expect(page.locator('#qe-title')).toHaveText('넣은 기록 고치기');
+  await expect(page.locator('#qe-date')).toHaveValue('2026-10-05');
+  await expect(page.locator('#qe-guide')).toHaveText('고칠 홀 칸을 누르고 칩을 고르세요. 넣은 기록은 타수만 남아요.');
+  await expect(qeCell(page, 3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(qeCell(page, 7)).toHaveClass(/unknown/);
+  await expect(qeProgress(page)).toHaveText('18/18');
+  await expect(page.locator('#quick .qe-cell.empty')).toHaveCount(0);
+  await expect(page.locator('#qe-total')).toHaveText('71타 (+2)');
+  // The round itself is not another one kept on that day.
+  await expect(page.locator('#qe-dup')).toBeHidden();
+  // Every hole is decided, so a chip fixes the hole tapped and the pick stays on it.
+  await qeChip(page, '파').click();
+  await expect(qeCell(page, 3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#qe-total')).toHaveText('69타 (E)');
+  await qeCell(page, 7).click();
+  await qeChip(page, '+1').click();
+  await expect(qeProgress(page)).toHaveText('18/18');
+  await expect(page.locator('#qe-total')).toHaveText('73타 (+1)');
+  await page.locator('#qe-save').click();
+  // No cell left not pressed, so nothing to ask.
+  await expect(page.locator('#qe-ask')).toBeHidden();
+  await expect(quick).toBeHidden();
+
+  // The same round in its place: one round, its id and keeping time; the window shows it fixed, the focus back on hole 3.
+  await expect(past).toBeVisible();
+  await expect(page.locator('#past-status')).toHaveText('넣은 기록을 고쳤어요.');
+  await expect(cell(3)).toBeFocused();
+  await expect(past.locator('.ct-col .c-score').nth(2)).toHaveText('5');
+  await expect(past.locator('.ct-col .c-score').nth(6)).toHaveText('4');
+  expect(await storedIds(page)).toEqual(stored);
+  expect(await storedStrokes(page)).toEqual(PARS_72.map((p, i) => (i === 6 ? p + 1 : p)));
+  await expect(pastItems(page)).toHaveCount(1);
+  await expect(pastItems(page).first()).toContainText('73타');
+
+  // 취소 changes nothing.
+  await cell(1).click();
+  await qeChip(page, '+3').click();
+  await page.locator('#qe-cancel').click();
+  await expect(quick).toBeHidden();
+  await expect(past.locator('.ct-col .c-score').first()).toHaveText('4');
+  expect(await storedStrokes(page)).toEqual(PARS_72.map((p, i) => (i === 6 ? p + 1 : p)));
+});
+
+test('an entered round fixed to nothing entered, every hole 모름, cannot be kept (v50)', async ({ page }) => {
+  await open(page);
+  await seedEntered(page, '2026-10-05', PARS_72.map((p, i) => (i < 2 ? p : 0)));
+  await showPast(page);
+  await pastItems(page).first().click();
+  await page.locator('#past-scorecard button[data-hole="0"]').click();
+  await expect(page.locator('#quick')).toBeVisible();
+  await qeChip(page, '모름').click();
+  await qeCell(page, 2).click();
+  await qeChip(page, '모름').click();
+  await expect(page.locator('#qe-save')).toBeDisabled();
+  await expect(page.locator('#qe-none')).toHaveText('타수를 넣은 홀이 하나는 있어야 저장할 수 있어요.');
+  await page.locator('#qe-cancel').click();
+  expect(await storedStrokes(page)).toEqual(PARS_72.map((p, i) => (i < 2 ? p : 0)));
+});

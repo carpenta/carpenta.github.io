@@ -11,6 +11,7 @@ import {
   loadHistory,
   newestFirst,
   preserveHistory,
+  replaceEntry,
   restoreEntry,
   saveHistory,
   trends,
@@ -34,6 +35,11 @@ export interface Page {
   share(round: Round, status: HTMLElement): Promise<void>;
   /** v49: 지난 라운드 넣기, given where the list shows it as a button as wide as its box, above the rounds. */
   addRound?(): void;
+  /**
+   * v50: opens the fixing of a kept round from the hole tapped in its scorecard (a round entered with 넣기 opens in 넣기
+   * again). `keep` puts the fixed round in its place and shows it; false when it could not be saved.
+   */
+  fixHole?(entry: Entry, index: number, keep: (next: Round) => boolean): void;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -65,6 +71,8 @@ let sheet: {
   title: HTMLElement;
   course: HTMLElement;
   scorecard: HTMLElement;
+  /** v50: under the tables, what a tap on a hole's column does. */
+  tip: HTMLElement;
   analysis: HTMLElement;
   email: HTMLAnchorElement;
   status: HTMLElement;
@@ -236,6 +244,8 @@ function buildSheet(): NonNullable<typeof sheet> {
   // The header's right-hand action, a ghost on deep as 스코어카드's 파 수정 (v35).
   const close = h('button', { id: 'past-close', class: 'head-btn', type: 'button' }, '닫기');
   const scorecard = h('div', { id: 'past-scorecard' });
+  // v50: under the tables, as 스코어카드's tip about its columns, so nothing above them moves.
+  const tip = h('p', { id: 'past-tip', class: 'par-source', hidden: '' });
   const analysis = h('div', { id: 'past-analysis' });
   // The summary's round buttons (v23): 공유 or 결과 복사, 이미지 저장 where the image cannot be shared, and email.
   const share = h('button', { id: 'past-share', type: 'button', 'aria-label': '공유' });
@@ -250,7 +260,7 @@ function buildSheet(): NonNullable<typeof sheet> {
   const dialog = h('dialog', { id: 'past', class: 'past', 'aria-labelledby': 'past-title' },
     h('header', { class: 'sc-top past-head' }, h('div', { class: 'sc-title' }, title, course), close),
     h('div', { class: 'sc-body past-body' },
-      h('h3', {}, '스코어카드'), scorecard,
+      h('h3', {}, '스코어카드'), scorecard, tip,
       h('h3', {}, '라운드 분석'), analysis,
       row,
       status,
@@ -266,6 +276,14 @@ function buildSheet(): NonNullable<typeof sheet> {
     document.documentElement.classList.remove('past-open');
   });
   remove.addEventListener('click', removeShown);
+  // v50: a hole's column opens its fixing; the fixed round comes back here in its place.
+  scorecard.addEventListener('click', (event) => {
+    const col = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-hole]');
+    const e = shown;
+    if (!col || !e || !page?.fixHole) return;
+    const index = Number(col.dataset.hole);
+    page.fixHole(e, index, (next) => keepFixed(e, next, index));
+  });
   share.addEventListener('click', () => {
     if (shown) void sharing.share(shown.round);
   });
@@ -274,8 +292,27 @@ function buildSheet(): NonNullable<typeof sheet> {
   });
   // A modal dialog sits in the top layer, so it can live at the end of the page whatever view mounts the list.
   document.body.append(dialog);
-  sheet = { dialog, title, course, scorecard, analysis, email, status, sharing };
+  sheet = { dialog, title, course, scorecard, tip, analysis, email, status, sharing };
   return sheet;
+}
+
+/**
+ * v50: a fixed round in its place, under the same id and keeping time (no mark of the fix anywhere), the list, trends and
+ * this window drawn again from it, the focus back on the hole's column and a line saying so. False when not saved.
+ */
+function keepFixed(e: Entry, next: Round, index: number): boolean {
+  const list = replaceEntry(loadHistory(), e.id, next);
+  if (!list || !saveHistory(list)) {
+    if (sheet) setText(sheet.status, '고치지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
+    return false;
+  }
+  refreshHistory();
+  const fixed = entries.find((x) => x.id === e.id);
+  if (!fixed || !sheet) return true;
+  show(fixed);
+  sheet.scorecard.querySelector<HTMLButtonElement>(`button[data-hole="${index}"]`)?.focus();
+  setText(sheet.status, next.entered ? '넣은 기록을 고쳤어요.' : `${index + 1}번 홀을 고쳤어요.`);
+  return true;
 }
 
 function show(e: Entry): void {
@@ -289,6 +326,10 @@ function show(e: Entry): void {
   setText(s.title, `${dateLabel(e.round.date).replace(/^\d+년 /, '')} 라운드`);
   setText(s.course, year === String(new Date().getFullYear()) ? courseName(e.round) : `${year}년, ${courseName(e.round)}`);
   s.scorecard.replaceChildren(...page.scorecard(e.round, a));
+  // v50: where the columns open a fixing, the line under the tables says what a tap does.
+  const fixable = page.fixHole !== undefined && s.scorecard.querySelector('button[data-hole]') !== null;
+  setText(s.tip, fixable ? (e.round.entered ? '홀 칸을 누르면 넣기 화면에서 고칠 수 있어요.' : '홀 칸을 누르면 그 홀을 고칠 수 있어요.') : '');
+  s.tip.hidden = !fixable;
   s.analysis.replaceChildren(...page.analysis(a, e.round));
   s.email.href = mailtoHref(e.round);
   setText(s.status, '');

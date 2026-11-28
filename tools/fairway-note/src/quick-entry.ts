@@ -2,7 +2,7 @@
 // on (v49: to the next hole not entered yet), so a round goes in hole by hole from hole 1 in one chip a hole, 18 taps; a
 // tap on a cell picks it. v49: a cell starts empty, 모름 leaves a hole out, and saving with cells not pressed asks once
 // whether they were pars or are to be left empty. Saved as an entered round (strokes only); nothing leaves the device.
-import { enteredRound, formatToPar, localDate, type Round } from './round';
+import { enteredRound, formatToPar, localDate, roundCourse, strokes as holeStrokes, type Round } from './round';
 import { roundSetup } from './courses';
 import type { CourseChoice } from './storage';
 import { h, setText } from './dom';
@@ -14,12 +14,15 @@ const CHIPS: [string, number][] = [
   ['+3', 3], ['+4', 4], ['+5', 5], ['+6', 6], ['+7', 7],
 ];
 
-export interface QuickEntry {
-  choice: CourseChoice;
+/**
+ * A new round on the course chosen in the picker, or (v50) a kept round entered with 넣기 to fix: its own course, pars,
+ * day and strokes, the hole tapped picked.
+ */
+export type QuickEntry = ({ choice: CourseChoice; fix?: undefined } | { fix: { round: Round; at: number }; choice?: undefined }) & {
   /** True when a round on that day and course is already kept; the screen warns but still saves. */
   kept: (date: string, courseName: string) => boolean;
   onSave: (round: Round) => void;
-}
+};
 
 /** A cell (v49): not pressed yet, given strokes by a chip, or left out with 모름. */
 type Cell = 'empty' | 'set' | 'unknown';
@@ -60,17 +63,23 @@ function askSheet(): NonNullable<typeof ask> {
   return ask;
 }
 
-/** Opens the quick entry in `dialog` (an empty <dialog>) for the course chosen in the picker. */
+/** Opens the quick entry in `dialog` (an empty <dialog>) for the course chosen in the picker, or to fix a kept round (v50). */
 export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
-  const setup = roundSetup(q.choice);
+  const fixing = q.fix;
+  const setup = fixing ? { course: roundCourse(fixing.round), pars: fixing.round.holes.map((x) => x.par) } : roundSetup(q.choice);
   const pars = setup.pars;
-  const strokes = [...pars] as number[];
-  /** What each cell holds (v49): the progress counts the ones decided, and the next chip goes to the first one empty. */
-  const state: Cell[] = pars.map(() => 'empty');
-  let at = 0;
+  const kept = fixing ? fixing.round.holes.map(holeStrokes) : null;
+  // A hole left empty keeps its par to count a chip from.
+  const strokes = kept ? kept.map((n, i) => n || pars[i]) : [...pars] as number[];
+  /**
+   * What each cell holds (v49): the progress counts the ones decided, and the next chip goes to the first one empty.
+   * v50: fixing, every hole is decided: its strokes, or 모름 for one kept empty (모름 and 비워 두기 are kept alike).
+   */
+  const state: Cell[] = kept ? kept.map((n) => (n > 0 ? 'set' : 'unknown')) : pars.map(() => 'empty');
+  let at = fixing ? fixing.at : 0;
   const today = localDate();
 
-  const date = h('input', { id: 'qe-date', type: 'date', max: today, value: today, 'aria-label': '친 날' });
+  const date = h('input', { id: 'qe-date', type: 'date', max: today, value: fixing ? fixing.round.date : today, 'aria-label': '친 날' });
   const dup = h('p', { id: 'qe-dup', class: 'muted small', role: 'status', hidden: '' });
   const total = h('p', { id: 'qe-total', class: 'qe-total' });
   // v49: how far entering has come, "7/18" under the total; a screen reader hears it in words.
@@ -143,8 +152,9 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
   const keep = (blank: 'par' | 'empty') => {
     const list = state.map((s, i) => (s === 'set' ? strokes[i] : s === 'empty' && blank === 'par' ? pars[i] : 0));
     if (list.every((n) => n === 0)) return;
-    q.onSave(enteredRound(date.value, setup, list));
+    // Closed first (v50), so the focus is back where 넣기 opened from before the round kept moves it on.
     dialog.close();
+    q.onSave(enteredRound(date.value, setup, list));
   };
   date.addEventListener('input', draw);
   save.addEventListener('click', () => {
@@ -174,12 +184,13 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
 
   const where = setup.course.front ? `${setup.course.name} · ${setup.course.front}·${setup.course.back}` : setup.course.name;
   dialog.replaceChildren(
-    h('div', { class: 'qe-head' }, h('h2', { id: 'qe-title' }, '지난 라운드 넣기'), h('p', { class: 'muted small' }, where)),
+    h('div', { class: 'qe-head' }, h('h2', { id: 'qe-title' }, fixing ? '넣은 기록 고치기' : '지난 라운드 넣기'), h('p', { class: 'muted small' }, where)),
     h('label', { class: 'qe-date' }, h('span', {}, '친 날'), date),
     dup,
     grid,
     chips,
-    h('p', { id: 'qe-guide', class: 'muted small' }, "1번 홀부터 칩을 차례로 누르세요. 파인 홀은 '파'. 넣은 기록은 타수만 남아요."),
+    // v50: fixing, the holes are all in; a chip changes the hole picked and the pick stays there (nextHole).
+    h('p', { id: 'qe-guide', class: 'muted small' }, fixing ? '고칠 홀 칸을 누르고 칩을 고르세요. 넣은 기록은 타수만 남아요.' : "1번 홀부터 칩을 차례로 누르세요. 파인 홀은 '파'. 넣은 기록은 타수만 남아요."),
     none,
     // v49: 취소 and 저장 kept together, beside the total or, where the three do not fit, under it (style.css).
     h('div', { class: 'qe-foot' }, h('div', { class: 'qe-sum' }, total, progress), h('div', { class: 'qe-acts' }, cancel, save)),

@@ -56,7 +56,7 @@ import { $, h, setText } from './dom';
 import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, type Page } from './history-view';
 import { openQuickEntry } from './quick-entry';
 import { kakaoInApp, openKakaoNotice } from './kakao';
-import { HISTORY_KEY, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound } from './history';
+import { HISTORY_KEY, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
 import { renderBackup } from './backup-view';
 import { createRoundShare, dressRoundButtons } from './share-round';
 import { VIEWS as CLUBS, bindShotPanel, renderShotPanel, type View as ClubKey } from './shot-panel';
@@ -1313,7 +1313,7 @@ function renderEntry(a: Analysis, changed?: string): void {
 /* ---------- 스코어카드 ---------- */
 
 /** How a scorecard is shown: the current round's columns open holes or, in 파 수정, step pars; a past round's only read. */
-type CardMode = 'open' | 'edit' | 'read';
+type CardMode = 'open' | 'edit' | 'read' | 'fix';
 
 /** 파 수정: Par 3 → 4 → 5 → 3, keeping focus on the same hole's column. */
 function cyclePar(index: number): void {
@@ -1355,6 +1355,8 @@ function nineTable(r: Round, a: Analysis, start: number, mode: CardMode): HTMLEl
       done ? h('span', { class: 'm', 'data-mark': markOf(d), 'data-tone': toneOf(d) }, h('b', {}, String(s))) : '', done ? (known ? String(x.putts) : '–') : '');
     const state = done ? `${s}타 ${scoreWord(s, x.par)}${known ? `, 퍼트 ${x.putts}` : ''}` : '기록 없음';
     if (mode === 'read') return h('div', { class: 'ct-col', 'data-hole': String(i) }, h('span', { class: 'sr-only' }, `${i + 1}번 홀, Par ${x.par}, ${state}`), ...content);
+    // v50: in a kept round a column opens that hole's fixing (history-view.ts), as 기록's opens the hole.
+    if (mode === 'fix') return h('button', { type: 'button', class: 'ct-col', 'data-hole': String(i), 'aria-label': `${i + 1}번 홀 고치기, Par ${x.par}, ${state}` }, ...content);
     return h('button', {
       type: 'button',
       class: `ct-col${i === r.current ? ' cur' : ''}`,
@@ -2551,7 +2553,11 @@ const lent: Page = {
     $('picker-missing').hidden = true;
     if (pickerOpen()) closePicker();
   },
-  scorecard: (r, a) => [...scorecardNodes(r, a, 'read'), totalLine(a)],
+  // v50: a round entered with 넣기 is fixed in 넣기 again, from the hole tapped.
+  scorecard: (r, a) => [...scorecardNodes(r, a, r.entered ? 'fix' : 'read'), totalLine(a)],
+  fixHole: (entry, index, keep) => {
+    if (entry.round.entered) fixEntered(entry, index, keep);
+  },
   analysis: (a, r) => analysisNodes(a, r.holes.length),
   share: shareReport,
   addRound: addPastRound,
@@ -2587,6 +2593,20 @@ function enterRound(choice: CourseChoice, then: () => void): void {
     kept: (date, name) => loadHistory().some((e) => e.round.date === date && roundCourse(e.round).name === name),
     onSave: (entered) => {
       if (keepEntered(entered)) then();
+    },
+  });
+}
+
+/**
+ * v50: an entered round fixed in 넣기, opened on its own course, pars, day and strokes with the hole tapped picked. The
+ * round itself is not another one kept on that day; `keep` puts the fixed round in its place (history-view.ts).
+ */
+function fixEntered(entry: Entry, index: number, keep: (next: Round) => boolean): void {
+  openQuickEntry($<HTMLDialogElement>('quick'), {
+    fix: { round: entry.round, at: index },
+    kept: (date, name) => loadHistory().some((e) => e.id !== entry.id && e.round.date === date && roundCourse(e.round).name === name),
+    onSave: (next) => {
+      keep(next);
     },
   });
 }
