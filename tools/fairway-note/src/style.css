@@ -2114,6 +2114,24 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
    chip stays 48px or more on a phone (half that at 200%). */
 .qe-chip.qe-unknown { grid-column: span 2; color: var(--muted); }
 @media (max-width: 349px) { .qe-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* v50 (B1, "늘 두 단계"): which hole and step the chips are for, and 퍼트 to go straight to a hole's putts. The putts
+   chips take the strokes chips' place: one to five and 모름, in as many rows as theirs (three to a row, two under
+   350px), so nothing moves when the step turns. A cell holds its putts on a line of its own under its score. */
+.qe-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.qe-at { font-size: var(--t-m); font-weight: var(--w-label); }
+.qe-steps { display: flex; gap: 6px; }
+.qe-steps button { min-width: 64px; min-height: 44px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--fill); color: var(--ink); font-size: var(--t-m); font-weight: var(--w-label); }
+.qe-steps button[aria-pressed='true'] { background: var(--fill-2); box-shadow: var(--chosen-edge); }
+.qe-steps button:disabled { color: var(--off-ink); }
+.qe-chips[hidden] { display: none; }
+.qe-chips.qe-putts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qe-pchip { min-height: 48px; border-radius: var(--r-ctl); background: var(--fill-2); color: var(--ink); font-size: var(--t-l); font-weight: var(--w-value); }
+.qe-pchip:active { background: var(--fill-press); }
+.qe-pchip[aria-pressed='true'] { box-shadow: var(--chosen-edge); }
+.qe-pchip:disabled { color: var(--off-ink); }
+.qe-pchip.qe-unknown { color: var(--muted); font-size: var(--t-m); font-weight: var(--w-label); }
+.qe-cell .qe-p { min-height: 1.2em; font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); }
+@media (max-width: 349px) { .qe-chips.qe-putts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The question before saving with cells not pressed (v49): 라운드 마치기's check sheet, with a line when 비워 두기 cannot be. */
 .qa-none { margin-top: 10px; font-size: var(--t-m); color: var(--muted); }
 .check-actions button:disabled { color: var(--off-ink); outline-color: var(--off-ink); }
