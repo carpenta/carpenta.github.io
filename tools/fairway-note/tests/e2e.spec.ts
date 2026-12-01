@@ -2494,6 +2494,41 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] a
   }
 }
 
+/**
+ * v51 (the user's call): on a short screen 상세's penalties are tiles, and a lit one (a penalty taken: sand) had its name
+ * in white on the sand, faint. Every penalty's name reads at 4.5:1 on what is under it (the card on the painted ground,
+ * or on the page's own where 상세 paints none), lit or not, and so does each count's number on its sand; nothing in the
+ * row lies on another or is cut. On the short phone and the 360, 375 and 390 ones, in 큰 글씨 or not and in 대비 높게 or
+ * not.
+ */
+for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    for (const more of [false, true]) {
+      test(`상세's penalty names and counts read at 4.5:1, lit or not, on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}${more ? ' in 대비 높게' : ''} (v51)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (more) await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (big) await bigText(page);
+        await modeTab(page, '상세').click();
+        if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+        await settled(page);
+        const keys = ['ob', 'bunker', 'hazard'];
+        const names = (unders: string[]) => keys.map((key) => ({ sel: `#stake-${key} .pen-lbl`, min: 4.5, unders }));
+        const found = (await contrastOf(page, names(await underCard(page)))).map((r) => ({ ...r, state: 'unlit' }));
+        for (const key of keys) await page.locator(`#stake-${key}`).click();
+        await settled(page);
+        await expect(page.locator('#stake-ob')).toHaveClass(/\bon\b/);
+        const unders = await underCard(page);
+        found.push(...(await contrastOf(page, names(unders))).map((r) => ({ ...r, state: 'lit' })));
+        found.push(...(await contrastOf(page, keys.map((key) => ({ sel: `#stake-${key} .pen-count`, min: 4.5, unders })))).map((r) => ({ ...r, state: 'count' })));
+        // Read on something each time: a check with nothing read under it comes back Infinity.
+        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`)).toEqual([]);
+        expect(await layoutFaults(page, '#pens')).toEqual([]);
+      });
+    }
+  }
+}
+
 test('keeps a hole in progress out of the score until it is putted, and counts a chip-in once the player moves on', async ({ page }) => {
   await open(page);
   await tap(page, 'driver');
@@ -3318,6 +3353,19 @@ async function expectCreditLegible(page: Page, where: string) {
  * the sand and water a hole note names, up to sunlit sand (v22). Palette tokens.
  */
 const OVER_ART = ['--deep', '--rough', '--art-cut', '--fairway', '--putting', '--water', '--sand'];
+/**
+ * What lies under 기록's card, for `unders` (v51): the painted ground where 기록 paints one, else the page's own ground
+ * (--rough), since 기록's drawing ends at the sheet's top (v31). 상세 on a 375×667, 360×740 or shorter phone has no band,
+ * so 기록 paints no ground there (v39) and 'paint' read nothing: a check came back Infinity and passed on nothing. Waits
+ * for the paint to come or go first.
+ */
+async function underCard(page: Page): Promise<string[]> {
+  await page.waitForFunction(() => {
+    const canvas = document.getElementById('course-paint') as HTMLCanvasElement;
+    return !canvas.dataset.key || !canvas.hidden;
+  });
+  return (await page.locator('#course-paint').isVisible()) ? ['paint'] : ['--rough'];
+}
 
 test('labels are large and dark enough to read in sunlight, and a disabled minus is not just faded', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
