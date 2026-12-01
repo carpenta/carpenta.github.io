@@ -6663,7 +6663,8 @@ test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ship
   expect(onBars.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
   await menu(page);
   const tiles = await offCentre('.mi .ic svg');
-  expect(tiles.length).toBe(8);
+  // Nine since v51: 대비 높게's half-dark circle (ours, drawn by the script) under 큰 글씨.
+  expect(tiles.length).toBe(9);
   expect(tiles.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
   await closeMenu(page);
   // The MIT notice ships beside the built files (read from outside the page: its CSP allows no fetch).
