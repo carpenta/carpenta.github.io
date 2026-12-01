@@ -108,8 +108,6 @@ export interface ShotPanelHost {
   /** Changes the hole being recorded; false when nothing changed. */
   change(patch: (hole: Hole) => Hole, view: View): boolean;
   announce(text: string): void;
-  /** Called as the panel opens, so the page can put its undo toast away. */
-  opening(): void;
 }
 
 let host: ShotPanelHost | null = null;
@@ -167,7 +165,6 @@ export function bindShotPanel(page: ShotPanelHost): void {
 
 function open(view: View): void {
   if (!host || panel().open) return;
-  host.opening();
   openKey = view;
   shot = firstShot(host.hole(), view);
   renderPanel();

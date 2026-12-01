@@ -49,8 +49,6 @@
             <span class="meta" id="meta"><span id="hole-par" class="sr-only">Par 4</span><button class="dist" type="button" id="dist-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="tees-pop" disabled><span class="mt-len" id="hole-distance" hidden></span></button><span class="mt-hd sr-only" id="hole-hdcp" hidden></span></span>
             <button class="chip info-chip" type="button" id="info-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="hole-pop" hidden>홀 안내<span class="info-n" id="info-n" hidden></span></button>
           </p>
-          <!-- The last tap can be taken back for a few seconds (v20): over the chip row's left, clear of every button -->
-          <div class="toast" id="toast" hidden><span id="toast-msg"></span><button type="button" id="toast-undo">되돌리기</button></div>
         </header>
 
         <div class="banners">
@@ -95,11 +93,16 @@
                link: a tap near the card opening another site was confusing. 홀 안내 and 앱 정보 keep the link. -->
           <span class="osm-credit" id="osm-credit" hidden>© OpenStreetMap</span>
           <section class="sheet" id="sheet" aria-labelledby="hole-title" data-mode="basic">
-            <!-- v39: the sheet's tabs at its top: 기본, 상세 and 음성 (말로 입력, which opens its sheet). -->
-            <div class="modes" role="group" aria-label="입력 방식">
-              <button class="mode" type="button" data-mode="basic" aria-pressed="true">기본</button>
-              <button class="mode" type="button" data-mode="detail" aria-pressed="false">상세</button>
-              <button class="mode" type="button" id="mode-voice" aria-controls="voice" aria-pressed="false">음성</button>
+            <!-- v39: the sheet's tabs at its top: 기본, 상세 and 음성 (말로 입력, which opens its sheet). v51 (the user's
+                 call): the tabs as wide as their words at the row's left, and 되돌리기 for the last change at its right
+                 end until the next input or hole move, its arrow and a few words ("퍼터 +1"), named in full. -->
+            <div class="modes">
+              <div class="mode-tabs" role="group" aria-label="입력 방식">
+                <button class="mode" type="button" data-mode="basic" aria-pressed="true">기본</button>
+                <button class="mode" type="button" data-mode="detail" aria-pressed="false">상세</button>
+                <button class="mode" type="button" id="mode-voice" aria-controls="voice" aria-pressed="false">음성</button>
+              </div>
+              <button class="undo-go" type="button" id="undo" hidden><span class="u-pill"><span class="u-ico" id="undo-ico" aria-hidden="true"></span><span class="u-said" id="undo-said"></span></span></button>
             </div>
             <!-- 말로 입력 (v21), in the card since v39: 음성 changes the card's content to it (no sheet over the screen); the
                  capsules step aside while it is open, and 기본 or 상세 puts them back. -->
