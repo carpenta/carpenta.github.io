@@ -2412,7 +2412,8 @@ test('a long 되돌리기 fits whole beside the tabs on a 360px phone in 큰 글
   expect(area.height, 'tall enough to press').toBeGreaterThanOrEqual(44);
   expect(await layoutFaults(page)).toEqual([]);
   // Its words stand out from its pill on the card's glass, over whatever the paint is: 4.5:1.
-  const [words] = await contrastOf(page, [{ sel: '#undo-said', min: 4.5, unders: ['paint'] }]);
+  const [words] = await contrastOf(page, [{ sel: '#undo-said', min: 4.5, unders: await underCard(page) }]);
+  expect(Number.isFinite(words.ratio), '되돌리기 words read on something').toBe(true);
   expect(words.ratio, '되돌리기 words').toBeGreaterThanOrEqual(4.5);
   await go.click();
   await expect(page.locator('#hole-title')).toHaveText('2번 홀');
@@ -3539,6 +3540,8 @@ test.describe('when the phone asks for more contrast (v51)', () => {
     await settled(page);
     await atRest(page);
     expect(await glowsOf(page, '#hole-btn'), 'the hole ring').toEqual([]);
+    // On the paint once it is there: before it, 'paint' reads nothing and a check passed on nothing.
+    await expect(page.locator('#course-paint')).toBeVisible();
     const P = ['paint'];
     // 되돌리기's words on its pill too (v51).
     await tap(page, 'putts');
@@ -3562,13 +3565,17 @@ test.describe('when the phone asks for more contrast (v51)', () => {
     await settled(page);
     await check('스코어카드', [
       { sel: '.sh-stats dt', min: 4.5, unders: P }, { sel: '.ct-lbl .c-par', min: 4.5, unders: P }, { sel: '.ct-col .c-par', min: 4.5, unders: P }, { sel: '.nt-h small', min: 4.5, unders: P },
-      { sel: '#par-source', min: 4.5, unders: P }, { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
+      { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
       { sel: "#sc-switch [aria-checked='true']", min: 4.5, unders: P }, { sel: "#sc-switch [aria-checked='false']", min: 4.5, unders: P },
     ]);
+    // The line under the tables is below the fold: read on the paint where it shows (off the screen nothing is read).
+    await page.locator('#par-source').scrollIntoViewIfNeeded();
+    await settled(page);
+    await check('스코어카드', [{ sel: '#par-source', min: 4.5, unders: P }]);
     await menu(page);
     await check('메뉴', [{ sel: '#mi-big .mi-t b', min: 4.5 }, { sel: '#mi-big .mi-t small', min: 4.5 }, { sel: '#mi-contrast .mi-t b', min: 4.5 }, { sel: '#mi-contrast .mi-t small', min: 4.5 }]);
-    // Every shortfall at once, each with its ratio.
-    expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+    // Every shortfall at once, each with its ratio; a check that read nothing under it (Infinity) is one.
+    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
   });
 });
 
