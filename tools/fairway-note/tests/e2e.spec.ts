@@ -8553,12 +8553,48 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       });
       gaps.forEach((gap, i) => expectAligned(gap, gaps[0], `space before group ${i + 2}`));
       expect(gaps[0], 'groups stand apart').toBeGreaterThanOrEqual(12);
-      // Until v50 the whole menu fit above the bar on a 390×844 phone. v51's 대비 높게 makes it a row longer: there, as on
-      // the shorter screens, it scrolls, by less than a row.
-      if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu runs over by less than a row').toBeLessThan(64);
+      // On a 390×844 phone the whole menu fits, 앱 정보 included (v51, the user's call: a row longer with 대비 높게, the
+      // sheet stands nearer the screen's edges rather than scroll); a shorter screen scrolls it.
+      if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu fits').toBeLessThanOrEqual(0);
     });
   });
 }
+
+// v51 (the user's call): with 대비 높게 the menu is a row longer, and its sheet stands nearer the screen's edges (8px, or
+// the safe-area inset where a phone has one) rather than scroll on a 390×844 phone. On the 360, 375 and 390 phones, as
+// it is, in 큰 글씨, in a wider type and in 대비 높게: its rows on one grid, nothing cut or lying on another, the sheet
+// within the screen's 8px edges, and the whole menu on the 390×844 phone where the type is not made longer.
+test.describe('the menu on 360, 375 and 390 phones as it is, in 큰 글씨, a wider type and 대비 높게 (v51)', () => {
+  // bypassCSP only to add the wider type's style.
+  test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
+  for (const [width, height] of [[360, 640], [375, 667], [390, 844]] as const) {
+    for (const how of ['as it is', '큰 글씨', 'a wider type', '대비 높게'] as const) {
+      test(`${width}×${height}, ${how}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (how === '대비 높게') await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (how === '큰 글씨') await bigText(page);
+        if (how === 'a wider type') await page.addStyleTag({ content: WIDER });
+        await menu(page);
+        await settled(page);
+        if (how === '대비 높게') await expect(page.locator('body')).toHaveClass(/\bcontrast\b/);
+        const rows = (await menuLayout(page)).flatMap((g) => g.rows);
+        expect(rows.map((r) => r.title)).toContain('대비 높게');
+        for (const r of rows) {
+          within1px(r.icon.x, rows[0].icon.x, `${r.title}: icon tile on one edge`);
+          within1px(r.text.x, rows[0].text.x, `${r.title}: title on one edge`);
+        }
+        expect(await layoutFaults(page, '#menu')).toEqual([]);
+        const sheet = await spanOf(page, '#menu');
+        expect(sheet.y, 'the sheet below the screen’s top edge').toBeGreaterThanOrEqual(8 - 0.5);
+        expect(sheet.y + sheet.height, 'the sheet above the screen’s bottom edge').toBeLessThanOrEqual(height - 8 + 0.5);
+        if (height >= 800 && (how === 'as it is' || how === '대비 높게')) {
+          expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the whole menu').toBeLessThanOrEqual(0);
+        }
+      });
+    }
+  }
+});
 
 test.describe('the 상세 row and the menu at 360 in 큰 글씨 and with wider type (v36)', () => {
   // bypassCSP only to add the widening style.

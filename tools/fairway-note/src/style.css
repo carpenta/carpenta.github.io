@@ -1908,8 +1908,13 @@ body:has(#entry[hidden]) #course { visibility: hidden; }
 .a-flag, #course .flag { fill: #eeeae0; stroke: rgb(20 40 28 / .35); stroke-width: .75px; }
 /* The menu as a centred modal (the user: as a sheet it covered the screen oddly): a card in the middle of the screen,
    the whole screen dimmed behind it, scrolling inside where a screen is short; it fades in rather than rising. */
+/* v51 (the user's call): nearer the screen's edges, so the whole menu, a row longer with 대비 높게 (751px), still fits a
+   390×844 phone; centred between them inside the safe area, below a notch or a status bar and above the home indicator.
+   The dimmed strip above it narrows, and the top bar under it is covered. */
 .menu-sheet {
-  margin: auto; width: min(360px, calc(100vw - 32px)); max-height: min(720px, calc(100dvh - 64px));   /* the whole menu on a 390×844 phone (v36), 706px */
+  inset-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  margin: auto; width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
   border-radius: var(--r-card); padding: 14px 16px 16px;
 }
 #menu::backdrop { background: var(--backdrop-strong); }
