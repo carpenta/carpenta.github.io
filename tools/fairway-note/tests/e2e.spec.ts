@@ -10124,7 +10124,7 @@ test('지난 라운드 has 지난 라운드 넣기 as a button as wide as its bo
   await expect(page.locator('#quick')).toBeVisible();
 });
 
-test('the first screen offers 오늘 친 라운드 넣기 over 이 코스로 시작: 넣기 on the course chosen there, 20 taps for 18 holes, then 지난 라운드 (v49)', async ({ page }) => {
+test('the first screen offers 오늘 친 라운드 넣기 over 이 코스로 시작: 넣기 on the course chosen there, 38 taps for 18 holes, then 지난 라운드 (v49, v50)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
   const enter = page.locator('#picker-enter');

@@ -2,6 +2,8 @@
 // on (v49: to the next hole not entered yet), so a round goes in hole by hole from hole 1 in one chip a hole, 18 taps; a
 // tap on a cell picks it. v49: a cell starts empty, 모름 leaves a hole out, and saving with cells not pressed asks once
 // whether they were pars or are to be left empty. Saved as an entered round (strokes only); nothing leaves the device.
+// v50: a hole's strokes chip, then its putts chip (1–5 or 모름; none after 모름 or a hole in one), then the next hole, so
+// 18 holes take 36 taps; the putts given are saved with the strokes.
 import { enteredRound, formatToPar, localDate, roundCourse, strokes as holeStrokes, type Round } from './round';
 import { roundSetup } from './courses';
 import type { CourseChoice } from './storage';
