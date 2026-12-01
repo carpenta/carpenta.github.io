@@ -480,8 +480,10 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .pen:active:not(:disabled) .pen-icon { background: var(--fill-2); }
 .pen.on .pen-icon { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
 .pen-lbl { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); line-height: 16px; text-align: center; white-space: nowrap; }
+/* On the stake's top-right corner, inside its button with its outline (v51: it stood 6px above the button, and in 큰
+   글씨 its number out of it). The stake starts at the button's top, 12px in from each side. */
 .pen-count {
-  position: absolute; top: -4px; right: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-ctl);
+  position: absolute; top: 2px; right: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-ctl);
   background: var(--sand); color: var(--ink); font-size: var(--t-s); font-weight: var(--w-value); line-height: 24px; text-align: center; outline: 2px solid var(--white);
 }
 .pen-count.zero { display: none; }
@@ -873,7 +875,7 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .pen-icon svg { width: 24px; height: 24px; transform: scale(.84); }
   body.big #entry[data-mode='detail'] .pen-icon svg { transform: none; }
   #entry[data-mode='detail'] .pen-icon { position: static; }
-  #entry[data-mode='detail'] .pen-count { top: -6px; right: -6px; }
+  #entry[data-mode='detail'] .pen-count { top: 2px; right: 2px; }   /* v51: inside the tile's corner, its outline too */
 }
 /* 600–650px tall (360×640): bigger counts would crowd the + and −. */
 @media (min-height: 600px) and (max-height: 650px) {

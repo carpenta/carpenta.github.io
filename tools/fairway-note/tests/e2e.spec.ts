@@ -2461,6 +2461,39 @@ test.describe('되돌리기 on a screen zoomed to 200% and in a wider type (v51)
   });
 });
 
+/**
+ * v51 (the user's call): 상세's penalty counts stood on their stake's corner past the button's edge, and in 큰 글씨 their
+ * number stood out of the button. Each count, its outline too, now sits inside its button: OB, 벙커 and 해저드, on the
+ * 360, 375 and 390 phones and a short one (375×553, where the penalties are tiles), in 큰 글씨 and not.
+ */
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+  for (const big of [true, false]) {
+    test(`상세's penalty counts stay inside their buttons on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v51)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await modeTab(page, '상세').click();
+      if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+      for (const key of ['ob', 'bunker', 'hazard']) await page.locator(`#stake-${key}`).click();
+      await settled(page);
+      for (const key of ['ob', 'bunker', 'hazard']) {
+        await expect(page.locator(`#stake-${key} .pen-count`)).toHaveText('1');
+        const pen = await spanOf(page, `#stake-${key}`);
+        const count = await page.locator(`#stake-${key} .pen-count`).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const o = parseFloat(getComputedStyle(el).outlineWidth) || 0;
+          return { l: r.left - o, t: r.top - o, r: r.right + o, b: r.bottom + o };
+        });
+        expect(count.t, `${key}: its count's top inside the button`).toBeGreaterThanOrEqual(pen.y - 0.5);
+        expect(count.l, `${key}: its count's left inside the button`).toBeGreaterThanOrEqual(pen.x - 0.5);
+        expect(count.r, `${key}: its count's right inside the button`).toBeLessThanOrEqual(endOf(pen) + 0.5);
+        expect(count.b, `${key}: its count's foot inside the button`).toBeLessThanOrEqual(pen.y + pen.height + 0.5);
+      }
+      expect(await layoutFaults(page, '#pens')).toEqual([]);
+    });
+  }
+}
+
 test('keeps a hole in progress out of the score until it is putted, and counts a chip-in once the player moves on', async ({ page }) => {
   await open(page);
   await tap(page, 'driver');
