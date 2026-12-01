@@ -249,7 +249,7 @@ export function loadPrefs(kv: KV | null = store()): CourseChoice | null {
 export function savePrefs(choice: CourseChoice, kv: KV | null = store()): boolean {
   try {
     if (!kv) return false;
-    kv.setItem(PREFS_KEY, JSON.stringify({ ...choice, ...flags(loadDisplay(kv)), ...markFields(loadBackupMark(kv)) }));
+    kv.setItem(PREFS_KEY, JSON.stringify({ ...choice, ...flags(loadDisplay(kv)), ...contrastField(loadContrast(kv)), ...markFields(loadBackupMark(kv)) }));
     return true;
   } catch {
     return false;
@@ -288,6 +288,28 @@ function prefsObject(kv: KV | null): Record<string, unknown> {
 export function loadDisplay(kv: KV | null = store()): Display {
   const o = prefsObject(kv);
   return { big: o.big === true, coach: o.coach === true, home: o.home === true, voice: o.voice === true, split: o.split === true, kakao: o.kakao === true };
+}
+
+/**
+ * 대비 높게 (v51): the player's own choice in the menu, kept beside the rest, on or off; null until one is made, while
+ * the page follows the phone's own setting (prefers-contrast: more).
+ */
+export function loadContrast(kv: KV | null = store()): boolean | null {
+  const on = prefsObject(kv).contrast;
+  return typeof on === 'boolean' ? on : null;
+}
+
+const contrastField = (on: boolean | null) => (on === null ? {} : { contrast: on });
+
+/** Keeps the menu's 대비 높게, on or off, beside the course and the other settings. */
+export function saveContrast(on: boolean, kv: KV | null = store()): boolean {
+  try {
+    if (!kv) return false;
+    kv.setItem(PREFS_KEY, JSON.stringify({ ...prefsObject(kv), contrast: on }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** When the last backup file was made (v43): the local date and how many past rounds were kept then. */

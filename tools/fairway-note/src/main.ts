@@ -44,7 +44,7 @@ import { bandShape, bandSvg, bandTerrain, courseShape, courseSvg, courseTerrain,
 import { holeArt, osmHoleAt, osmLoading } from './osm-holes';
 import { registerOffline } from './offline';
 import { adviceLines, analysisText, csvName, dateLabel, detailLines, mailtoHref, rateSub, reportSubject, reportText, roundCsv } from './report';
-import { PREFS_KEY, STORAGE_KEY, clearRound, loadBackupMark, loadDisplay, loadPrefs, loadRound, preserveUnreadable, requestPersistence, saveDisplay, savePrefs, saveRound, store, type CourseChoice } from './storage';
+import { PREFS_KEY, STORAGE_KEY, clearRound, loadBackupMark, loadContrast, loadDisplay, loadPrefs, loadRound, preserveUnreadable, requestPersistence, saveContrast, saveDisplay, savePrefs, saveRound, store, type CourseChoice } from './storage';
 import { backupStatus, shouldAskBackup } from './backup-nudge';
 import { keepScreenOn } from './wake';
 import { CUSTOM_NAME, courseSource, distanceLabel, holeInfo, publishedPar, resolveChoice, roundSetup } from './courses';
@@ -1634,6 +1634,18 @@ function applyBig(on: boolean): void {
   setAttr($('mi-big'), 'aria-checked', String(on));
 }
 
+/** The phone's own "increase contrast" (v51), followed while 대비 높게 is not chosen in the menu. */
+const moreContrast = window.matchMedia('(prefers-contrast: more)');
+
+/**
+ * 대비 높게 (v51, the user's call): opaque glass and no glow (style.css, `body.contrast`). The menu's choice where one
+ * was made, else the phone's setting; the switch shows which applies.
+ */
+function applyContrast(): void {
+  const on = loadContrast() ?? moreContrast.matches;
+  document.body.classList.toggle('contrast', on);
+  setAttr($('mi-contrast'), 'aria-checked', String(on));
+}
 
 /** 코스 바꾸기: the round moves to another course or nine order; its strokes stay and each hole takes that course's par. */
 function changeCourse(choice: CourseChoice): void {
@@ -1667,6 +1679,16 @@ function bindMenu(): void {
     render();
     announce(on ? '큰 글씨를 켰어요' : '큰 글씨를 껐어요');
   });
+  // 대비 높게 (v51): follows the phone until switched here; the switch, on or off, is kept in the prefs key.
+  $('mi-contrast-ic').innerHTML = icon('contrast');
+  const contrast = $('mi-contrast');
+  contrast.addEventListener('click', () => {
+    const on = contrast.getAttribute('aria-checked') !== 'true';
+    saveContrast(on);
+    applyContrast();
+    announce(on ? '대비를 높였어요' : '대비를 낮췄어요');
+  });
+  moreContrast.addEventListener('change', applyContrast);
   for (const button of document.querySelectorAll<HTMLButtonElement>('#menu [data-collapse]')) {
     button.addEventListener('click', () => {
       openItem(null);
@@ -2492,6 +2514,7 @@ function bind(): void {
 }
 
 applyBig(loadDisplay().big);
+applyContrast();
 bind();
 render();
 // The course picker comes first: with no round, with an untouched one, or with one from an earlier day.

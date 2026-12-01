@@ -3387,6 +3387,150 @@ for (const [width, height] of [[390, 844], [375, 553]]) {
   });
 }
 
+/**
+ * The coloured shadows on an element that blur, a glow, as their CSS; a dark drop shadow is not one. Colours go through
+ * a one-pixel canvas, as contrastIn reads them, so palette mixes count too.
+ */
+const glowsOf = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => {
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const rgba = (css: string) => {
+    cv.clearRect(0, 0, 1, 1);
+    cv.fillStyle = 'rgba(0,0,0,0)';
+    cv.fillStyle = css;
+    cv.fillRect(0, 0, 1, 1);
+    return [...cv.getImageData(0, 0, 1, 1).data];
+  };
+  const shadow = getComputedStyle(el).boxShadow;
+  if (shadow === 'none') return [];
+  return shadow.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => {
+    const colour = /(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|#[\da-f]{3,8}\b/i.exec(s)?.[0] ?? 'transparent';
+    const blur = (s.replace(colour, '').match(/-?[\d.]+px/g) ?? []).map(parseFloat)[2] ?? 0;
+    const [r, g, b, a] = rgba(colour);
+    return blur > 0 && a > 0 && Math.max(r, g, b) > 60;
+  });
+});
+
+/**
+ * Each element's backdrop blur ('none' when it blurs nothing behind it) and its least opaque background colour (each stop
+ * of a gradient), 0 … 1, to two places.
+ */
+const glassOf = (page: Page, selectors: string[]) => page.evaluate((list) => {
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const alpha = (css: string) => {
+    cv.clearRect(0, 0, 1, 1);
+    cv.fillStyle = 'rgba(0,0,0,0)';
+    cv.fillStyle = css;
+    cv.fillRect(0, 0, 1, 1);
+    return cv.getImageData(0, 0, 1, 1).data[3] / 255;
+  };
+  return list.map((sel) => {
+    const s = getComputedStyle(document.querySelector(sel)!);
+    const stops = s.backgroundImage.includes('gradient(') ? (s.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/g) ?? []) : [s.backgroundColor];
+    return { sel, blur: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none', alpha: Math.round(Math.min(...stops.map(alpha)) * 100) / 100 };
+  });
+}, selectors);
+
+// v51, 대비 높게 (the user's call: opaque glass and no glow, nothing else): a phone set to more contrast (prefers-contrast:
+// more) gets it without asking. The glass hides what is behind it instead of blurring it, the hole ring's lime glow goes
+// out, and every key text still stands out from what is under it, as in sunlight above.
+test.describe('when the phone asks for more contrast (v51)', () => {
+  test.use({ contrast: 'more', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('every glass is opaque with nothing blurred behind it, and 메뉴 › 대비 높게 shows on', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    const picker = ['.picker-list', '.picker-foot'];
+    expect(await glassOf(page, picker)).toEqual(picker.map((sel) => ({ sel, blur: 'none', alpha: 1 })));
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await expect(page.locator('#picker')).toBeHidden();
+    await tap(page, 'putts');
+    const glass = ['#sheet', '.nav-pill', '#prev-hole', '#next-hole', '#badge', '#hole-info .meta', '#info-btn', '.tabbar'];
+    expect(await glassOf(page, glass)).toEqual(glass.map((sel) => ({ sel, blur: 'none', alpha: 1 })));
+    await menu(page);
+    await expect(page.locator('#mi-contrast')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('the hole ring has no glow, and every key text reads at 4.5:1, 3:1 for the big numbers', async ({ page }) => {
+    const found: { where: string; sel: string; min: number; ratio: number | null }[] = [];
+    const check = async (where: string, checks: Contrast[]) => { for (const r of await contrastOf(page, checks)) found.push({ where, ...r }); };
+    await open(page);
+    await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 3, putts: 2 }, 2: { driver: 1, approach: 2, putts: 2 }, 3: { driver: 1, putts: 1 }, 4: { driver: 1, approach: 2, putts: 1 } }, 4);
+    await settled(page);
+    await atRest(page);
+    expect(await glowsOf(page, '#hole-btn'), 'the hole ring').toEqual([]);
+    const P = ['paint'];
+    // 되돌리기's words on its pill too (v51).
+    await tap(page, 'putts');
+    await settled(page);
+    await check('기록 기본', [{ sel: '#undo-said', min: 4.5, unders: P }]);
+    await check('기록 기본', [
+      { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#lbl-driver .lbl-in > svg', min: 3, unders: P },
+      { sel: ".mode[aria-pressed='false']", min: 4.5, unders: P }, { sel: ".mode[aria-pressed='true']", min: 4.5, unders: P }, { sel: '#mode-voice', min: 4.5, unders: P },
+      { sel: '#next-hole svg', min: 3, unders: P }, { sel: '#prev-hole svg', min: 3, unders: P },
+      { sel: '#tab-card .tab-label', min: 4.5, unders: P }, { sel: '#tab-entry .tab-label', min: 4.5, unders: P }, { sel: '.home-link', min: 4.5, unders: P },
+      { sel: '#nav-par', min: 4.5, unders: P }, { sel: '.nav-stat span', min: 4.5, unders: P }, { sel: '#info-btn', min: 4.5, unders: OVER_ART },
+      { sel: '#dist-btn', min: 4.5, unders: OVER_ART }, { sel: '#prog-n', min: 4.5, unders: P }, { sel: '#round-name', min: 4.5, unders: P },
+      { sel: '#hole-n', min: 3, unders: P }, { sel: '.hole-u', min: 4.5, unders: P }, { sel: '#hole-name', min: 4.5, unders: P }, { sel: '#hole-strokes', min: 3, unders: P },
+    ]);
+    await modeTab(page, '상세').click();
+    await page.getByRole('button', { name: '페어웨이' }).click();
+    await atRest(page);
+    await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: P })));
+    await modeTab(page, '기본').click();
+    await showCard(page);
+    await settled(page);
+    await check('스코어카드', [
+      { sel: '.sh-stats dt', min: 4.5, unders: P }, { sel: '.ct-lbl .c-par', min: 4.5, unders: P }, { sel: '.ct-col .c-par', min: 4.5, unders: P }, { sel: '.nt-h small', min: 4.5, unders: P },
+      { sel: '#par-source', min: 4.5, unders: P }, { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
+      { sel: "#sc-switch [aria-checked='true']", min: 4.5, unders: P }, { sel: "#sc-switch [aria-checked='false']", min: 4.5, unders: P },
+    ]);
+    await menu(page);
+    await check('메뉴', [{ sel: '#mi-big .mi-t b', min: 4.5 }, { sel: '#mi-big .mi-t small', min: 4.5 }, { sel: '#mi-contrast .mi-t b', min: 4.5 }, { sel: '#mi-contrast .mi-t small', min: 4.5 }]);
+    // Every shortfall at once, each with its ratio.
+    expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+  });
+});
+
+// v51 (the user's call): 메뉴 › 대비 높게 under 큰 글씨 follows the phone until it is switched; the switch is kept on
+// this device, on or off, even against the phone.
+test('메뉴 › 대비 높게 follows the phone until it is switched, and keeps the choice, even against the phone (v51)', async ({ page }) => {
+  await open(page);
+  const sw = page.locator('#mi-contrast');
+  const body = page.locator('body');
+  await menu(page);
+  await expect(sw).toHaveAccessibleName(/대비 높게/);
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  // Under 큰 글씨, in the same list.
+  expect(await page.locator('#menu .menu-list .mi.tg').evaluateAll((list) => list.map((el) => el.id))).toEqual(['mi-big', 'mi-contrast', 'mi-voice']);
+  // While nothing is chosen, the phone's setting decides, as it changes.
+  await page.emulateMedia({ contrast: 'more' });
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  await page.emulateMedia({ contrast: 'no-preference' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  // On where the phone does not ask: the same rules, kept on this device across a reload.
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  expect((await prefsOf(page)).contrast).toBe(true);
+  expect(await glowsOf(page, '#hole-btn'), 'the hole ring').toEqual([]);
+  expect(await glassOf(page, ['#sheet', '.nav-pill'])).toEqual([{ sel: '#sheet', blur: 'none', alpha: 1 }, { sel: '.nav-pill', blur: 'none', alpha: 1 }]);
+  await page.reload();
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  // Off: kept off, even where the phone then asks for more contrast.
+  await menu(page);
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect((await prefsOf(page)).contrast).toBe(false);
+  await page.emulateMedia({ contrast: 'more' });
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  await page.reload();
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  expect((await glowsOf(page, '#hole-btn')).length, 'the hole ring glows again').toBe(1);
+});
+
 test('keeps the screen on while recording when the browser allows it, and works without it', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { wakeRequests: string[] };
@@ -8388,7 +8532,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await settled(page);
       const groups = await menuLayout(page);
       expect(groups.map((g) => g.heading)).toEqual(['라운드', '기록 보관', '설정', null]);
-      expect(groups.map((g) => g.rows.map((r) => r.title))).toEqual([['1번 홀 멀리건', '새 라운드', '코스 바꾸기'], ['결과 보내기', '백업과 복원'], ['큰 글씨', '말로 입력'], ['앱 정보']]);
+      expect(groups.map((g) => g.rows.map((r) => r.title))).toEqual([['1번 홀 멀리건', '새 라운드', '코스 바꾸기'], ['결과 보내기', '백업과 복원'], ['큰 글씨', '대비 높게', '말로 입력'], ['앱 정보']]);
       // Each group is a region its heading names, for screen readers.
       for (const name of ['라운드', '기록 보관', '설정', '앱 정보']) await expect(page.locator('#menu').getByRole('region', { name, exact: true })).toHaveCount(1);
       const rows = groups.flatMap((g) => g.rows);
@@ -8408,8 +8552,9 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       });
       gaps.forEach((gap, i) => expectAligned(gap, gaps[0], `space before group ${i + 2}`));
       expect(gaps[0], 'groups stand apart').toBeGreaterThanOrEqual(12);
-      // On a 390×844 phone the whole menu fits above the bar, 앱 정보 included; a shorter screen scrolls it.
-      if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu fits').toBeLessThanOrEqual(0);
+      // Until v50 the whole menu fit above the bar on a 390×844 phone. v51's 대비 높게 makes it a row longer: there, as on
+      // the shorter screens, it scrolls, by less than a row.
+      if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu runs over by less than a row').toBeLessThan(64);
     });
   });
 }

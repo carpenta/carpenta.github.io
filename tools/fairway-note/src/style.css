@@ -2295,3 +2295,17 @@ details.mine-hcp > summary { font-size: var(--t-m); color: var(--ink); }
   body.big .sheet .modes { margin-top: -4px; }
 }
 
+/* ======================================================================================================================
+   v51: 대비 높게 (the user's call: the glass opaque and the glow out, nothing else), for a phone set to more contrast and
+   for the menu's switch alike: main.ts sets `body.contrast` from either. Every glass takes its own colour solid and
+   blurs nothing behind it, so no picture under a word changes its contrast; the hole ring keeps its lime edge, unlit.
+   ==================================================================================================================== */
+body.contrast {
+  --map-glass: rgb(10 24 16); --map-blur: none;
+  --deep-glass: linear-gradient(180deg, rgb(14 30 21), rgb(10 22 15)); --deep-blur: none;
+}
+body.contrast .sheet-dialog { background: rgb(13 28 20); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.contrast :is(.sc, .picker) { background: rgb(10 22 15); }
+body.contrast dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.contrast .hole-nav .round:active:not(:disabled) { background: var(--deep-press); }
+body.contrast .hole-nav .hole-title { box-shadow: var(--chosen-edge), var(--glass-drop); }
