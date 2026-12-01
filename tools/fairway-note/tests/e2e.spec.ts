@@ -8486,9 +8486,11 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await settled(page);
       const sheet = await rect(page, '#menu');
       expectAligned(midX(sheet), width / 2, 'the menu centred across');
-      expectAligned(midY(sheet), height / 2, 'the menu centred down');
+      // v51 (the user's call: the strip above it narrower): centred between 8px from the top and 32px from the foot,
+      // at most that tall (it had kept 32px at both, at most 720px).
+      expectAligned(midY(sheet), (8 + height - 32) / 2, 'the menu centred between 8px from the top and 32px from the foot');
       expectAligned(sheet.width, Math.min(360, width - 32), 'the menu min(360px, 100vw − 32px) wide');
-      expect(sheet.height, 'the menu at most min(720px, 100dvh − 64px) tall').toBeLessThanOrEqual(Math.min(720, height - 64) + 0.5);
+      expect(sheet.height, 'the menu at most 100dvh − 40px tall').toBeLessThanOrEqual(height - 40 + 0.5);
       // The dim covers everything, the island included.
       expect(await pixelAt(page, ...edge), 'the island dims under the open menu').not.toEqual(barGround);
       expect(await pixelAt(page, ...corner), 'the screen dims').not.toEqual(cornerGround);
@@ -8554,16 +8556,17 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       gaps.forEach((gap, i) => expectAligned(gap, gaps[0], `space before group ${i + 2}`));
       expect(gaps[0], 'groups stand apart').toBeGreaterThanOrEqual(12);
       // On a 390×844 phone the whole menu fits, 앱 정보 included (v51, the user's call: a row longer with 대비 높게, the
-      // sheet stands nearer the screen's edges rather than scroll); a shorter screen scrolls it.
+      // sheet's top stands nearer the screen's rather than scroll); a shorter screen scrolls it.
       if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu fits').toBeLessThanOrEqual(0);
     });
   });
 }
 
-// v51 (the user's call): with 대비 높게 the menu is a row longer, and its sheet stands nearer the screen's edges (8px, or
-// the safe-area inset where a phone has one) rather than scroll on a 390×844 phone. On the 360, 375 and 390 phones, as
-// it is, in 큰 글씨, in a wider type and in 대비 높게: its rows on one grid, nothing cut or lying on another, the sheet
-// within the screen's 8px edges, and the whole menu on the 390×844 phone where the type is not made longer.
+// v51 (the user's call): with 대비 높게 the menu is a row longer, and its sheet's top stands nearer the screen's (8px, or
+// the safe-area inset where a phone has one) rather than scroll on a 390×844 phone; its foot keeps 32px up, the
+// island's foot showing under it. On the 360, 375 and 390 phones, as it is, in 큰 글씨, in a wider type and in 대비
+// 높게: its rows on one grid, nothing cut or lying on another, the sheet inside those bounds, and the whole menu on the
+// 390×844 phone where the type is not made longer.
 test.describe('the menu on 360, 375 and 390 phones as it is, in 큰 글씨, a wider type and 대비 높게 (v51)', () => {
   // bypassCSP only to add the wider type's style.
   test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
@@ -8586,8 +8589,8 @@ test.describe('the menu on 360, 375 and 390 phones as it is, in 큰 글씨, a wi
         }
         expect(await layoutFaults(page, '#menu')).toEqual([]);
         const sheet = await spanOf(page, '#menu');
-        expect(sheet.y, 'the sheet below the screen’s top edge').toBeGreaterThanOrEqual(8 - 0.5);
-        expect(sheet.y + sheet.height, 'the sheet above the screen’s bottom edge').toBeLessThanOrEqual(height - 8 + 0.5);
+        expect(sheet.y, 'the sheet 8px or more below the screen’s top').toBeGreaterThanOrEqual(8 - 0.5);
+        expect(sheet.y + sheet.height, 'the sheet’s foot 32px or more up, the island showing under it').toBeLessThanOrEqual(height - 32 + 0.5);
         if (height >= 800 && (how === 'as it is' || how === '대비 높게')) {
           expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the whole menu').toBeLessThanOrEqual(0);
         }
