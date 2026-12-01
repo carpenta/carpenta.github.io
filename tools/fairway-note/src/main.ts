@@ -56,7 +56,8 @@ import { $, h, setText } from './dom';
 import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, type Page } from './history-view';
 import { openQuickEntry } from './quick-entry';
 import { kakaoInApp, openKakaoNotice } from './kakao';
-import { HISTORY_KEY, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound } from './history';
+import { HISTORY_KEY, courseName, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
+import { openFixHole } from './fix-hole';
 import { renderBackup } from './backup-view';
 import { createRoundShare, dressRoundButtons } from './share-round';
 import { VIEWS as CLUBS, bindShotPanel, renderShotPanel, type View as ClubKey } from './shot-panel';
@@ -1313,7 +1314,7 @@ function renderEntry(a: Analysis, changed?: string): void {
 /* ---------- 스코어카드 ---------- */
 
 /** How a scorecard is shown: the current round's columns open holes or, in 파 수정, step pars; a past round's only read. */
-type CardMode = 'open' | 'edit' | 'read';
+type CardMode = 'open' | 'edit' | 'read' | 'fix';
 
 /** 파 수정: Par 3 → 4 → 5 → 3, keeping focus on the same hole's column. */
 function cyclePar(index: number): void {
@@ -1337,8 +1338,10 @@ function nineTable(r: Round, a: Analysis, start: number, mode: CardMode): HTMLEl
   const t = start === 0 ? a.front : a.back;
   const par = r.holes.slice(start, start + 9).reduce((n, x) => n + x.par, 0);
   const heading = `${mode}-nine-${start}`;
-  // v47: an entered round knows strokes only, so its 퍼트 row reads "–" and its spoken lines leave putts out.
-  const known = r.entered !== true;
+  // v47: an entered round knows strokes only, so its 퍼트 row reads "–" and its spoken lines leave putts out. v50 (B1): a
+  // hole entered with putts shows them (0 is none entered), and the nine sums them once every finished hole has them.
+  const puttsKnown = (x: Hole) => r.entered !== true || x.putts > 0;
+  const known = r.holes.slice(start, start + 9).every((x, k) => !finished(r, start + k) || puttsKnown(x));
   /** The four cells of a column; screen readers get the column's name or line instead. */
   const cells = (hole: string, parCell: HTMLElement, score: Node | string, putts: string) => [
     h('span', { class: 'c-hole', 'aria-hidden': 'true' }, hole), parCell,
@@ -1352,9 +1355,11 @@ function nineTable(r: Round, a: Analysis, start: number, mode: CardMode): HTMLEl
     const published = publishedPar(course, i);
     const changed = mode === 'edit' && published !== null && x.par !== published;
     const content = cells(String(i + 1), h('span', { class: `c-par${changed ? ' changed' : ''}`, 'aria-hidden': 'true' }, String(x.par)),
-      done ? h('span', { class: 'm', 'data-mark': markOf(d), 'data-tone': toneOf(d) }, h('b', {}, String(s))) : '', done ? (known ? String(x.putts) : '–') : '');
-    const state = done ? `${s}타 ${scoreWord(s, x.par)}${known ? `, 퍼트 ${x.putts}` : ''}` : '기록 없음';
+      done ? h('span', { class: 'm', 'data-mark': markOf(d), 'data-tone': toneOf(d) }, h('b', {}, String(s))) : '', done ? (puttsKnown(x) ? String(x.putts) : '–') : '');
+    const state = done ? `${s}타 ${scoreWord(s, x.par)}${puttsKnown(x) ? `, 퍼트 ${x.putts}` : ''}` : '기록 없음';
     if (mode === 'read') return h('div', { class: 'ct-col', 'data-hole': String(i) }, h('span', { class: 'sr-only' }, `${i + 1}번 홀, Par ${x.par}, ${state}`), ...content);
+    // v50: in a kept round a column opens that hole's fixing (history-view.ts), as 기록's opens the hole.
+    if (mode === 'fix') return h('button', { type: 'button', class: 'ct-col', 'data-hole': String(i), 'aria-label': `${i + 1}번 홀 고치기, Par ${x.par}, ${state}` }, ...content);
     return h('button', {
       type: 'button',
       class: `ct-col${i === r.current ? ' cur' : ''}`,
@@ -1511,7 +1516,20 @@ function analysisNodes(a: Analysis, holes = round.holes.length): (Node | string)
   ];
   // v44: an entered round knows strokes only; its view says so and leaves out putts, greens, penalties and areas. v47:
   // it shows what strokes tell instead of a second total line (the scorecard above already ends with the total).
-  if (a.entered) return [h('p', { class: 'muted entered-note' }, '넣은 기록은 타수만 있어요. 퍼트·그린 적중·벌타는 세지 않아요.'), ...fromStrokes];
+  // v50 (B1, "넣은 만큼 쓰기"): with putts, its putts and greens over the holes with putts, saying on how many.
+  if (a.entered && !a.puttHoles) return [h('p', { class: 'muted entered-note' }, '넣은 기록은 타수만 있어요. 퍼트·그린 적중·벌타는 세지 않아요.'), ...fromStrokes];
+  if (a.entered) {
+    const some = a.puttHoles < t.holes ? ` 퍼트와 그린 적중은 퍼트를 넣은 ${a.puttHoles}홀로 셌어요.` : '';
+    return [
+      h('p', { class: 'muted entered-note' }, `넣은 기록은 타수와 퍼트만 있어요.${some} 벌타는 세지 않아요.`),
+      h('dl', { class: 'metrics' },
+        tile('평균 퍼트', `${one(a.puttsPerHole)}개/홀`),
+        tile('1퍼트', `${a.onePutts}홀`),
+        tile('3퍼트 이상', `${a.threePutts}홀`),
+        tile('그린 적중', `${a.girHoles}/${a.puttHoles}`, rateSub(a.girHoles, a.puttHoles))),
+      ...fromStrokes,
+    ];
+  }
   const advice = adviceLines(a);
   return [
     h('p', { class: 'headline' }, `${t.holes}홀 ${t.strokes}타`, h('span', { class: a.toPar < 0 ? 'under' : '' }, ` ${formatToPar(a.toPar)}`),
@@ -2551,7 +2569,13 @@ const lent: Page = {
     $('picker-missing').hidden = true;
     if (pickerOpen()) closePicker();
   },
-  scorecard: (r, a) => [...scorecardNodes(r, a, 'read'), totalLine(a)],
+  // v50: a kept round's hole columns open its fixing: a round entered with 넣기 in 넣기 again, from the hole tapped; a
+  // round recorded hole by hole in a sheet for that hole (fix-hole.ts).
+  scorecard: (r, a) => [...scorecardNodes(r, a, 'fix'), totalLine(a)],
+  fixHole: (entry, index, keep) => {
+    if (entry.round.entered) fixEntered(entry, index, keep);
+    else openFixHole($<HTMLDialogElement>('fix'), { round: entry.round, index, where: `${dateLabel(entry.round.date).replace(/^\d+년 /, '')} · ${courseName(entry.round)}`, keep });
+  },
   analysis: (a, r) => analysisNodes(a, r.holes.length),
   share: shareReport,
   addRound: addPastRound,
@@ -2587,6 +2611,20 @@ function enterRound(choice: CourseChoice, then: () => void): void {
     kept: (date, name) => loadHistory().some((e) => e.round.date === date && roundCourse(e.round).name === name),
     onSave: (entered) => {
       if (keepEntered(entered)) then();
+    },
+  });
+}
+
+/**
+ * v50: an entered round fixed in 넣기, opened on its own course, pars, day and strokes with the hole tapped picked. The
+ * round itself is not another one kept on that day; `keep` puts the fixed round in its place (history-view.ts).
+ */
+function fixEntered(entry: Entry, index: number, keep: (next: Round) => boolean): void {
+  openQuickEntry($<HTMLDialogElement>('quick'), {
+    fix: { round: entry.round, at: index },
+    kept: (date, name) => loadHistory().some((e) => e.id !== entry.id && e.round.date === date && roundCourse(e.round).name === name),
+    onSave: (next) => {
+      keep(next);
     },
   });
 }

@@ -144,6 +144,23 @@ export function withoutEntry(entries: Entry[], id: string): Entry[] {
   return entries.filter((e) => e.id !== id);
 }
 
+/**
+ * A kept round fixed (v50): the same entry, its id, keeping time and place unchanged, holding `round`; the list order
+ * still follows the round's date. Null for an id not kept, or a round with nothing finished (one the history would
+ * drop on reading). No mark of the fix is kept anywhere.
+ */
+export function replaceEntry(entries: Entry[], id: string, round: Round): Entry[] | null {
+  const at = entries.findIndex((e) => e.id === id);
+  if (at < 0 || !hasFinishedHole(round)) return null;
+  return entries.map((e, i) => (i === at ? { ...e, round } : e));
+}
+
+/** A round just removed, back as it was in its place (v50: 되돌리기); the same list when its id is kept again already. */
+export function restoreEntry(entries: Entry[], entry: Entry, at: number): Entry[] {
+  if (entries.some((e) => e.id === entry.id)) return entries;
+  return [...entries.slice(0, at), entry, ...entries.slice(at)];
+}
+
 /** Adds incoming entries unless their id or the same round is already kept. */
 export function mergeEntries(entries: Entry[], incoming: Entry[]): { entries: Entry[]; imported: number; skipped: number } {
   const ids = new Set(entries.map((e) => e.id));
@@ -180,8 +197,13 @@ export interface Average {
   ob: number;
   /** Greens in regulation, percent of holes. */
   gir: number;
-  /** Rounds recorded hole by hole (v44): putts, OB and greens are averaged over these, never over entered rounds. */
+  /** Rounds recorded hole by hole (v44): OB is averaged over these, never over entered rounds. */
   recorded: number;
+  /**
+   * Rounds whose putts and greens make the averages: those recorded hole by hole and, since v50 (B1), the entered ones
+   * with putts on every hole.
+   */
+  putted: number;
 }
 
 export interface Trends {
@@ -202,17 +224,20 @@ export interface Trends {
 function average(list: Analysis[]): Average | null {
   if (!list.length) return null;
   const sum = (f: (a: Analysis) => number, of = list) => of.reduce((s, a) => s + f(a), 0);
-  // v44: an entered round knows strokes only, so it counts toward strokes and par, not putts, OB or greens.
+  // v44: an entered round knows strokes only, so it counts toward strokes and par, not putts, OB or greens. v50 (B1, "넣은
+  // 만큼 쓰기"): one with putts on every hole counts toward putts and greens too; OB is never entered.
   const rec = list.filter((a) => !a.entered);
-  const holes = sum((a) => a.totals.holes, rec);
+  const putted = list.filter((a) => !a.entered || a.puttHoles === a.totals.holes);
+  const holes = sum((a) => a.totals.holes, putted);
   return {
     rounds: list.length,
     strokes: sum((a) => a.totals.strokes) / list.length,
     toPar: sum((a) => a.toPar) / list.length,
-    putts: rec.length ? sum((a) => a.totals.putts, rec) / rec.length : 0,
+    putts: putted.length ? sum((a) => a.totals.putts, putted) / putted.length : 0,
     ob: rec.length ? sum((a) => a.totals.ob, rec) / rec.length : 0,
-    gir: holes ? (sum((a) => a.girHoles, rec) / holes) * 100 : 0,
+    gir: holes ? (sum((a) => a.girHoles, putted) / holes) * 100 : 0,
     recorded: rec.length,
+    putted: putted.length,
   };
 }
 

@@ -11,6 +11,8 @@ import {
   loadHistory,
   newestFirst,
   preserveHistory,
+  replaceEntry,
+  restoreEntry,
   saveHistory,
   trends,
   withoutEntry,
@@ -33,6 +35,11 @@ export interface Page {
   share(round: Round, status: HTMLElement): Promise<void>;
   /** v49: 지난 라운드 넣기, given where the list shows it as a button as wide as its box, above the rounds. */
   addRound?(): void;
+  /**
+   * v50: opens the fixing of a kept round from the hole tapped in its scorecard (a round entered with 넣기 opens in 넣기
+   * again). `keep` puts the fixed round in its place and shows it; false when it could not be saved.
+   */
+  fixHole?(entry: Entry, index: number, keep: (next: Round) => boolean): void;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -43,7 +50,12 @@ let entries: Entry[] = [];
 let unreadable: 'none' | 'kept' | 'failed' = 'none';
 let started = false;
 /** The mounted view, once renderHistory() has run. */
-let view: { list: HTMLOListElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement } | null = null;
+let view: { list: HTMLOListElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement; undo: HTMLButtonElement } | null = null;
+/**
+ * The round just removed and its place (v50), for 되돌리기 beside what was said. Kept in memory only, until the rounds
+ * change another way (kept, removed, brought in, or changed in another tab) or the page is reloaded.
+ */
+let removed: { entry: Entry; at: number } | null = null;
 
 /** No kept rounds yet: a quiet line icon on a small glass circle (v39; the flag drawing read as tacky) and two calm lines. */
 function emptyState(): HTMLElement {
@@ -59,6 +71,8 @@ let sheet: {
   title: HTMLElement;
   course: HTMLElement;
   scorecard: HTMLElement;
+  /** v50: under the tables, what a tap on a hole's column does. */
+  tip: HTMLElement;
   analysis: HTMLElement;
   email: HTMLAnchorElement;
   status: HTMLElement;
@@ -91,17 +105,19 @@ function item(e: Entry): HTMLLIElement {
   const when = dateLabel(e.round.date);
   const where = courseName(e.round);
   const ob = t.ob ? `, OB ${t.ob}` : '';
+  // An entered round names no putts it does not have; v50 (B1): it gives its putts once every finished hole has them.
+  const putts = !a.entered || a.puttHoles === t.holes ? `, 퍼트 ${t.putts}` : '';
   return h('li', {},
     h('button', {
       type: 'button',
       class: 'past-item',
       'data-id': e.id,
-      'aria-label': `${when} ${where}, ${t.strokes}타 ${formatToPar(a.toPar)}, ${t.holes}홀, 퍼트 ${t.putts}${t.ob ? `, OB ${t.ob}` : ''}`,
+      'aria-label': `${when} ${where}, ${t.strokes}타 ${formatToPar(a.toPar)}, ${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`,
     },
       h('span', { class: 'past-when' }, when),
       h('span', { class: 'past-score' }, `${t.strokes}타 `, h('span', { class: toParClass(a.toPar) }, formatToPar(a.toPar))),
       h('span', { class: 'past-where' }, where),
-      h('span', { class: 'past-meta' }, a.entered ? `${t.holes}홀, 넣은 기록` : `${t.holes}홀, 퍼트 ${t.putts}${ob}`),
+      h('span', { class: 'past-meta' }, `${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`),
     ),
   );
 }
@@ -165,8 +181,9 @@ function renderTrends(box: HTMLElement, t: Trends): void {
   if (t.all) {
     items.push(['평균 타수', one(t.all.strokes), averageToPar(t.all.toPar)]);
     if (t.recent) items.push([`최근 ${t.recent.rounds}라운드`, one(t.recent.strokes), averageToPar(t.recent.toPar)]);
-    // v44: putts and greens from rounds recorded hole by hole only; none when every round was entered as strokes.
-    if (t.all.recorded) items.push(['라운드당 퍼트', `${one(t.all.putts)}개`, ''], ['그린 적중', `${Math.round(t.all.gir)}%`, '']);
+    // v44: putts and greens from rounds recorded hole by hole only; none when every round was entered as strokes. v50
+    // (B1): and from entered rounds with putts on every hole.
+    if (t.all.putted) items.push(['라운드당 퍼트', `${one(t.all.putts)}개`, ''], ['그린 적중', `${Math.round(t.all.gir)}%`, '']);
     // No 0.0 OB line (v29): a tile of nothing.
     if (t.all.recorded && t.all.ob) items.push(['라운드당 OB', `${one(t.all.ob)}회`, '']);
   }
@@ -195,7 +212,30 @@ function render(): void {
 export function refreshHistory(): void {
   entries = loadHistory();
   if (unreadable !== 'none') unreadable = preserveHistory();
+  // v50: any change to the rounds ends the chance to bring back the one removed (removeShown offers it again after).
+  offerUndo(null);
   render();
+}
+
+/** Shows 되돌리기 for a round just removed, taking the focus its button had, or puts it away. */
+function offerUndo(r: typeof removed): void {
+  removed = r;
+  if (!view) return;
+  view.undo.hidden = r === null;
+  if (r) view.undo.focus();
+}
+
+/** 되돌리기 (v50): the removed round back as it was, its id, keeping time and place, and the focus on it in the list. */
+function undoRemove(): void {
+  const r = removed;
+  if (!r) return;
+  if (!saveHistory(restoreEntry(loadHistory(), r.entry, r.at))) {
+    say('되돌리지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
+    return;
+  }
+  refreshHistory();
+  say(`${dateLabel(r.entry.round.date)} 라운드를 되돌렸어요.`);
+  view?.list.querySelector<HTMLButtonElement>(`button[data-id="${CSS.escape(r.entry.id)}"]`)?.focus();
 }
 
 /* ---------- one past round ---------- */
@@ -207,6 +247,8 @@ function buildSheet(): NonNullable<typeof sheet> {
   // The header's right-hand action, a ghost on deep as 스코어카드's 파 수정 (v35).
   const close = h('button', { id: 'past-close', class: 'head-btn', type: 'button' }, '닫기');
   const scorecard = h('div', { id: 'past-scorecard' });
+  // v50: under the tables, as 스코어카드's tip about its columns, so nothing above them moves.
+  const tip = h('p', { id: 'past-tip', class: 'par-source', hidden: '' });
   const analysis = h('div', { id: 'past-analysis' });
   // The summary's round buttons (v23): 공유 or 결과 복사, 이미지 저장 where the image cannot be shared, and email.
   const share = h('button', { id: 'past-share', type: 'button', 'aria-label': '공유' });
@@ -221,7 +263,7 @@ function buildSheet(): NonNullable<typeof sheet> {
   const dialog = h('dialog', { id: 'past', class: 'past', 'aria-labelledby': 'past-title' },
     h('header', { class: 'sc-top past-head' }, h('div', { class: 'sc-title' }, title, course), close),
     h('div', { class: 'sc-body past-body' },
-      h('h3', {}, '스코어카드'), scorecard,
+      h('h3', {}, '스코어카드'), scorecard, tip,
       h('h3', {}, '라운드 분석'), analysis,
       row,
       status,
@@ -237,6 +279,14 @@ function buildSheet(): NonNullable<typeof sheet> {
     document.documentElement.classList.remove('past-open');
   });
   remove.addEventListener('click', removeShown);
+  // v50: a hole's column opens its fixing; the fixed round comes back here in its place.
+  scorecard.addEventListener('click', (event) => {
+    const col = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-hole]');
+    const e = shown;
+    if (!col || !e || !page?.fixHole) return;
+    const index = Number(col.dataset.hole);
+    page.fixHole(e, index, (next) => keepFixed(e, next, index));
+  });
   share.addEventListener('click', () => {
     if (shown) void sharing.share(shown.round);
   });
@@ -245,8 +295,27 @@ function buildSheet(): NonNullable<typeof sheet> {
   });
   // A modal dialog sits in the top layer, so it can live at the end of the page whatever view mounts the list.
   document.body.append(dialog);
-  sheet = { dialog, title, course, scorecard, analysis, email, status, sharing };
+  sheet = { dialog, title, course, scorecard, tip, analysis, email, status, sharing };
   return sheet;
+}
+
+/**
+ * v50: a fixed round in its place, under the same id and keeping time (no mark of the fix anywhere), the list, trends and
+ * this window drawn again from it, the focus back on the hole's column and a line saying so. False when not saved.
+ */
+function keepFixed(e: Entry, next: Round, index: number): boolean {
+  const list = replaceEntry(loadHistory(), e.id, next);
+  if (!list || !saveHistory(list)) {
+    if (sheet) setText(sheet.status, '고치지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
+    return false;
+  }
+  refreshHistory();
+  const fixed = entries.find((x) => x.id === e.id);
+  if (!fixed || !sheet) return true;
+  show(fixed);
+  sheet.scorecard.querySelector<HTMLButtonElement>(`button[data-hole="${index}"]`)?.focus();
+  setText(sheet.status, next.entered ? '넣은 기록을 고쳤어요.' : `${index + 1}번 홀을 고쳤어요.`);
+  return true;
 }
 
 function show(e: Entry): void {
@@ -260,6 +329,10 @@ function show(e: Entry): void {
   setText(s.title, `${dateLabel(e.round.date).replace(/^\d+년 /, '')} 라운드`);
   setText(s.course, year === String(new Date().getFullYear()) ? courseName(e.round) : `${year}년, ${courseName(e.round)}`);
   s.scorecard.replaceChildren(...page.scorecard(e.round, a));
+  // v50: where the columns open a fixing, the line under the tables says what a tap does.
+  const fixable = page.fixHole !== undefined && s.scorecard.querySelector('button[data-hole]') !== null;
+  setText(s.tip, fixable ? (e.round.entered ? '홀 칸을 누르면 넣기 화면에서 고칠 수 있어요.' : '홀 칸을 누르면 그 홀을 고칠 수 있어요.') : '');
+  s.tip.hidden = !fixable;
   s.analysis.replaceChildren(...page.analysis(a, e.round));
   s.email.href = mailtoHref(e.round);
   setText(s.status, '');
@@ -276,14 +349,18 @@ function removeShown(): void {
   const e = shown;
   if (!e || !sheet) return;
   const t = analyze(e.round).totals;
-  if (!confirm(`${dateLabel(e.round.date)} 라운드(${t.strokes}타)를 지난 라운드에서 지울까요? 백업 파일에 없으면 되돌릴 수 없어요.`)) return;
-  if (!saveHistory(withoutEntry(loadHistory(), e.id))) {
+  if (!confirm(`${dateLabel(e.round.date)} 라운드(${t.strokes}타)를 지난 라운드에서 지울까요? 지운 바로 뒤에는 되돌릴 수 있어요.`)) return;
+  const all = loadHistory();
+  const at = all.findIndex((x) => x.id === e.id);
+  if (!saveHistory(withoutEntry(all, e.id))) {
     setText(sheet.status, '지우지 못했어요. 이 브라우저에서는 저장할 수 없어요.');
     return;
   }
   sheet.dialog.close();
   refreshHistory();
   say(`${dateLabel(e.round.date)} 라운드를 지웠어요.`);
+  // v50: 되돌리기 beside it; the round's button is gone, so the focus goes there.
+  if (at >= 0) offerUndo({ entry: all[at], at });
 }
 
 /* ---------- for the page ---------- */
@@ -335,12 +412,16 @@ export function renderHistory(container: HTMLElement, p: Page): void {
     note: h('p', { id: 'history-note', class: 'muted small', hidden: '' }),
     empty: emptyState(),
     status: h('p', { id: 'history-status', class: 'muted small', role: 'status' }),
+    undo: h('button', { type: 'button', id: 'history-undo', class: 'btn', hidden: '' }, '되돌리기'),
   };
+  view.undo.addEventListener('click', undoRemove);
   container.setAttribute('aria-labelledby', 'history-title');
   // v49: 지난 라운드 넣기 as wide as the box, first under its heading, in the thumb's reach (the header's 넣기 stays).
   const add = p.addRound;
   const enter = add ? h('button', { type: 'button', id: 'hist-enter', class: 'btn hist-enter' }, '지난 라운드 넣기') : null;
   enter?.addEventListener('click', () => add?.());
-  container.replaceChildren(h('h2', { id: 'history-title' }, '지난 라운드'), ...(enter ? [enter] : []), view.note, view.trends, view.list, view.empty, view.status);
+  // v50: 되돌리기 beside the line that says a round was removed, outside it, so the status line reads as before.
+  container.replaceChildren(h('h2', { id: 'history-title' }, '지난 라운드'), ...(enter ? [enter] : []), view.note, view.trends, view.list, view.empty,
+    h('div', { class: 'hist-said' }, view.status, view.undo));
   refreshHistory();
 }

@@ -147,17 +147,21 @@ export function newRound(now = new Date(), setup: { course: RoundCourse; pars: r
 /**
  * A past round entered as strokes per hole (v44): finished on every hole with strokes, dated `date`, on `setup`'s
  * course. v49: 0 is a hole left empty (not remembered), kept as a hole with no strokes, so it is not finished and counts
- * nowhere, as a hole skipped while recording; at least one hole has strokes.
+ * nowhere, as a hole skipped while recording; at least one hole has strokes. v50 (B1): `puttsPerHole` too, kept in the
+ * hole's putts and the strokes before them in `approach`, so the saved form is as it was; 0 is no putts entered (as on
+ * every entered round before v50), so a chip-in stays unknown. Putts are fewer than the hole's strokes: the tee shot is
+ * no putt.
  */
-export function enteredRound(date: string, setup: { course: RoundCourse; pars: readonly Par[] }, strokesPerHole: readonly number[]): Round {
-  if (strokesPerHole.length !== setup.pars.length) throw new Error('one count per hole');
+export function enteredRound(date: string, setup: { course: RoundCourse; pars: readonly Par[] }, strokesPerHole: readonly number[], puttsPerHole: readonly number[] = setup.pars.map(() => 0)): Round {
+  if (strokesPerHole.length !== setup.pars.length || puttsPerHole.length !== setup.pars.length) throw new Error('one count per hole');
   if (strokesPerHole.some((n) => !Number.isInteger(n) || n < 0 || n > 15)) throw new Error('0 to 15 strokes a hole');
   if (strokesPerHole.every((n) => n === 0)) throw new Error('strokes on at least one hole');
+  if (puttsPerHole.some((n, i) => !Number.isInteger(n) || n < 0 || (n > 0 && n >= strokesPerHole[i]))) throw new Error('putts fewer than the strokes');
   return {
     version: 1,
     date,
     current: setup.pars.length - 1,
-    holes: setup.pars.map((par, i) => ({ ...emptyHole(par), approach: strokesPerHole[i] })),
+    holes: setup.pars.map((par, i) => ({ ...emptyHole(par), approach: strokesPerHole[i] - puttsPerHole[i], putts: puttsPerHole[i] })),
     course: { ...setup.course },
     closed: true,
     entered: true,
@@ -453,6 +457,11 @@ export interface Analysis {
   toPar: number;
   /** An entered round (v44): only strokes and results count; putts, greens, penalties and areas are not known. */
   entered: boolean;
+  /**
+   * Finished holes whose putts are known, over which putts and greens count: every finished hole of a round recorded
+   * hole by hole; on an entered round (v50, B1) those entered with putts.
+   */
+  puttHoles: number;
   puttsPerHole: number;
   onePutts: number;
   threePutts: number;
@@ -549,6 +558,9 @@ export function analyze(round: Round): Analysis {
 
   const most = Math.max(...Object.values(lost));
   const worstAreas = most > 0 ? (Object.keys(lost) as Area[]).filter((area) => lost[area] === most) : [];
+  // v50 (B1): an entered hole with no putts entered holds 0 (none known), so it is never a one- or three-putt or a green
+  // in regulation; only the holes with putts make the average.
+  const puttHoles = round.entered === true ? holes.filter((x, i) => finished(round, i) && x.putts > 0).length : all.holes;
 
   return {
     totals: all,
@@ -556,7 +568,8 @@ export function analyze(round: Round): Analysis {
     back: totals(round, 9),
     toPar: all.strokes - all.par,
     entered: round.entered === true,
-    puttsPerHole: all.holes ? all.putts / all.holes : 0,
+    puttHoles,
+    puttsPerHole: puttHoles ? all.putts / puttHoles : 0,
     onePutts,
     threePutts,
     girHoles,
