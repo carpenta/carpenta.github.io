@@ -9150,7 +9150,7 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
         await expect(page.locator('#picker .pk-brand')).toBeHidden();
       }
       // v52 (the user's call): a first visit shows the home screen's line over the list, and on a short phone the chosen
-      // course's nines may scroll in their sheet while it is there (19–67px). The list keeps its row and a half, the two
+      // course's nines may scroll in their sheet while it is there (23–71px). The list keeps its row and a half, the two
       // buttons stay whole on the screen and uncovered, and the sheet scrolled to its end shows 후반 and the course's line
       // whole, so nothing is cut for good.
       const nines = () => page.locator('.pk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight);
@@ -10234,6 +10234,70 @@ test.describe('the first visit suggests the home screen above the course list (v
         const words = await contrastOf(page, ['#pk-home .pk-home-t', '#pk-home .pk-home-go'].map((sel) => ({ sel, min: 4.5, unders: ['--rough'] })));
         expect(words.filter((r) => !(r.ratio! >= r.min)).map((r) => `${where} ${r.sel}: ${r.ratio?.toFixed(2)}`)).toEqual([]);
       }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+  });
+
+  // v52 (the user's pick of three concepts): the row's icon is the app's own on a phone, a lime + on the phone's corner, so
+  // it reads as "this app, on your home screen" and follows the app's icon (the tab's icon file itself). 44px, and 48 in
+  // 큰 글씨 as the golf glyphs grow with the words. The + is ringed in the deep rough, so the lime never meets the phone's
+  // light edge.
+  test('shows the app\'s own icon on a phone with a lime + on its corner: loaded, 44px (48 in 큰 글씨) on the row\'s midline, the + readable', async ({ page }) => {
+    await page.goto('/');
+    const img = page.locator('#pk-home .pk-phone img');
+    await expect(img).toHaveAttribute('alt', '');
+    expect(await img.getAttribute('src'), 'the tab\'s icon file').toBe(await page.locator('link[rel="icon"]').getAttribute('href'));
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)), 'loaded').toBeGreaterThan(0);
+    await expect(page.locator('#pk-home .pk-plus svg[data-icon="plus"]')).toHaveCount(1);
+    /** The badge's lime as a mark in the icon's place, so contrastOf reads it on the row's glass over the rough. */
+    const limeOnGlass = async () => {
+      await page.locator('#pk-home .nc-ico').evaluate((el) => {
+        const probe = el.appendChild(document.createElement('i'));
+        probe.id = 'lime-probe';
+        probe.textContent = '+';
+        probe.style.color = getComputedStyle(el.querySelector('.pk-plus')!).backgroundColor;
+      });
+      const [lime] = await contrastOf(page, [{ sel: '#lime-probe', min: 3, unders: ['--rough'] }]);
+      await page.locator('#lime-probe').evaluate((el) => el.remove());
+      return lime.ratio;
+    };
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      const [size, phone, app, plus] = big ? [48, [30, 48], 20, 20] : [44, [28, 44], 18, 18];
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+        const [row, area, frame, icon, badge, words] = await Promise.all(['#pk-home', '#pk-home .nc-ico', '#pk-home .pk-phone', '#pk-home .pk-phone img', '#pk-home .pk-plus', '#pk-home .pk-home-t'].map((sel) => rect(page, sel)));
+        expect([area.width, area.height].map(Math.round), `${where}: the icon's area`).toEqual([size, size]);
+        expect([frame.width, frame.height].map(Math.round), `${where}: the phone`).toEqual(phone);
+        within1px(midY(frame), midY(row), `${where}: the phone on the row's midline`);
+        within1px(midX(frame), midX(area), `${where}: the phone in the middle of its area`);
+        expect(Math.round(icon.width), `${where}: the app's icon`).toBe(app);
+        within1px(midX(icon), midX(frame), `${where}: the app's icon in the phone's middle`);
+        within1px(midY(icon), midY(frame), `${where}: the app's icon in the phone's middle`);
+        expect([badge.width, badge.height].map(Math.round), `${where}: the +`).toEqual([plus, plus]);
+        // On the phone's lower right corner, inside the row and clear of its words.
+        const [right, bottom] = [frame.x + frame.width, frame.y + frame.height];
+        expect(badge.x < right && right < badge.x + badge.width && badge.y < bottom && bottom < badge.y + badge.height, `${where}: the + on the phone's corner`).toBe(true);
+        expect(badge.x + badge.width, `${where}: the + clear of the words`).toBeLessThanOrEqual(words.x - 8);
+        expect(badge.y + badge.height, `${where}: the + inside the row`).toBeLessThanOrEqual(row.y + row.height - 4);
+        // The row as tall as before in 큰 글씨, its words setting it; 60px in the plain size, the icon's 44 and 8px round.
+        if (big) expect(row.height, `${where}: the row, as tall as its words`).toBeCloseTo(words.height + 16, 0);
+        else expect(row.height, `${where}: the row`).toBeCloseTo(60, 0);
+      }
+      // What lies under the + and what is on it: its ring all round, the row's glass past it, and the + on its lime.
+      const ring = await page.locator('#pk-home .pk-plus').evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { fill: s.backgroundColor, ring: s.outlineColor, width: parseFloat(s.outlineWidth), style: s.outlineStyle };
+      });
+      expect(ring.fill, 'an opaque lime').toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+      expect(ring.ring, 'an opaque ring').toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+      expect([ring.style, ring.width >= 2], 'a ring all round, 2px or more').toEqual(['solid', true]);
+      expect(await contrastBetween(page, ring.fill, ring.ring), 'the + on its ring').toBeGreaterThanOrEqual(3);
+      expect(await limeOnGlass(), 'the + on the row\'s glass').toBeGreaterThanOrEqual(3);
+      const [on] = await contrastOf(page, [{ sel: '#pk-home .pk-plus', min: 3, unders: ['--rough'] }]);
+      expect(on.ratio, 'the + on its lime').toBeGreaterThanOrEqual(3);
       await page.setViewportSize({ width: 1280, height: 720 });
     }
   });
