@@ -2606,6 +2606,34 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
   }
 }
 
+/**
+ * v52: a lit penalty wears one sand ring, its own. On a short screen 상세's tile drew its ring and the stake inside it
+ * kept the round stake's ring too, a second one inside the first; on a taller phone the round stake's ring is the only
+ * one.
+ */
+for (const [width, height] of [[375, 553], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    test(`a lit penalty draws one sand ring on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v52)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await modeTab(page, '상세').click();
+      if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+      for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
+      await settled(page);
+      const rings = await page.evaluate(() => [...document.querySelectorAll('#pens .pen.on')].map((pen) => ({
+        pen: pen.id,
+        rings: [pen, pen.querySelector('.pen-icon')!].filter((el) => {
+          const s = getComputedStyle(el);
+          return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
+        }).map((el) => el.className),
+      })));
+      expect(rings.map((r) => r.pen)).toEqual(['stake-ob', 'stake-bunker', 'stake-hazard']);
+      for (const r of rings) expect(r.rings, r.pen).toHaveLength(1);
+    });
+  }
+}
+
 test('keeps a hole in progress out of the score until it is putted, and counts a chip-in once the player moves on', async ({ page }) => {
   await open(page);
   await tap(page, 'driver');

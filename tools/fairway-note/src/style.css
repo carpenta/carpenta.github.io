@@ -878,7 +878,9 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .pen.on { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
   /* A lit tile's name in the sand's ink, as on the sand notes (v51: the card's muted white on the tint was 1.07:1). */
   #entry[data-mode='detail'] .pen.on .pen-lbl { color: var(--sand-ink); }
-  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; }
+  /* The stake inside a tile draws no disc or ring of its own: the tile is the button (v52: a lit one drew its ring inside
+     the tile's). */
+  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; outline: none; }
   /* About 20px, 24px in 큰 글씨 (v31): the posts and the sand stay readable and grow with the names. */
   #entry[data-mode='detail'] .pen-icon svg { width: 24px; height: 24px; transform: scale(.84); }
   body.big #entry[data-mode='detail'] .pen-icon svg { transform: none; }
