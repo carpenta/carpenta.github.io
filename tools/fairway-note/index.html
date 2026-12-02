@@ -174,9 +174,14 @@
         <div class="sc-body">
         <!-- 스코어카드 | 분석 (v26): the tables or the round's analysis, one at a time, so the analysis never waits below an
              unmarked fold. A radio group, so the tab bar keeps the only tab named 스코어카드; the choice is kept in memory. -->
-        <div class="sc-switch" id="sc-switch" role="radiogroup" aria-label="스코어카드 보기">
-          <button type="button" role="radio" id="sc-pick-card" data-pane="card" aria-checked="true" tabindex="0">스코어카드</button>
-          <button type="button" role="radio" id="sc-pick-analysis" data-pane="analysis" aria-checked="false" tabindex="-1">분석</button>
+        <!-- v52 (the user's call): the switch's row also holds 라운드 마치기 at its right end, so a round ends without
+             scrolling to the foot (where it stays); the radio group keeps its two radios. -->
+        <div class="sc-row" id="sc-row">
+          <div class="sc-switch" id="sc-switch" role="radiogroup" aria-label="스코어카드 보기">
+            <button type="button" role="radio" id="sc-pick-card" data-pane="card" aria-checked="true" tabindex="0">스코어카드</button>
+            <button type="button" role="radio" id="sc-pick-analysis" data-pane="analysis" aria-checked="false" tabindex="-1">분석</button>
+          </div>
+          <button class="fin-go" type="button" id="finish-top"><span class="fin-pill">라운드 마치기</span></button>
         </div>
 
         <section class="sc-sheet" id="sc-sheet" aria-label="합계와 홀별 스코어">

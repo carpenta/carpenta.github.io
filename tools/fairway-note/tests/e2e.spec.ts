@@ -2333,6 +2333,34 @@ const pressArea = (page: Page, selector: string) => page.locator(selector).first
   return { width: right - left + 1, height: bottom - top + 1 };
 });
 
+/** The box a press is meant to land in: the element's own, grown by its ::after where that reaches past it (v52). */
+const touchBox = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  const a = getComputedStyle(el, '::after');
+  const past = (v: string) => (a.content === 'none' || a.position !== 'absolute' ? 0 : Math.max(0, -(parseFloat(v) || 0)));
+  return { left: r.left - past(a.left), right: r.right + past(a.right), top: r.top - past(a.top), bottom: r.bottom + past(a.bottom) };
+});
+
+/**
+ * One rule for a card's tab row with an action at its right end (v51's 기록 card row with 되돌리기, v52's 스코어카드 |
+ * 분석 row with 라운드 마치기): the first tab's word on the left content edge, the action on the right one and on the
+ * tabs' midline, each within 1px, and the action's press box off every tab's.
+ */
+async function expectTabRow(page: Page, row: { tabs: string; first: string; action: string; edge: { left: number; right: number } }, what: string) {
+  const tabs = await spansOf(page, row.tabs);
+  const box = await spanOf(page, row.action);
+  within1px(midY(box), midY(tabs[0]), `${what}: on the tabs' midline`);
+  within1px(endOf(box), row.edge.right, `${what}: on the right content edge`);
+  within1px(await wordLeft(page, row.first), row.edge.left, `${what}: the first word on the left content edge`);
+  const go = await touchBox(page, row.action);
+  for (let i = 0; i < tabs.length; i++) {
+    const t = await touchBox(page, `${row.tabs} >> nth=${i}`);
+    const over = Math.min(go.right, t.right) - Math.max(go.left, t.left);
+    const down = Math.min(go.bottom, t.bottom) - Math.max(go.top, t.top);
+    expect(over > 0.5 && down > 0.5 ? `${Math.round(over)}×${Math.round(down)}` : 'clear', `${what}: its press box on tab ${i + 1}'s`).toBe('clear');
+  }
+}
+
 /**
  * v51 (the user's call): 되돌리기 at the right end of the card's tab row, the tabs as wide as their words at its left.
  * The first word and the button stand on the card's content edges, on the tabs' midline; a press lands on it over 44×44
@@ -2368,9 +2396,8 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] a
         const area = await pressArea(page, '#undo');
         expect(area.width, `${mode}: wide enough to press`).toBeGreaterThanOrEqual(44);
         expect(area.height, `${mode}: tall enough to press`).toBeGreaterThanOrEqual(44);
-        within1px(midY(box), midY(tabs[0]), `${mode}: on the tabs' midline`);
-        within1px(endOf(box), edge.right, `${mode}: on the card's right content edge`);
-        within1px(await wordLeft(page, '.sheet .mode[data-mode="basic"]'), edge.left, `${mode}: 기본 on the card's left content edge`);
+        // v52: one rule for this row and 스코어카드 | 분석's (the midline, both content edges, a press box off the tabs).
+        await expectTabRow(page, { tabs: '.sheet .mode', first: '.sheet .mode[data-mode="basic"]', action: '#undo', edge }, mode);
         expect(box.x, `${mode}: clear of 음성`).toBeGreaterThanOrEqual(endOf(tabs[2]) - 0.5);
         // The tab row's own faults: nothing in it on another, spilling out of its box, cut short or off the screen.
         expect(await layoutFaults(page, '.sheet .modes')).toEqual([]);
@@ -6978,36 +7005,33 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
   test.describe(`스코어카드 | 분석 on a ${width}×${height} phone (v26)`, () => {
     test.use({ viewport: { width, height }, isMobile: true, hasTouch: true });
 
-    test('shows the switch on the cards’ edges without scrolling, and 분석 opens the analysis at its top', async ({ page }) => {
+    // v52 (the user's call): the switch's row holds 라운드 마치기 at its right end, its tabs as wide as their words.
+    test('shows the switch’s row on the cards’ edges without scrolling, its tabs as wide as their words and 라운드 마치기 at its right end, and 분석 opens the analysis at its top', async ({ page }) => {
       await open(page);
       await seed(page, SEVEN_HOLES, 5);
       await tab(page, '스코어카드').tap();
       await settled(page);
-      const sw = await spanOf(page, '#sc-switch');
+      const sw = await spanOf(page, '#sc-row');
       const sheet = await spanOf(page, '#sc-sheet');
       const bar = await spanOf(page, '#views');
       // On screen before any scrolling, above the tab bar, on the cards' edges (the 16px grid).
       expect(await page.locator('#card-view').evaluate((el) => el.scrollTop)).toBe(0);
       expect(sw.y).toBeGreaterThanOrEqual(0);
       expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y);
-      within1px(sw.x, 16, 'switch, left');
-      within1px(sw.x, sheet.x, 'switch on the card, left');
-      within1px(endOf(sw), endOf(sheet), 'switch on the card, right');
-      // Two equal halves with their words in the middle, each a 48px target.
+      within1px(sw.x, 16, 'switch row, left');
+      within1px(sw.x, sheet.x, 'switch row on the card, left');
+      within1px(endOf(sw), endOf(sheet), 'switch row on the card, right');
+      // The two tabs as wide as their words, 스코어카드 on the card's content edge and 라운드 마치기 on the other, on one
+      // midline and pressed off the tabs: the rule of 기록's card row (v51). Each tab a 48px target.
       const halves = await spansOf(page, '#sc-switch [role="radio"]');
       expect(halves).toHaveLength(2);
-      within1px(halves[0].width, halves[1].width, 'halves');
-      for (const h of await page.locator('#sc-switch [role="radio"]').evaluateAll((list) => list.map((el) => {
+      await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, '#sc-sheet') }, '스코어카드 | 분석');
+      for (const touch of await page.locator('#sc-switch [role="radio"]').evaluateAll((list) => list.map((el) => {
         const r = el.getBoundingClientRect();
         const after = getComputedStyle(el, '::after');
-        const touch = r.height + (parseFloat(after.top) < 0 ? -parseFloat(after.top) : 0) + (parseFloat(after.bottom) < 0 ? -parseFloat(after.bottom) : 0);
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const words = range.getBoundingClientRect();
-        return { touch, off: words.x + words.width / 2 - (r.x + r.width / 2) };
+        return r.height + (parseFloat(after.top) < 0 ? -parseFloat(after.top) : 0) + (parseFloat(after.bottom) < 0 ? -parseFloat(after.bottom) : 0);
       }))) {
-        expect(h.touch).toBeGreaterThanOrEqual(48);
-        expect(Math.abs(h.off)).toBeLessThanOrEqual(1);
+        expect(touch).toBeGreaterThanOrEqual(48);
       }
       await expect(pane(page, '스코어카드')).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('#sc-sheet')).toBeVisible();
@@ -7020,7 +7044,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await expect(page.locator('#sc-analysis')).toBeVisible();
       await settled(page);
       const head = await spanOf(page, '#lost-title');
-      expect(head.y).toBeGreaterThanOrEqual((await spanOf(page, '#sc-switch')).y + sw.height);
+      expect(head.y).toBeGreaterThanOrEqual((await spanOf(page, '#sc-row')).y + sw.height);
       expect(head.y + head.height).toBeLessThanOrEqual(bar.y);
       await expect(page.locator('#analysis .headline')).toContainText('7홀');
       // 라운드 마치기 is still at the end, on the cards' edges.
@@ -7071,6 +7095,112 @@ test('the 스코어카드 | 분석 switch is a radio group: arrows choose, the c
   // A hole opened from the analysis' tables is still a tap away: 스코어카드 shows them again.
   await card.click();
   await expect(page.locator('#scorecard button[data-hole="4"]')).toBeVisible();
+/* ---------- v52: 라운드 마치기 at the right end of 스코어카드 | 분석 ---------- */
+
+const NINE_PLAYED = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, { driver: 1, approach: 1, putts: 2 }]));
+
+/**
+ * v52 (the user's call): 라운드 마치기 at the right end of the 스코어카드 | 분석 row, so a round ends without scrolling
+ * to the tables' foot (where the button stays), as 기록's card row holds 되돌리기 (v51). The tabs as wide as their words
+ * at its left, the first word on the panel's content edge; the pill on the other content edge, on the tabs' midline,
+ * clear of 분석; pressed over 44×48 or more; its words 4.5:1. In both panes, on the 360, 375 and 390 phones and a short
+ * one, in 큰 글씨 and not.
+ */
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+  for (const big of [false, true]) {
+    test(`라운드 마치기 stands at the right end of 스코어카드 | 분석 on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v52)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await seed(page, NINE_PLAYED, 8);
+      await showCard(page);
+      await settled(page);
+      for (const [name, panel] of [['스코어카드', '#sc-sheet'], ['분석', '#sc-analysis .box >> nth=0']] as const) {
+        if (name === '분석') {
+          await pane(page, '분석').click();
+          await settled(page);
+        }
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}, ${name}`;
+        const box = await spanOf(page, panel);
+        const [row, tabs, pill] = [await spanOf(page, '#sc-row'), await spansOf(page, '#sc-switch [role="radio"]'), await spanOf(page, '#finish-top .fin-pill')];
+        within1px(row.x, box.x, `${where}: the row on the panel's left edge`);
+        within1px(endOf(row), endOf(box), `${where}: the row on the panel's right edge`);
+        // The rule of 기록's card row (v51): the first word and the pill on the panel's content edges, one midline.
+        await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, panel) }, where);
+        expect(pill.x, `${where}: clear of 분석`).toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
+        expect(pill.height, `${where}: a 32px pill`).toBe(32);
+        const area = await pressArea(page, '#finish-top');
+        expect(area.width, `${where}: wide enough to press`).toBeGreaterThanOrEqual(44);
+        expect(area.height, `${where}: tall enough to press`).toBeGreaterThanOrEqual(48);
+        expect(await page.locator('#finish-top .fin-pill').evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: words whole`).toBeLessThanOrEqual(0);
+        const [words] = await contrastOf(page, [{ sel: '#finish-top .fin-pill', min: 4.5, unders: await underCard(page) }]);
+        expect(words.ratio, `${where}: ${words.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
+        expect(words.ratio!, `${where}: its words`).toBeGreaterThanOrEqual(4.5);
+        expect(await layoutFaults(page, '#sc-row'), where).toEqual([]);
+      }
+    });
+  }
+}
+
+test('라운드 마치기 at the row\'s end asks the same quick check as the one at the foot, and takes its focus back (v52)', async ({ page }) => {
+  await open(page);
+  await seed(page, NINE_PLAYED, 8);
+  await showCard(page);
+  const top = page.locator('#finish-top');
+  await expect(top).toHaveRole('button');
+  await expect(top).toHaveAccessibleName('라운드 마치기');
+  // The foot's button keeps its role and its exact name too: two buttons share it now, so the checks find that one by
+  // its id (#finish-round) and this keeps the name they used to check for free.
+  await expect(page.locator('#finish-round')).toHaveRole('button');
+  await expect(page.locator('#finish-round')).toHaveAccessibleName('라운드 마치기');
+  // The panel stays at its top: no scrolling to reach it.
+  expect(await page.locator('#card-view').evaluate((el) => el.scrollTop)).toBe(0);
+  await top.click();
+  await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
+  await expect(page.locator('#check-sub')).toHaveText('새별 9홀을 모두 기록했어요. 레이크는 기록이 없어요.');
+  // Closed with no choice, focus is back on it.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#check')).toBeHidden();
+  await expect(top).toBeFocused();
+  await top.click();
+  await page.getByRole('button', { name: '9홀 라운드로 마치기' }).click();
+  await expect(page.locator('#summary')).toBeVisible();
+  await expect(page.locator('#sum-title')).toHaveText('9홀 라운드 요약');
+  await page.getByRole('button', { name: '요약 닫기' }).click();
+  await expect(top).toBeFocused();
+  // On 분석 too.
+  await pane(page, '분석').click();
+  await expect(top).toBeVisible();
+  await top.click();
+  await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
+});
+
+// At 200% (a 390px phone's 195px) the row cannot hold the tabs and the pill: the pill goes to a second line under the
+// tabs, at the row's right end, whole and pressed over 44 ÷ 2 (v48's measure). In a wider type, whole wherever it goes.
+test.describe('라운드 마치기 on a screen zoomed to 200% and in a wider type (v52)', () => {
+  test.use({ bypassCSP: true });
+  for (const [width, height, big, wider] of [[195, 422, false, false], [195, 422, true, false], [360, 740, false, true]] as const) {
+    test(`at ${width}×${height}${big ? ' in 큰 글씨' : ''}${wider ? ' in a wider type' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await seed(page, NINE_PLAYED, 8);
+      if (wider) await page.addStyleTag({ content: WIDER });
+      await showCard(page);
+      await settled(page);
+      const tabs = await spansOf(page, '#sc-switch [role="radio"]');
+      const pill = await spanOf(page, '#finish-top .fin-pill');
+      if (width < 300) expect(pill.y, 'on a second line under the tabs').toBeGreaterThanOrEqual(Math.max(...tabs.map((t) => t.y + t.height)) - 0.5);
+      else expect(pill.x, 'clear of 분석').toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
+      expect(await page.locator('#finish-top .fin-pill').evaluate((el) => el.scrollWidth - el.clientWidth), 'words whole').toBeLessThanOrEqual(0);
+      const area = await pressArea(page, '#finish-top');
+      expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(width < 300 ? 22 : 44);
+      expect(await layoutFaults(page, '#sc-row')).toEqual([]);
+      expect(await page.locator('#card-view').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    });
+  }
+});
+
 });
 
 test('a soft fade at the bottom says 스코어카드 and 지난 라운드 have more below, only while they do (v26)', async ({ page }) => {

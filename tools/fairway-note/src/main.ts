@@ -1943,6 +1943,8 @@ function bindSummary(): void {
 }
 
 /** A tap on the dim backdrop, outside the dialog's box, closes it. */
+  // v52: the same, from the right end of 스코어카드 | 분석, with no scrolling to the foot.
+  $('finish-top').addEventListener('click', () => requestFinish($('finish-top')));
 function closeOnBackdrop(dialog: HTMLDialogElement): void {
   dialog.addEventListener('click', (event) => {
     const r = dialog.getBoundingClientRect();

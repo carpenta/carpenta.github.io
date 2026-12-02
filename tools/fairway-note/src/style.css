@@ -2051,6 +2051,24 @@ body:has(#menu[open]) .bar-menu .ti { background: none; }
   --line: rgb(255 255 255 / .1); --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --fill-press: rgb(255 255 255 / .2);
   --turf: var(--lime);
   background: linear-gradient(180deg, rgb(10 22 15 / .55), rgb(10 22 15 / .72)); color: var(--on-glass);
+/* v52 (the user's call): the switch's row holds 라운드 마치기 at its right end, as 기록's card row holds 되돌리기 (v51).
+   The row is the glass bar on the panels' edges; the tabs as wide as their words at its left, the first word on the
+   panels' content edge; the button on the other content edge, the row's height and 44px wide at least, pressed over
+   48px as the tabs are, its pill 32px in the card's fill with lime words. Where the row cannot hold them all (a phone
+   at 200%), the button goes to a second line under the tabs, at the right end. */
+.sc-row {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; margin: 0 var(--m) 12px; padding-right: var(--card-pad);
+  border-radius: var(--r-tile); background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--glass-drop);
+}
+.sc-row .sc-switch {
+  --tab-pad: min(12px, var(--card-pad)); display: flex; margin: 0 0 0 calc(var(--card-pad) - var(--tab-pad));
+  border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.sc-row .sc-switch button { flex: none; padding: 0 var(--tab-pad); }
+.fin-go { position: relative; flex: none; margin-left: auto; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: flex-end; color: var(--lime); }
+.fin-go::after { content: ''; position: absolute; inset: -2px 0; }   /* a 48px touch area, as the tabs' */
+.fin-pill { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
+.fin-go:active .fin-pill { background: var(--fill-2); }
 }
 .picker::backdrop { background: rgb(15 33 24 / .35); }
 .picker-list, .picker-foot { background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--panel-line), var(--glass-drop); }
