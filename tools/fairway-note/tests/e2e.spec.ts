@@ -2522,8 +2522,8 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
         const unders = await underCard(page);
         found.push(...(await contrastOf(page, names(unders))).map((r) => ({ ...r, state: 'lit' })));
         found.push(...(await contrastOf(page, keys.map((key) => ({ sel: `#stake-${key} .pen-count`, min: 4.5, unders })))).map((r) => ({ ...r, state: 'count' })));
-        // Read on something each time: a check with nothing read under it comes back Infinity.
-        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`)).toEqual([]);
+        // Read on something each time: a check with nothing read under it gives no ratio (v52; Infinity before).
+        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')}`)).toEqual([]);
         expect(await layoutFaults(page, '#pens')).toEqual([]);
       });
     }
@@ -3315,7 +3315,7 @@ type Contrast = { sel: string; min: number; unders?: string[]; also?: string[] }
  * In the page: WCAG contrast of each text on what is really under it (v19). Colours are normalised by a one-pixel
  * canvas (any CSS colour, palette mixes too) and translucent layers are painted from the outside in. With `unders`
  * (colours or palette tokens) the text sits on the drawn course: the page's own ground is left out and the worst of
- * those colours counts.
+ * those colours counts. 'paint' that reads nothing under the text (v52) gives no ratio (`nothing`), a failure.
  */
 function contrastIn(checks: Contrast[]) {
   const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -3397,7 +3397,12 @@ function contrastIn(checks: Contrast[]) {
   };
   return checks.map(({ sel, min, unders, also }) => {
     const el = document.querySelector(sel);
-    if (!el) return { sel, min, size: 0, ratio: null as number | null };
+    if (!el) return { sel, min, size: 0, ratio: null as number | null, nothing: false };
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    // v52: 'paint' that reads nothing under the text (no ground painted there, or the text off the screen) is a failure,
+    // `nothing`: it came back Infinity and passed on nothing (v39–v51).
+    const painted = unders?.includes('paint') ? paintUnder(el) : [];
+    if (unders?.includes('paint') && !painted.length) return { sel, min, size, ratio: null, nothing: true };
     // Each layer is its colours to try: the background colour, or (v39's deep glass) each stop of a gradient over it,
     // so the worst place on the gradient counts.
     const layers: number[][][] = [];
@@ -3408,7 +3413,7 @@ function contrastIn(checks: Contrast[]) {
       const stops = s.backgroundImage.includes('gradient(') ? (s.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []).map(rgba) : [];
       if (stops.length) layers.push(stops);
     }
-    const bases = unders ? unders.flatMap((u) => (u === 'paint' ? paintUnder(el) : [rgba(u.startsWith('--') ? tokenColour(u) : u)])) : [[255, 255, 255, 1]];
+    const bases = unders ? unders.flatMap((u) => (u === 'paint' ? painted : [rgba(u.startsWith('--') ? tokenColour(u) : u)])) : [[255, 255, 255, 1]];
     const grounds = (under: number[][], rest: number[][][]): number[][] => rest.length
       ? grounds(rest[0].flatMap((layer) => under.map((bg) => over(layer, bg))), rest.slice(1))
       : under;
@@ -3423,7 +3428,7 @@ function contrastIn(checks: Contrast[]) {
         worst = Math.min(worst, ratio(over(rgba(getComputedStyle(el).color), bg), bg));
       }
     }
-    return { sel, min, size: parseFloat(getComputedStyle(el).fontSize), ratio: worst };
+    return { sel, min, size, ratio: worst, nothing: false };
   });
 }
 const contrastOf = (page: Page, checks: Contrast[]) => page.evaluate(contrastIn, checks);
@@ -3490,11 +3495,23 @@ test('labels are large and dark enough to read in sunlight, and a disabled minus
   const icons = await contrastOf(page, KEYS.기본.map((k) => ({ sel: `#lbl-${k} .lbl-in > svg`, min: 3, unders: ['paint'] })));
   await modeTab(page, '상세').click();
   await settled(page);
-  checks.push(...await contrastOf(page, ['#name-second', '#name-short', '#stake-ob .pen-lbl', '.tee-t'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));
+  // v52: 상세 paints no ground on this phone (v39), so its words are read on the page's own, where 'paint' read nothing.
+  const card = await underCard(page);
+  checks.push(...await contrastOf(page, ['#name-second', '#name-short', '#stake-ob .pen-lbl', '.tee-t'].map((sel) => ({ sel, min: 4.5, unders: card }))));
   await modeTab(page, '기본').click();
   await showCard(page);
-  checks.push(...await contrastOf(page, ['.sh-stats dt', '.ct-lbl .c-par', '.ct-col .c-par', '.nt-h small', '#par-source', '.metrics dt'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));   // v39: deep glass over the painted course
-  for (const { sel, size, ratio } of checks) {
+  checks.push(...await contrastOf(page, ['.sh-stats dt', '.ct-lbl .c-par', '.ct-col .c-par', '.nt-h small'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));   // v39: deep glass over the painted course
+  // v52: the par's source at the tables' foot and 분석's figures, each read where it shows (off the screen, or in the
+  // other pane, they read nothing and passed).
+  await page.locator('#par-source').scrollIntoViewIfNeeded();
+  await settled(page);
+  checks.push(...await contrastOf(page, [{ sel: '#par-source', min: 4.5, unders: ['paint'] }]));
+  await page.getByRole('radio', { name: '분석', exact: true }).click();
+  await settled(page);
+  checks.push(...await contrastOf(page, [{ sel: '.metrics dt', min: 4.5, unders: ['paint'] }]));
+  await page.getByRole('radio', { name: '스코어카드', exact: true }).click();
+  for (const { sel, size, ratio, nothing } of checks) {
+    expect(ratio, `${sel}: ${nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
     expect(size, sel).toBeGreaterThanOrEqual(13);
     expect(ratio, sel).toBeGreaterThanOrEqual(4.5);
   }
@@ -3552,23 +3569,30 @@ for (const [width, height] of [[390, 844], [375, 553]]) {
       await page.getByRole('button', { name: '상세', exact: true }).tap();
       await page.getByRole('button', { name: '페어웨이' }).tap();
       await atRest(page);
-      await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: P })));
+      // v52: where 상세 paints no ground (the short phone, v39), its words are read on the page's own: 'paint' read
+      // nothing there and passed.
+      const card = await underCard(page);
+      await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: card })));
       await page.getByRole('button', { name: '기본', exact: true }).tap();
       await tab(page, '스코어카드').tap();
       await settled(page);
       await check('스코어카드', [
         { sel: '.sh-stats dt', min: 4.5, unders: P }, { sel: '.ct-lbl .c-par', min: 4.5, unders: P }, { sel: '.ct-col .c-par', min: 4.5, unders: P }, { sel: '.nt-h small', min: 4.5, unders: P },
-        { sel: '#par-source', min: 4.5, unders: P }, { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
+        { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
         { sel: '#scorecard .ct-col.cur .c-hole', min: 4.5, unders: P },
         // 스코어카드 | 분석 (v39): underline tabs, the chosen one white, the other soft white.
         { sel: "#sc-switch [aria-checked='true']", min: 4.5, unders: P }, { sel: "#sc-switch [aria-checked='false']", min: 4.5, unders: P },
       ]);
+      // v52: the line under the tables is below the fold, read where it shows (off the screen it read nothing and passed).
+      await page.locator('#par-source').scrollIntoViewIfNeeded();
+      await settled(page);
+      await check('스코어카드', [{ sel: '#par-source', min: 4.5, unders: P }]);
       await page.locator('#finish-round').tap();
       await page.getByRole('button', { name: '그대로 마치기' }).tap();
       await expect(page.locator('#sum-card')).toHaveAttribute('data-state', 'ready');
       await check('요약', [{ sel: '.sum-actions .primary', min: 4.5 }, { sel: '.sum-ring b', min: 3 }, { sel: '.sum-stats dt', min: 4.5 }]);
       // Every shortfall at once, each with its ratio.
-      expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+      expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')} < ${r.min}`)).toEqual([]);
     });
   });
 }
@@ -3679,7 +3703,7 @@ test.describe('when the phone asks for more contrast (v51)', () => {
     await menu(page);
     await check('메뉴', [{ sel: '#mi-big .mi-t b', min: 4.5 }, { sel: '#mi-big .mi-t small', min: 4.5 }, { sel: '#mi-contrast .mi-t b', min: 4.5 }, { sel: '#mi-contrast .mi-t small', min: 4.5 }]);
     // Every shortfall at once, each with its ratio; a check that read nothing under it (Infinity) is one.
-    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')} < ${r.min}`)).toEqual([]);
   });
 });
 
@@ -7336,19 +7360,22 @@ for (const [width, height] of [[390, 844], [375, 553], [360, 640]]) {
       await atRest(page);
       await settled(page);
       // v39: the card is glass over the painted course ('paint', as in the sunlight checks); 드라이버 and 퍼터 are icons,
-      // read as graphics (3:1), 세컨 and 어프로치 by name.
+      // read as graphics (3:1), 세컨 and 어프로치 by name. v52: where 상세 paints no ground (the short phones), on the
+      // page's own: 'paint' read nothing there and passed.
+      const card = await underCard(page);
       const found = await contrastOf(page, [
-        { sel: '#split-tip dt', min: 4.5, unders: ['paint'] }, { sel: '#split-tip dd', min: 4.5, unders: ['paint'] },
-        ...['#lbl-second .lbl-in', '#lbl-short .lbl-in'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] })),
-        { sel: '.club-short .from-basic', min: 4.5, unders: ['paint'], also: ['.club-short .plus'] },
-        { sel: '.club-short .from-basic', min: 4.5, unders: ['paint'], also: ['.club-short .minus'] },
+        { sel: '#split-tip dt', min: 4.5, unders: card }, { sel: '#split-tip dd', min: 4.5, unders: card },
+        ...['#lbl-second .lbl-in', '#lbl-short .lbl-in'].map((sel) => ({ sel, min: 4.5, unders: card })),
+        { sel: '.club-short .from-basic', min: 4.5, unders: card, also: ['.club-short .plus'] },
+        { sel: '.club-short .from-basic', min: 4.5, unders: card, also: ['.club-short .minus'] },
       ]);
       for (const r of found) {
-        expect(r.ratio, `${r.sel}: not found`).not.toBeNull();
+        expect(r.ratio, `${r.sel}: ${r.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
         expect(r.size, r.sel).toBeGreaterThanOrEqual(13);
         expect(r.ratio!, r.sel).toBeGreaterThanOrEqual(r.min);
       }
-      for (const r of await contrastOf(page, ['#lbl-driver .lbl-in > svg', '#lbl-putts .lbl-in > svg'].map((sel) => ({ sel, min: 3, unders: ['paint'] })))) {
+      for (const r of await contrastOf(page, ['#lbl-driver .lbl-in > svg', '#lbl-putts .lbl-in > svg'].map((sel) => ({ sel, min: 3, unders: card })))) {
+        expect(r.ratio, `${r.sel}: ${r.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
         expect(r.ratio!, r.sel).toBeGreaterThanOrEqual(3);
       }
       // 기본에서 기록 keeps clear of the + and − it sits between.
