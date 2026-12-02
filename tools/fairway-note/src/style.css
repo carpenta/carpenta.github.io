@@ -479,6 +479,11 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .pen-icon { position: relative; width: var(--pen); height: var(--pen); border-radius: var(--r-round); display: grid; place-items: center; background: var(--fill); }
 .pen:active:not(:disabled) .pen-icon { background: var(--fill-2); }
 .pen.on .pen-icon { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
+/* A lit penalty's drawing on its sand, as its name (v52): the lines in the sand's ink, the grass in the darker turf. The
+   card's light ink and lime drew the OB post, its grass and the bunker's edge there at 1.1:1 and 1.2:1. The white and
+   red posts, the water and the sand keep their paints. */
+.pen.on .pen-icon svg { color: var(--sand-ink); }
+.pen.on .ic-grass { stroke: var(--turf-on-chip); }
 .pen-lbl { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); line-height: 16px; text-align: center; white-space: nowrap; }
 /* On the stake's top-right corner, inside its button with its outline (v51: it stood 6px above the button, and in 큰
    글씨 its number out of it). The stake starts at the button's top, 12px in from each side. Its number in the sand's

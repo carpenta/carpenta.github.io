@@ -2530,6 +2530,82 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
   }
 }
 
+/** Each line a penalty's drawing is read by: the post's outline and the grass or water under it, the bunker's edge. */
+const PEN_LINES = { ob: ['.stake-ob', '.ic-grass'], hazard: ['.stake-hazard', '.ic-water'], bunker: ['.ic-sand'] } as const;
+
+/**
+ * v52: a lit penalty's drawing reads on its sand as its name does. The card's light ink and lime drew the OB post's
+ * outline, its grass and the bunker's edge at about 1.1:1 on the lit sand. Every line of a lit drawing stands 3:1 or
+ * more off the sand under it (a graphic's minimum), on a round stake (taller phones) and on a tile (a short one); an
+ * unlit drawing keeps the card's paints. On the short phone and the 360, 375 and 390 ones, in 큰 글씨 or not and in
+ * 대비 높게 or not.
+ */
+for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    for (const more of [false, true]) {
+      test(`상세's lit penalty drawings stand 3:1 off their sand, and the unlit ones keep the card's paints, on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}${more ? ' in 대비 높게' : ''} (v52)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (more) await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (big) await bigText(page);
+        await modeTab(page, '상세').click();
+        if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+        await settled(page);
+        const strokes = () => page.evaluate((lines) => Object.fromEntries(Object.entries(lines).flatMap(([key, parts]) => parts.map((p) => [`${key} ${p}`, getComputedStyle(document.querySelector(`#stake-${key} ${p}`)!).stroke]))), PEN_LINES);
+        // The card's own paints, read inside the card (it redefines the ink and the turf).
+        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--red-ink', '--water'].map((name) => {
+          const probe = document.createElement('i');
+          probe.style.color = `var(${name})`;
+          document.getElementById('sheet')!.append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return [name, colour];
+        })));
+        expect(await strokes(), 'unlit').toEqual({
+          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--red-ink'], 'hazard .ic-water': card['--water'], 'bunker .ic-sand': card['--ink'],
+        });
+        for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
+        await settled(page);
+        await expect(page.locator('#stake-bunker')).toHaveClass(/\bon\b/);
+        // Each line against the sand under it: the nearest painted ground from the drawing up (the round stake's own
+        // disc, or the tile), opaque here; a see-through one is laid over what is under it.
+        const lit = await page.evaluate((lines) => {
+          const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+          const rgba = (css: string) => {
+            cv.clearRect(0, 0, 1, 1);
+            cv.fillStyle = 'rgba(0,0,0,0)';
+            cv.fillStyle = css;
+            cv.fillRect(0, 0, 1, 1);
+            const d = cv.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3] / 255];
+          };
+          const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+          const lum = (c: number[]) => {
+            const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+          };
+          return Object.entries(lines).flatMap(([key, parts]) => parts.map((part) => {
+            const line = document.querySelector(`#stake-${key} ${part}`)!;
+            const layers: number[][] = [];
+            for (let e: Element | null = line.closest('svg')!.parentElement; e; e = e.parentElement) {
+              const c = rgba(getComputedStyle(e).backgroundColor);
+              if (c[3] === 0) continue;
+              layers.push(c);
+              if (c[3] === 1) break;
+            }
+            const ground = layers.reverse().reduce((under, top) => over(top, under), [0, 0, 0, 1]);
+            const ink = over(rgba(getComputedStyle(line).stroke), ground);
+            const [x, y] = [lum(ink), lum(ground)].sort((p, q) => q - p);
+            return { line: `${key} ${part}`, ratio: Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100, opaque: layers[0]?.[3] === 1 };
+          }));
+        }, PEN_LINES);
+        expect(lit.filter((r) => !r.opaque).map((r) => r.line), 'lit on an opaque sand').toEqual([]);
+        expect(lit.filter((r) => r.ratio < 3).map((r) => `${r.line}: ${r.ratio.toFixed(2)}`)).toEqual([]);
+      });
+    }
+  }
+}
+
 test('keeps a hole in progress out of the score until it is putted, and counts a chip-in once the player moves on', async ({ page }) => {
   await open(page);
   await tap(page, 'driver');
