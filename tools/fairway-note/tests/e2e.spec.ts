@@ -10140,7 +10140,8 @@ test.describe('the first visit suggests the home screen above the course list (v
     await expect(page.locator('#hs-android')).toHaveText('AndroidChrome의 메뉴에서 홈 화면에 추가를 고르세요.');
     await expect(page.locator('#hs-android svg[data-icon="dots-vertical"]')).toHaveCount(1);
     await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.');
-    expect(await layoutFaults(page)).toEqual([]);
+    // The sheet, named: it comes before the picker in the page, so the last open modal would be the picker under it.
+    expect(await layoutFaults(page, '#home-steps')).toEqual([]);
     // Escape leaves the line where it was, with its focus back.
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
