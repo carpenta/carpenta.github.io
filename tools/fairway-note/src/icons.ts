@@ -61,18 +61,21 @@ const PATHS: Record<keyof typeof GOLF | keyof typeof OWN | keyof typeof TABLER, 
 
 export type IconName = keyof typeof PATHS;
 
-/** One icon at `size` px, at the family's line unless told otherwise (the capsules' + and − are bolder). */
-export function icon(name: IconName, size = 24, cls = '', line = size < 16 ? 2.6 : 1.75): string {
-  return `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
+/** An icon's size role (v54): its size and line come from the stylesheet's tokens (`--ic-<role>`, `--ic-line`). */
+export type IconSize = 'chip' | 'badge' | 'pill' | 'row' | 'ctl' | 'nav' | 'card' | 'home';
+
+/** One icon in a size role; the stylesheet sizes it and sets its line (2.6 below 16px, the capsules' own). */
+export function icon(name: IconName, size: IconSize = 'card', cls = ''): string {
+  return `<svg data-icon="${name}" data-size="${size}"${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
 }
 
 /** Each club's icon on the card: beside its name, and beside its count where the names step aside. 상세's 세컨 and
  * 어프로치 (v28) are both iron shots of the middle count, and wear its iron. */
 export const CLUB_ICONS: Record<Tagged | Part, string> = { driver: icon('driver'), approach: icon('approach'), second: icon('approach'), short: icon('approach'), putts: icon('putter') };
 
-/** The penalty row (v31): OB, 해저드 and 벙커 as golf objects in the family, at 24px. */
+/** The penalty row (v31): OB, 해저드 and 벙커 as golf objects in the family, at the card's 24px. */
 export const PEN_ICONS = {
-  ob: icon('ob', 24),
-  hazard: icon('hazard', 24),
-  bunker: icon('bunker', 24),
+  ob: icon('ob', 'card'),
+  hazard: icon('hazard', 'card'),
+  bunker: icon('bunker', 'card'),
 } as const;

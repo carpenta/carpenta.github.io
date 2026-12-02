@@ -56,12 +56,12 @@ export const PART_HELP: Record<Part, string> = { second: '그린을 향한 샷, 
  * app's one icon family (v18), at 12px.
  */
 const GLYPHS: Record<string, [string, 'before' | 'after']> = {
-  long: [icon('chevUp', 12), 'before'],
-  short: [icon('chevDown', 12), 'before'],
-  left: [icon('chevLeft', 12), 'before'],
-  right: [icon('chevRight', 12), 'after'],
-  'far-left': [icon('chevLeft2', 12), 'before'],
-  'far-right': [icon('chevRight2', 12), 'after'],
+  long: [icon('chevUp', 'chip'), 'before'],
+  short: [icon('chevDown', 'chip'), 'before'],
+  left: [icon('chevLeft', 'chip'), 'before'],
+  right: [icon('chevRight', 'chip'), 'after'],
+  'far-left': [icon('chevLeft2', 'chip'), 'before'],
+  'far-right': [icon('chevRight2', 'chip'), 'after'],
 };
 
 /** The shot a panel opens on: the last one played, or the first when none is counted yet. */

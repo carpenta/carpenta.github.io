@@ -71,9 +71,9 @@ export function dressRoundButtons(share: HTMLElement, save: HTMLElement, mail: H
   share.dataset.icon = kind === 'copy' ? 'copy' : 'share';
   share.setAttribute('aria-label', kind === 'copy' ? '결과 복사' : '공유');
   // Static icon markup from icons.ts and fixed words, never user input.
-  share.innerHTML = dressed(icon(kind === 'copy' ? 'copy' : 'share', 22), kind === 'copy' ? '복사' : '공유');
-  save.innerHTML = dressed(icon('download', 22), '저장');
-  mail.innerHTML = dressed(icon('mail', 22), '메일');
+  share.innerHTML = dressed(icon(kind === 'copy' ? 'copy' : 'share', 'nav'), kind === 'copy' ? '복사' : '공유');
+  save.innerHTML = dressed(icon('download', 'nav'), '저장');
+  mail.innerHTML = dressed(icon('mail', 'nav'), '메일');
 }
 
 export interface RoundShareParts {

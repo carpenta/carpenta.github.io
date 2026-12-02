@@ -37,8 +37,9 @@ function fontLicence(): Plugin {
   };
 }
 
-// The UI icons in index.html from the vendored Tabler files (v25): each `<svg data-icon="name" …></svg>` gets that file's
-// shapes at the family's line (1.75, 2.6 below 16px), and Tabler's MIT notice ships beside the built files.
+// The UI icons in index.html from the vendored Tabler files (v25): each `<svg data-icon="name" data-size="role">` gets
+// that file's shapes, and Tabler's MIT notice ships beside the built files. Its size and line come from the stylesheet's
+// icon tokens by its role (v54), so a placeholder without one is refused.
 function tablerIcons(): Plugin {
   let root = '';
   return {
@@ -50,9 +51,9 @@ function tablerIcons(): Plugin {
       return html.replace(/<svg\b([^>]*)><\/svg>/g, (whole, attrs: string) => {
         const name = /\bdata-icon="([\w-]+)"/.exec(attrs)?.[1];
         if (!name) return whole;
-        const width = Number(/\bwidth="(\d+)"/.exec(attrs)?.[1] ?? 24);
+        if (!/\bdata-size="[a-z]+"/.test(attrs)) throw new Error(`index.html: the icon "${name}" names no size role (data-size)`);
         const shapes = tablerInner(readFileSync(join(root, `vendor/tabler/${name}.svg`), 'utf8'));
-        return `<svg${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width < 16 ? 2.6 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+        return `<svg${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
       });
     },
     generateBundle() {

@@ -46,8 +46,8 @@ const NAMES: Record<Club | Pen, string> = {
 /** 벙커 is noted only, and a mulligan is not a stroke: the menu's line under the name says so. */
 const UNCOUNTED: readonly Pen[] = ['bunker', 'mulligan'];
 // 기록's capsule glyphs, and the menu's stepper glyphs.
-const PLUS = icon('plus', 24, '', 2.4);
-const MINUS = icon('minus', 24, '', 2.4);
+const PLUS = icon('plus', 'card');
+const MINUS = icon('minus', 'card');
 
 const valueOf = (x: Hole, key: Club | Pen): number => (isPart(key) ? partOf(x, key) : x[key]);
 /** The count a + adds to: the middle count holds 세컨 and 어프로치 both, within 15. */
@@ -101,10 +101,10 @@ export function openFixHole(dialog: HTMLDialogElement, f: FixHole): void {
   const pens = PENS.map((key) => {
     const name = h('b', { id: `fix-pen-${key}` }, NAMES[key]);
     const minus = h('button', { type: 'button', class: 'step-sm', 'aria-label': `${NAMES[key]} 하나 빼기` });
-    minus.innerHTML = icon('minus', 20);
+    minus.innerHTML = icon('minus', 'ctl');
     const out = h('output', { class: 'step-count', 'aria-labelledby': `fix-pen-${key}` });
     const plus = h('button', { type: 'button', class: 'step-sm', 'aria-label': `${NAMES[key]} 하나 더하기` });
-    plus.innerHTML = icon('plus', 20);
+    plus.innerHTML = icon('plus', 'ctl');
     minus.addEventListener('click', () => change(key, -1));
     plus.addEventListener('click', () => change(key, 1));
     const row = h('div', { class: 'fix-pen' },

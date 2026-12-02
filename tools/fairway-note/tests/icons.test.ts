@@ -25,13 +25,16 @@ describe('the app’s icons from the vendored Tabler set (v25)', () => {
     }
   });
 
-  it('draws each icon the scripts use from its Tabler file at our 1.75 line, 2.6 below 16px, and bundles no other file', () => {
+  // v54: no line in the markup: an icon names its size role and the stylesheet's tokens give it the family's line, 2.6
+  // below 16px (the chip and badge roles; 'sizes every icon by its role' reads those rules).
+  it('draws each icon the scripts use from its Tabler file in a size role, its line from the tokens, and bundles no other file', () => {
     for (const [name, file] of Object.entries(SCRIPT_ICONS) as [IconName, string][]) {
       expect(FILES, `${name}: ${file}`).toContain(file);
-      const svg = icon(name, 24);
+      const svg = icon(name, 'card');
       expect(svg).toContain(`>${tablerInner(vendor(file))}</svg>`);
-      expect(svg).toContain('stroke-width="1.75"');
-      expect(icon(name, 12)).toContain('stroke-width="2.6"');
+      expect(svg).toMatch(/^<svg data-icon="[\w-]+" data-size="card" /);
+      expect(svg).not.toContain('stroke-width');
+      expect(icon(name, 'chip')).toContain('data-size="chip"');
     }
     // Each file the scripts draw is imported by name, so the bundle carries those and not the whole folder.
     const imported = [...iconsSource.matchAll(/from '\.\.\/vendor\/tabler\/([\w-]+)\.svg\?raw'/g)].map((m) => m[1]).sort();
@@ -51,11 +54,12 @@ describe('the app’s icons from the vendored Tabler set (v25)', () => {
     const named = [...html.matchAll(/<svg\b[^>]*\bdata-icon="([\w-]+)"[^>]*><\/svg>/g)].map((m) => m[1]);
     expect(named.length).toBeGreaterThanOrEqual(30);
     for (const name of new Set(named)) expect(FILES, name).toContain(name);
-    // Each placeholder carries only what the build needs (its file, a class, its size), and no attribute twice.
+    // Each placeholder carries only what the build needs (its file, its size role (v54), a class), and no attribute twice.
     for (const [whole, attrs] of html.matchAll(/<svg\b([^>]*\bdata-icon="[\w-]+"[^>]*)><\/svg>/g)) {
       const names = [...attrs.matchAll(/\s([\w-]+)="/g)].map((m) => m[1]);
       expect(new Set(names).size, whole).toBe(names.length);
-      expect(names.filter((name) => !['data-icon', 'class', 'width', 'height'].includes(name)), whole).toEqual([]);
+      expect(names.filter((name) => !['data-icon', 'data-size', 'class'].includes(name)), whole).toEqual([]);
+      expect(/\bdata-size="(chip|badge|pill|row|ctl|nav|card|home)"/.test(attrs), whole).toBe(true);
     }
     // The only drawn SVGs left are the course, the badge's scorecard mark and our phone glyph (v31: the grain went with
     // the drawing's texture).
@@ -67,13 +71,45 @@ describe('the app’s icons from the vendored Tabler set (v25)', () => {
   });
 });
 
+describe('the icon tokens (v54)', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  /** Each size role and its size: a chip's arrows, a badge, a pill, the menu row's ›, a control, the bar and tiles, the card's glyphs, 홈. */
+  const ROLES = { chip: 12, badge: 14, pill: 16, row: 18, ctl: 20, nav: 22, card: 24, home: 26 } as const;
+  const once = (name: string) => css.match(new RegExp(`--ic-${name}:`, 'g'))?.length ?? 0;
+
+  it('sizes every icon by its role from tokens each defined once, and sizes none in px', () => {
+    for (const [role, px] of Object.entries(ROLES)) {
+      expect(once(role), role).toBe(1);
+      expect(css, role).toContain(`--ic-${role}: ${px}px;`);
+      expect(css, role).toContain(`svg[data-size='${role}'] { width: var(--ic-${role}); height: var(--ic-${role});`);
+    }
+    expect(once('card-big')).toBe(1);
+    expect(css).toContain('--ic-card-big: 28px;');
+    // The line: the family's for every icon, 2.6 for the two roles below 16px, each token defined once.
+    for (const [name, value] of [['line', '1.75'], ['line-sm', '2.6']]) {
+      expect(once(name), name).toBe(1);
+      expect(css, name).toContain(`--ic-${name}: ${value};`);
+    }
+    expect(css).toContain('svg[data-icon] { stroke-width: var(--ic-line); }');
+    for (const role of ['chip', 'badge']) expect(css, role).toMatch(new RegExp(`svg\\[data-size='${role}'\\] \\{[^}]*stroke-width: var\\(--ic-line-sm\\);`));
+    // No rule gives an icon a size in px of its own: a context takes a token (the capsules' --mark, the kebab's em and
+    // the first-visit badge's calc are sizes of their own kind).
+    const sized = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, selector, body]) => /\bsvg\b/.test(selector) && /(?:^|;)\s*(?:width|height):\s*[\d.]+px/.test(body))
+      .map(([, selector]) => selector.trim());
+    expect(sized).toEqual([]);
+  });
+});
+
 describe('the golf icons, golf objects in the family (v31)', () => {
   // Up to v30 OB read as a pencil, 해저드 as a crayon and 벙커 as a pair of lips (design critique). Each is now a golf
   // object on the family's 24px grid at its 1.75 line, its colour from a class.
-  it('draws the penalty icons as the family does: the 24px grid, the 1.75 line, round caps and joins, no tint or colour in the markup', () => {
+  it('draws the penalty icons as the family does: the 24px grid, the card’s size and the family’s line, round caps and joins, no tint or colour in the markup', () => {
     for (const [name, svg] of Object.entries(PEN_ICONS)) {
       expect(svg, name).toMatch(/^<svg[^>]* viewBox="0 0 24 24"/);
-      expect(svg, name).toContain('stroke-width="1.75"');
+      // v54: the line from the tokens by the size role (the card's 24px at 1.75), none written in the markup.
+      expect(svg, name).toContain('data-size="card"');
+      expect(svg, name).not.toContain('stroke-width');
       expect(svg, name).toContain('stroke-linecap="round" stroke-linejoin="round"');
       expect(svg, name).not.toMatch(/fill-opacity|url\(|#[0-9a-f]{3,8}\b|rgb/i);
     }

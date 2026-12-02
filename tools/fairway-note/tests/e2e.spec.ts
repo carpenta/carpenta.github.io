@@ -757,7 +757,8 @@ test('draws the penalties as golf objects in the icon family: a white post on gr
     for (const [id, part, paint] of [['stake-ob', '.stake-ob', white], ['stake-hazard', '.stake-hazard', red], ['stake-bunker', '.ic-sand', sand]] as const) {
       const svg = page.locator(`#${id} .pen-icon svg`);
       await expect(svg, id).toHaveAttribute('viewBox', '0 0 24 24');
-      await expect(svg, id).toHaveAttribute('stroke-width', '1.75');
+      // v54: the line from the tokens (no attribute in the markup), as drawn.
+      await expect(svg, id).toHaveCSS('stroke-width', '1.75px');
       const box = (await svg.boundingBox())!;
       // The glyphs grow with the text (v31 critique: 큰 글씨 grew the labels and left the glyphs).
       expect(Math.min(box.width, box.height), `${id}${big ? ' 큰 글씨' : ''}`).toBeGreaterThanOrEqual(big ? 28 : 24);
@@ -6622,7 +6623,7 @@ test('공유 in the summary wears the copy icon where it can only copy, the shar
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('1번 Par4: 4타 (E) 드1 그1 퍼2');
   for (const svg of await page.locator('#summary .sum-actions svg').all()) {
     await expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
-    await expect(svg).toHaveAttribute('stroke-width', '1.75');
+    await expect(svg).toHaveCSS('stroke-width', '1.75px');
   }
 });
 
@@ -6676,7 +6677,7 @@ for (const mode of ['files', 'text', 'none'] as const) {
     }
     for (const svg of await dialog.locator('.round-actions svg').all()) {
       await expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
-      await expect(svg).toHaveAttribute('stroke-width', '1.75');
+      await expect(svg).toHaveCSS('stroke-width', '1.75px');
     }
     await expect(dialog.getByRole('button', { name: '이 라운드 지우기' })).toBeVisible();
     expect(requests).toEqual([]);

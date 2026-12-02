@@ -115,6 +115,20 @@
   --mode-h: 44px;
   --next-h: 52px;
   --next-m: 8px;
+  /* Icons (v54): one family, each size a role and one line, defined here once. Every icon is an <svg data-icon
+     data-size> (index.html's filled by the build, the scripts' drawn by icon()); the rules under `svg` below size it and
+     set its line, and a context overrides only where it must (the capsules' --mark, the tab bar, 큰 글씨). */
+  --ic-line: 1.75;                 /* the outline, in the 24-unit grid */
+  --ic-line-sm: 2.6;               /* below 16px, so it still draws about 1.3px */
+  --ic-chip: 12px;                 /* arrows in a chip: 길게, 짧게, the club panel's */
+  --ic-badge: 14px;                /* a badge's glyph, the link's ↗ */
+  --ic-pill: 16px;                 /* 되돌리기, ⋮ among words, the coach's touch point */
+  --ic-row: 18px;                  /* the menu row's › */
+  --ic-ctl: 20px;                  /* 닫기, 검색, a card's tile, 멀리건's − and + */
+  --ic-nav: 22px;                  /* the tab bar, the menu's tiles, the round buttons, the arrows */
+  --ic-card: 24px;                 /* the 기록 card's clubs, penalties and the capsules' + and − */
+  --ic-home: 26px;                 /* 홈 */
+  --ic-card-big: 28px;             /* the penalties in 큰 글씨 */
   color-scheme: light;
 }
 
@@ -139,6 +153,16 @@ button:disabled { cursor: default; }
 a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 svg { display: block; }
+/* Icons (v54): a role's size and the family's line from the tokens. A context's own rule comes later and wins. */
+svg[data-icon] { stroke-width: var(--ic-line); }
+svg[data-size='chip'] { width: var(--ic-chip); height: var(--ic-chip); stroke-width: var(--ic-line-sm); }
+svg[data-size='badge'] { width: var(--ic-badge); height: var(--ic-badge); stroke-width: var(--ic-line-sm); }
+svg[data-size='pill'] { width: var(--ic-pill); height: var(--ic-pill); }
+svg[data-size='row'] { width: var(--ic-row); height: var(--ic-row); }
+svg[data-size='ctl'] { width: var(--ic-ctl); height: var(--ic-ctl); }
+svg[data-size='nav'] { width: var(--ic-nav); height: var(--ic-nav); }
+svg[data-size='card'] { width: var(--ic-card); height: var(--ic-card); }
+svg[data-size='home'] { width: var(--ic-home); height: var(--ic-home); }
 .sr-only { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Our own drawn hole fills the screen behind everything. On 기록 it ends at the sheet's top edge (v31, --art-bottom from
@@ -343,10 +367,10 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .club-lbl:active .lbl-in { background: var(--fill-2); }
 .club-lbl[aria-expanded='true'] .lbl-in { background: var(--turf); color: var(--on-dark); }
 .club-lbl[aria-expanded='true'] :is(svg, .lbl-chev) { color: var(--on-dark); }
-.club-lbl svg { flex: none; width: 18px; height: 18px; color: var(--turf); }
+.club-lbl svg { flex: none; width: var(--ic-row); height: var(--ic-row); color: var(--turf); }
 .club-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lbl-chev { flex: none; display: grid; color: var(--turf); }
-.lbl-chev svg { width: 12px; height: 12px; }
+.lbl-chev svg { width: var(--ic-chip); height: var(--ic-chip); }
 .lbl-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--turf); outline: 2px solid var(--white); opacity: 0; transition: opacity .16s ease-out; }
 .club-lbl.tagged .lbl-dot { opacity: 1; }
 /* A column narrower than the capsule keeps the name whole: the icon steps aside and the name is 13px; the chevron stays. */
@@ -517,7 +541,7 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .tab, .bar-menu { height: var(--tabbar); min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--tab-ink); font-weight: var(--w-label); }
 .tab .ti, .bar-menu .ti { width: 56px; height: 28px; border-radius: var(--r-ctl); display: grid; place-items: center; }
 .tab[aria-selected='true'] .ti { background: var(--turf); }
-.tab svg, .bar-menu svg, .home-link svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tab svg, .bar-menu svg, .home-link svg { width: var(--ic-card); height: var(--ic-card); fill: none; stroke: currentColor; stroke-width: var(--ic-line); stroke-linecap: round; stroke-linejoin: round; }
 .tab-label { font-size: var(--t-s); white-space: nowrap; }
 .tab[aria-selected='true'] { color: var(--tab-on); }
 .bar-menu { grid-column: 4; }
@@ -531,7 +555,7 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
   display: inline-flex; align-items: center; gap: 4px; padding-right: 8px;
   color: var(--on-dark-soft); font-size: var(--t-s); font-weight: var(--w-label); text-decoration: none; white-space: nowrap;
 }
-.home-link svg { width: 20px; height: 20px; }
+.home-link svg { width: var(--ic-ctl); height: var(--ic-ctl); }
 .home-link:active { color: var(--on-dark); }
 /* 기록's 상세 on a short screen starts its top bar 4px down, not 8. */
 @media (max-height: 599px) { .app:has(> #entry:not([hidden])[data-mode='detail']) > .home-link { top: max(4px, env(safe-area-inset-top)); } }
@@ -811,7 +835,7 @@ html.past-open { overflow: hidden; }
 .mi { width: calc(100% + 8px); margin-inline: -4px; min-height: 64px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 20px; column-gap: 12px; align-items: center; padding: 8px 4px; text-align: left; border-radius: var(--r-tile); }
 button.mi:active { background: var(--fill-2); }
 .mi .ic { width: 40px; height: 40px; border-radius: var(--r-tile); background: var(--fill); display: grid; place-items: center; color: var(--turf); }
-.mi .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.mi .ic svg { width: var(--ic-nav); height: var(--ic-nav); fill: none; stroke: currentColor; stroke-width: var(--ic-line); stroke-linecap: round; stroke-linejoin: round; }
 .mi-t { min-width: 0; }
 .mi b { display: block; font-size: var(--t-l); font-weight: var(--w-label); }
 .mi small { display: block; font-size: var(--t-s); color: var(--muted); margin-top: 2px; text-wrap: pretty; }   /* v48: wraps, not "…" */
@@ -830,7 +854,7 @@ button.mi:active { background: var(--fill-2); }
 .mi.mi-step { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .step-sm { width: 48px; height: 48px; border-radius: var(--r-round); background: var(--fill); color: var(--turf); display: grid; place-items: center; }
-.step-sm svg { width: 20px; height: 20px; }
+.step-sm svg { width: var(--ic-ctl); height: var(--ic-ctl); }
 .step-sm:active:not(:disabled) { background: var(--fill-2); }
 .step-sm:disabled { color: var(--off-ink); }
 .step-count { min-width: 24px; text-align: center; font-size: var(--t-l); font-weight: var(--w-value); }
@@ -882,7 +906,7 @@ button.mi:active { background: var(--fill-2); }
      the tile's). */
   #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; outline: none; }
   /* About 20px, 24px in 큰 글씨 (v31): the posts and the sand stay readable and grow with the names. */
-  #entry[data-mode='detail'] .pen-icon svg { width: 24px; height: 24px; transform: scale(.84); }
+  #entry[data-mode='detail'] .pen-icon svg { width: var(--ic-card); height: var(--ic-card); transform: scale(.84); }
   body.big #entry[data-mode='detail'] .pen-icon svg { transform: none; }
   #entry[data-mode='detail'] .pen-icon { position: static; }
   #entry[data-mode='detail'] .pen-count { top: 2px; right: 2px; }   /* v51: inside the tile's corner, its outline too */
@@ -1303,7 +1327,7 @@ button.ct-col:focus-visible { outline-offset: -3px; }
 .ic-grass { stroke: var(--turf); }
 .ic-water { stroke: var(--water); }
 .ic-sand { fill: var(--sand); }
-body.big .pen-icon svg { width: 28px; height: 28px; }
+body.big .pen-icon svg { width: var(--ic-card-big); height: var(--ic-card-big); }
 
 /* ---------- 홀 목록: every hole at a glance, opened from the hole number ---------- */
 .strip {
@@ -1531,7 +1555,7 @@ body .pk-missing .btn:not(.primary) { color: var(--sand-ink); outline: 1px solid
 .shot-panel:focus { outline: none; }
 /* The club's icon and name as on the card, which shot, and 닫기. */
 .sp-head { display: grid; grid-template-columns: 24px minmax(0, 1fr) 44px; column-gap: 8px; align-items: center; }
-.sp-ico, .sp-ico svg { width: 24px; height: 24px; }
+.sp-ico, .sp-ico svg { width: var(--ic-card); height: var(--ic-card); }
 .sp-ico { color: var(--turf); }
 .sp-title { display: grid; min-width: 0; }
 .sp-club, .sp-shot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1679,7 +1703,7 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 /* The top bar: 홈 as its icon alone, the course and the round so far in the middle, the score on the right. */
 .home-link { color: var(--on-glass); filter: drop-shadow(0 1px 3px rgb(0 0 0 / .6)); }
 .home-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.home-link svg { width: 26px; height: 26px; }
+.home-link svg { width: var(--ic-home); height: var(--ic-home); }
 .round-head { grid-column: 2; grid-row: 1; justify-self: center; min-width: 0; max-width: 100%; display: grid; justify-items: center; gap: 3px; text-align: center; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
 .round-name { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-glass); font-size: var(--t-m); font-weight: var(--w-label); }
 .round-head .progress { margin: 0; height: auto; padding: 0; background: none; box-shadow: none; gap: 4px; }
@@ -1760,7 +1784,7 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 /* The pill as the club names' chips under it (`.lbl-in`): 32px, the card's fill and its press, the icon's side 2px tighter. */
 .u-pill { display: flex; align-items: center; gap: 4px; min-width: 0; height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
 .u-ico { flex: none; display: grid; color: var(--lime); }
-.u-ico svg { width: 16px; height: 16px; }
+.u-ico svg { width: var(--ic-pill); height: var(--ic-pill); }
 .u-said { min-width: 0; overflow: hidden; }
 .undo-go.tight .u-said { display: none; }
 .undo-go.tight .u-pill { padding: 0 8px; }
@@ -1777,7 +1801,7 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 @media (max-height: 699px) { .undo-go::after { inset: auto 0 -2px; height: 48px; } }
 /* The clubs as icons (the user's call): the app's driver, iron and putter, the names kept for the screen reader. */
 .club-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.club-lbl svg { width: 24px; height: 24px; color: var(--on-glass); }
+.club-lbl svg { width: var(--ic-card); height: var(--ic-card); color: var(--on-glass); }
 .lbl-in { padding: 0 10px 0 12px; gap: 4px; }
 @container (max-width: 80px) { .sheet .lbl-in { padding: 0 4px; } }   /* 상세's narrow columns keep v28's slim chip, so 어프로치 is whole */
 .count { color: var(--on-glass); }
@@ -1792,7 +1816,7 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 .tab, .bar-menu { height: var(--island); color: var(--on-glass-soft); }
 .tab .ti, .bar-menu .ti { width: auto; height: 24px; background: none; }
 .tab[aria-selected='true'] .ti { background: none; }
-.tab svg, .bar-menu svg { width: 22px; height: 22px; stroke-width: 1.5; }
+.tab svg, .bar-menu svg { width: var(--ic-nav); height: var(--ic-nav); stroke-width: 1.5; }
 .tab-label { font-size: var(--t-s); }   /* 13px, the v39 floor for text (the mock-up's 11px was under it) */
 .tab[aria-selected='true'] { position: relative; color: var(--on-glass); }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }
