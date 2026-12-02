@@ -7015,7 +7015,11 @@ test('draws its UI icons from its own golf set at the family’s line, each cent
   await page.locator('#check-finish').click();
   await expect(page.locator('#summary')).toBeVisible();
   const summary = await offCentre('#summary .ra-ico svg, #sum-close svg');
-  expect(summary.length).toBeGreaterThanOrEqual(4);
+  // Every round button shown (공유 or 결과 복사 and 메일, with 이미지 저장 where the image cannot be shared as a file:
+  // an iPhone shares it, so two there) and 닫기.
+  const shown = await page.locator('#summary .ra-ico').evaluateAll((list) => list.filter((el) => el.getClientRects().length).length);
+  expect(shown).toBeGreaterThanOrEqual(2);
+  expect(summary.length).toBe(shown + 1);
   expect(off(summary)).toEqual([]);
 });
 
