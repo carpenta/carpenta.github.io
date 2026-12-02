@@ -11880,3 +11880,41 @@ test('draws the chosen view’s icon in lime lines, its colour changing over 150
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.locator('#tab-card .ti').evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
 });
+
+// 큰 글씨 grew the bar's words and left its icons at 22px (v48); the user's call: the icons grow to 24px with them.
+for (const [width, height] of [[375, 553], [360, 640], [360, 740], [390, 844]] as const) {
+  test(`draws the tab bar's icons at 24px in 큰 글씨 and 22px without, pushing nothing off a ${width}×${height} screen (v54)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const bar = () => page.evaluate(() => {
+      const island = document.querySelector('.tabbar')!.getBoundingClientRect();
+      const icons = [...document.querySelectorAll<SVGSVGElement>('.tabbar .ti svg')].map((svg) => {
+        const r = svg.getBoundingClientRect();
+        const row = svg.parentElement!.getBoundingClientRect();
+        const tab = svg.closest('button')!.getBoundingClientRect();
+        return {
+          size: [r.width, r.height],
+          row: row.height,
+          inRow: r.top >= row.top - 0.5 && r.bottom <= row.bottom + 0.5,
+          inTab: r.left >= tab.left - 0.5 && r.right <= tab.right + 0.5 && r.top >= tab.top - 0.5 && r.bottom <= tab.bottom + 0.5,
+        };
+      });
+      const minus = [...document.querySelectorAll('#entry .step.minus')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().bottom);
+      return { top: island.top, bottom: island.bottom, view: innerHeight, icons, lowest: Math.max(...minus) };
+    });
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      await settled(page);
+      const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+      const b = await bar();
+      const size = big ? 24 : 22;
+      expect(b.icons.map(({ size }) => size), where).toEqual(Array(4).fill([size, size]));
+      // Each in its tab's 24px row, which keeps its height: the bar does not grow.
+      expect(b.icons.filter(({ inRow, inTab, row }) => !inRow || !inTab || row !== 24), where).toEqual([]);
+      // The bar on the screen, and every capsule's − whole above it.
+      expect(b.bottom, where).toBeLessThanOrEqual(b.view + 0.5);
+      expect(b.lowest, `${where}: the capsules' − above the bar`).toBeLessThanOrEqual(b.top + 0.5);
+      expect(await layoutFaults(page), where).toEqual([]);
+    }
+  });
+}

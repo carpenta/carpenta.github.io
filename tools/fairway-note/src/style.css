@@ -1822,6 +1822,7 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 .tab .ti, .bar-menu .ti { width: auto; height: 24px; background: none; }
 .tab[aria-selected='true'] .ti { background: none; }
 .tab svg, .bar-menu svg { width: var(--ic-nav); height: var(--ic-nav); }   /* v54: the family's line (1.5 since v39) */
+body.big :is(.tab, .bar-menu) svg { width: var(--ic-card); height: var(--ic-card); }   /* v54: 24px in 큰 글씨 (the user's call), in the .ti's 24px row */
 .tab-label { font-size: var(--t-s); }   /* 13px, the v39 floor for text (the mock-up's 11px was under it) */
 .tab[aria-selected='true'] { position: relative; color: var(--on-glass); }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }
