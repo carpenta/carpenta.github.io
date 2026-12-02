@@ -2176,6 +2176,11 @@ body.big .pk-home { --ico: 48px; --ico-w: 30px; --ico-app: 20px; --ico-plus: 20p
   outline: 2px solid var(--deep);
 }
 .pk-plus svg { width: calc(var(--ico-plus) - 4px); height: calc(var(--ico-plus) - 4px); }
+/* v54: 지난 라운드's home-screen card shows the same picture as the first visit's line, for the same words (it drew a
+   phone of lines before): 44px, 48 in 큰 글씨. */
+.home-card { --ico: 44px; --ico-w: 28px; --ico-app: 18px; --ico-plus: 18px; }
+body.big .home-card { --ico: 48px; --ico-w: 30px; --ico-app: 20px; --ico-plus: 20px; }
+.home-card .nc-ico.hc-phone { position: relative; width: var(--ico); height: var(--ico); background: none; }
 .pk-home-t { min-width: 0; font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.35; text-wrap: pretty; }
 .pk-home-go { font-size: var(--t-s); font-weight: var(--w-label); color: var(--lime); white-space: nowrap; }
 @media (max-width: 339px) {

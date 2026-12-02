@@ -69,10 +69,10 @@ describe('the golf set, the app’s own icons (v54)', () => {
       expect(names.filter((name) => !['data-icon', 'data-size', 'class'].includes(name)), whole).toEqual([]);
       expect(/\bdata-size="(chip|badge|pill|row|ctl|nav|card|home)"/.test(attrs), whole).toBe(true);
     }
-    // The only drawn SVGs left are the course, the badge's scorecard mark and our phone glyph (v31: the grain went with
-    // the drawing's texture).
+    // The only drawn SVGs left are the course and the badge's scorecard mark (v31: the grain went with the drawing's
+    // texture; v54: the home-screen card's phone glyph went for v52's picture).
     const drawn = [...html.matchAll(/<svg\b([^>]*)>/g)].map((m) => m[1]).filter((attrs) => !/\bdata-icon=/.test(attrs));
-    expect(drawn.map((attrs) => /\b(?:id|class|data-glyph)="([\w-]+)/.exec(attrs)?.[1])).toEqual(['course-art', 'bm', 'phone']);
+    expect(drawn.map((attrs) => /\b(?:id|class|data-glyph)="([\w-]+)/.exec(attrs)?.[1])).toEqual(['course-art', 'bm']);
     // Chrome's ⋮ menu in the Android steps is the set's dots: the bundled font has no ⋮.
     expect(html).not.toContain('⋮');
     expect(named).toContain('dots');

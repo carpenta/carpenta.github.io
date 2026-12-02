@@ -11966,3 +11966,37 @@ test('outlines the hazard post in the glyph’s own colour and lightens its wate
     await page.getByRole('button', { name: '기본', exact: true }).click();
   }
 });
+
+// 지난 라운드's home-screen card said the first visit's words beside a phone drawn in lines (v52's critique: two pictures
+// for one sentence). v54: the same picture as the first visit's line.
+test('shows 지난 라운드’s home-screen card with the first visit’s picture: the app’s icon on a phone, a lime + on its corner (v54)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await seedHistory(page, [3]);
+  await tab(page, '지난 라운드').click();
+  const card = page.locator('#home-card');
+  await expect(card).toBeVisible();
+  const img = card.locator('.pk-phone img');
+  await expect(img).toHaveAttribute('alt', '');
+  expect(await img.getAttribute('src'), 'the tab\'s icon file').toBe(await page.locator('link[rel="icon"]').getAttribute('href'));
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)), 'loaded').toBeGreaterThan(0);
+  await expect(card.locator('.pk-plus svg[data-icon="plus"]')).toHaveCount(1);
+  await expect(card.locator('.nc-ico')).toHaveAttribute('aria-hidden', 'true');
+  await expect(card.locator('svg[data-glyph]')).toHaveCount(0);
+  for (const big of [false, true]) {
+    if (big) {
+      await bigText(page);
+      await tab(page, '지난 라운드').click();
+      await expect(card).toBeVisible();
+    }
+    await settled(page);
+    const [area, phone, words, plus] = await Promise.all(['#home-card .nc-ico', '#home-card .pk-phone', '#home-h', '#home-card .pk-plus'].map((s) => rect(page, s)));
+    // The first visit's sizes: a 44px area with a 28×44 phone, 48 and 30×48 in 큰 글씨.
+    expect([area.width, area.height, phone.width, phone.height], big ? '큰 글씨' : '').toEqual(big ? [48, 48, 30, 48] : [44, 44, 28, 44]);
+    // The phone on the heading's line, the + on its corner and clear of the words.
+    within1px(midY(phone), midY(area), 'the phone in its area');
+    within1px(midY(area), midY(words), 'the picture on the heading\'s midline');
+    expect(plus.x + plus.width, 'the + clear of the words').toBeLessThanOrEqual(words.x);
+    expect(await layoutFaults(page)).toEqual([]);
+  }
+});
