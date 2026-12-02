@@ -1871,7 +1871,7 @@ test('once a round is kept, 지난 라운드 suggests the home screen in one lin
   await expect(card).toBeHidden();
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#hist-view')).toBeVisible();
@@ -1968,7 +1968,7 @@ test('a 9-hole round from the picker: one nine on every screen, saved and kept a
   await expect(page.locator('#scorecard .nt-h b')).toHaveText('레이크');
   await expect(page.locator('#scorecard .ct-sum .c-hole')).toHaveText(['9홀']);
   // Every hole recorded and putted: the summary opens at once.
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#summary')).toBeVisible();
   await expect(page.locator('#sum-title')).toHaveText('9홀 라운드 요약');
   await expect(page.locator('#sum-sub')).toContainText('에버리스 골프리조트 레이크 9홀');
@@ -2047,11 +2047,11 @@ test('names every control and value for screen readers, keeps focus in each popo
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '메뉴' })).toBeFocused();
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.getByRole('dialog', { name: '라운드를 마칠까요?' })).toBeVisible();
   await focusStaysIn(page, 'check');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '라운드 마치기' })).toBeFocused();
+  await expect(page.locator('#finish-round')).toBeFocused();
 });
 
 test('큰 글씨 keeps every target on 기록 at least 48px in both modes', async ({ page }) => {
@@ -2096,7 +2096,7 @@ test('finishing with one whole nine offers a 9-hole round, and its summary leave
   await showCard(page);
   await expect(page.locator('#legend li')).toHaveCount(7);
   await expect(page.locator('#legend')).toContainText('트리플 이상');
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
   await expect(page.locator('#check-sub')).toHaveText('새별 9홀을 모두 기록했어요. 레이크는 기록이 없어요.');
   await expect(page.locator('#check-list')).toBeHidden();
@@ -2107,7 +2107,7 @@ test('finishing with one whole nine offers a 9-hole round, and its summary leave
   await expect(page.locator('#sum-stats')).not.toContainText('후반');
   await page.getByRole('button', { name: '요약 닫기' }).click();
   // Or go on with the other nine.
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '레이크 이어서 기록' }).click();
   await expect(page.locator('#entry')).toBeVisible();
   await expect(page.locator('#hole-title')).toHaveText('10번 홀');
@@ -2132,7 +2132,7 @@ test('sums up the round on 라운드 마치기 and keeps it among past rounds, t
   await tap(page, 'approach', 3);
   await tap(page, 'putts', 2);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   // 15 holes are blank: the quick check names them, and 그대로 마치기 goes on to the summary.
   await expect(page.locator('#check-list li')).toHaveText(['기록 안 한 홀 15개4–18번 홀. 그대로 마치면 기록한 홀만 계산해요.']);
   await page.getByRole('button', { name: '그대로 마치기' }).click();
@@ -3932,7 +3932,7 @@ async function finishRound(page: Page) {
   await open(page);
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
 }
@@ -4040,7 +4040,7 @@ test('a summary with no finished hole has no image to preview or save', async ({
   await useShare(page, 'none');
   await open(page);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await expect(page.locator('#sum-vs')).toHaveText('기록한 홀이 없어요');
@@ -6110,7 +6110,7 @@ const SUMMARY_HOLES = (tee: boolean) => ({
 async function summarise(page: Page, holes: Record<number, Record<string, unknown>>) {
   await seed(page, holes as Record<number, Record<string, number>>, 3);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await page.locator('#summary').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -6626,7 +6626,7 @@ test('outside 기록 every text takes one of three weights: values 800, labels 6
   await check('클럽 상세');
   await page.keyboard.press('Escape');
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await check('요약');
@@ -6709,7 +6709,7 @@ test('라운드 마치기, the summary and 지난 라운드 answer a press with 
   await open(page);
   await seed(page, SEVEN_HOLES, 5);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#check')).toBeVisible();
   await settled(page);
   await press(page, '#check-go', '#check-go', '#check-title');
@@ -6743,7 +6743,7 @@ test('지난 라운드 says each thing once: the header counts, the backup card 
   expect(await page.locator('#hist-sub').textContent()).not.toBe(await page.locator('#history-empty .he-1').textContent());
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#backup-card')).toBeVisible();
@@ -6783,7 +6783,7 @@ for (const [width, height] of [[360, 640], [375, 553]]) {
       const spill = await page.locator('#scorecard button[data-hole] .c-hole').evaluateAll((list) => list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
       expect(spill).toEqual([]);
       expect(await sideScroll(page)).toBe(0);
-      await page.getByRole('button', { name: '라운드 마치기' }).click();
+      await page.locator('#finish-round').click();
       await page.getByRole('button', { name: '그대로 마치기' }).click();
       await expect(page.locator('#summary')).toBeVisible();
       await page.locator('#summary').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -6952,7 +6952,7 @@ test('draws the share image in the bundled Pretendard, its weights loaded before
   await open(page);
   await seed(page, SEVEN_HOLES, 5);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.locator('#sum-card[data-state="ready"]').waitFor();
   const log = await page.evaluate(() => (window as unknown as { fontLog: string[] }).fontLog);
@@ -9317,7 +9317,7 @@ test('only the hole ring glows; main actions, chosen tabs, modes and panes are l
 async function keepOneHole(page: Page) {
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#hist-view')).toBeVisible();
@@ -9525,7 +9525,7 @@ async function finishTypedRound(page: Page, pars = MY_PARS) {
   await expect(page.locator('#picker')).toBeHidden();
   await seed(page, Object.fromEntries(pars.map((par, i) => [i, { par, driver: 1, approach: par - 3, putts: 2 }])), 17);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   const anyway = page.getByRole('button', { name: '그대로 마치기' });
   if (await anyway.isVisible()) await anyway.click();
   await expect(page.locator('#summary')).toBeVisible();
@@ -9758,7 +9758,7 @@ test('nothing is a pill any more: controls 12px, cards 16px, and only what is as
   // The summary's main action is wide: a 12px control beside the round icon buttons (the screen check found it a pill).
   await seed(page, Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i, { driver: 1, approach: 1, putts: 2 }])), 17);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#summary')).toBeVisible();
   await settled(page);
   expect(await pills(page), '라운드 요약').toEqual([]);
@@ -10024,7 +10024,7 @@ test.describe('큰 글씨 on every screen, measured word by word (v48)', () => {
       if (big) await bigText(page);
       await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
       await showCard(page);
-      await page.getByRole('button', { name: '라운드 마치기' }).click();
+      await page.locator('#finish-round').click();
       await page.getByRole('button', { name: '그대로 마치기' }).click();
       await expect(page.locator('#summary')).toBeVisible();
       await settled(page);
@@ -10659,7 +10659,7 @@ for (const [width, height] of [[360, 640], [320, 568], [277, 569], [195, 422]] a
         await expect(page.locator('#picker')).toBeHidden();
         await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
         await showCard(page);
-        await page.getByRole('button', { name: '라운드 마치기' }).click();
+        await page.locator('#finish-round').click();
         await page.getByRole('button', { name: '그대로 마치기' }).click();
         await expect(page.locator('#summary')).toBeVisible();
         await settled(page);
