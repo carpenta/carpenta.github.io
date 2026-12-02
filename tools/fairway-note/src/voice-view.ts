@@ -24,10 +24,6 @@ export interface VoicePage {
    * It calls `close` just before it changes anything, so the sheet is out of the way of what changes.
    */
   apply: (commands: Command[], close: () => void) => string | null;
-  /** The sheet opened over 기록. */
-  opened: () => void;
-  /** The sheet closed with nothing applied. */
-  dismissed: () => void;
   announce: (text: string) => void;
 }
 
@@ -37,9 +33,8 @@ export function bindVoice(page: VoicePage): void {
   const dialog = $<HTMLDialogElement>('voice');
   const line = $<HTMLInputElement>('vc-line');
   const error = $('vc-error');
-  /** Open, and whether a line was applied while it was. */
+  /** Open. */
   let shown = false;
-  let used = false;
 
   const show = (on: boolean) => {
     toggle.setAttribute('aria-checked', String(on));
@@ -82,7 +77,6 @@ export function bindVoice(page: VoicePage): void {
     pressTabs(false);
     line.value = '';
     say(null);
-    if (!used) page.dismissed();
     // v39: closing gives focus back to what opened it, the 음성 tab, which then showed a focus ring though the card had
     // gone back to its capsules (the user's report): let it go instead.
     const back = document.activeElement;
@@ -100,9 +94,7 @@ export function bindVoice(page: VoicePage): void {
     setText($('vc-example'), `예: ${name.driver} 하나 ${name.middle} ${name.putts} 둘 다음 홀`);
     line.value = '';
     say(null);
-    used = false;
     shown = true;
-    page.opened();
     // v39: in the card, in place of the capsules (the user: 음성 changes the card's content, no sheet over the screen).
     dialog.show();
     pressTabs(true);
@@ -123,10 +115,7 @@ export function bindVoice(page: VoicePage): void {
       say(failureText(read));
       return;
     }
-    const why = page.apply(read.commands, () => {
-      used = true;
-      shut();
-    });
+    const why = page.apply(read.commands, shut);
     if (why) say(why);
   });
   line.addEventListener('input', () => {

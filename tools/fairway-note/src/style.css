@@ -2,7 +2,7 @@
 :root {
   /* ---------- Palette (v19). Every colour in the app comes from this block: the screens, the drawn hole and the
      share image. A palette is the base colours; everything under "Mixed" follows from them. ---------- */
-  --deep: #142b20;      /* deep rough: the tab bar, dark pills, the toast, the score ring */
+  --deep: #142b20;      /* deep rough: the tab bar, dark pills, the score ring */
   --rough: #213f2c;     /* rough: the page round the sheet, the picker, the drawn rough */
   --fairway: #5f9e45;   /* fairway: the drawn fairway, done ticks, and (as a tint) chosen and pressed things */
   --sun: #c3d55a;       /* sunlit yellow-green: light mowing stripes, highlights, chosen things on dark */
@@ -457,47 +457,37 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .d-c { width: 64px; border-radius: var(--r-ctl); font-size: var(--t-s); font-weight: var(--w-label); background: var(--fill); }
 
 /* Penalties: OB (white post) and 해저드 (red post); each tap adds a stroke. 벙커 (상세) is noted only.
-   The row sits on the steppers' columns (v14): OB under 드라이버, 해저드 under 퍼터, and in the middle "빼기" (기본) or
-   벙커 (상세), so every icon lines up under a stepper. */
+   The row sits on the steppers' columns (v14): OB under 드라이버, 해저드 under 퍼터, and 벙커 in the middle, so every
+   icon lines up under a stepper. 상세 only since v39, with no 빼기 (v51 took out the hidden one; 되돌리기 takes a
+   penalty back). */
 .pens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; justify-items: center; align-items: start; margin-top: 8px; }
 .pens > * { grid-row: 1; }
 .pens .pen[data-pen='ob'] { grid-column: 1; }
-.pens .pen[data-pen='bunker'], .pens .undo { grid-column: 2; }
+.pens .pen[data-pen='bunker'] { grid-column: 2; }
 .pens .pen[data-pen='hazard'] { grid-column: 3; }
 #entry:not([data-mode='detail']) #stake-bunker { display: none; }
 .pen { position: relative; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pen[data-pen='bunker'] .pen-icon { color: var(--ink); }
 /* 상세 (v28): four capsules on one grid, 드라이버 (티샷 on a par 3) · 세컨 · 어프로치 · 퍼터, 8px apart (the pad's and
    the tee chips' gap), and the penalty row on the same four columns. Since v36 OB, 벙커 and 해저드 stand together under
-   the first three, so the row reads as one group at rest, and 빼기 comes in under 퍼터, at the row's end, when there is a
-   penalty to take off: nothing moves (v28–v35 held 세컨's column empty for it, which set OB apart). */
+   the first three, so the row reads as one group at rest (빼기, which came in under 퍼터, left 상세 in v39). */
 #entry[data-mode='detail'] .clubs, #entry[data-mode='detail'] .pens { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; }
 #entry[data-mode='detail'] .club[data-only='basic'], #entry:not([data-mode='detail']) .club[data-only='detail'] { display: none; }
 #entry[data-mode='detail'] .pens .pen[data-pen='bunker'] { grid-column: 2; }
 #entry[data-mode='detail'] .pens .pen[data-pen='hazard'] { grid-column: 3; }
-#entry[data-mode='detail'] .pens .undo { grid-column: 4; }
 #entry[data-mode='detail'] .pen { width: 100%; max-width: 72px; gap: 2px; }
-/* The penalties' 2px between icon and word (v32): 빼기 kept 4px, so the card grew 2px when the first penalty came. */
-#entry[data-mode='detail'] .undo { width: 100%; max-width: 72px; gap: 2px; }
 .pen-icon { position: relative; width: var(--pen); height: var(--pen); border-radius: var(--r-round); display: grid; place-items: center; background: var(--fill); }
 .pen:active:not(:disabled) .pen-icon { background: var(--fill-2); }
 .pen.on .pen-icon { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
 .pen-lbl { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); line-height: 16px; text-align: center; white-space: nowrap; }
+/* On the stake's top-right corner, inside its button with its outline (v51: it stood 6px above the button, and in 큰
+   글씨 its number out of it). The stake starts at the button's top, 12px in from each side. Its number in the sand's
+   own ink, as on every sand note (v51: the card's white ink on the sand was 1.55:1). */
 .pen-count {
-  position: absolute; top: -4px; right: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-ctl);
-  background: var(--sand); color: var(--ink); font-size: var(--t-s); font-weight: var(--w-value); line-height: 24px; text-align: center; outline: 2px solid var(--white);
+  position: absolute; top: 2px; right: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-ctl);
+  background: var(--sand); color: var(--sand-ink); font-size: var(--t-s); font-weight: var(--w-value); line-height: 24px; text-align: center; outline: 2px solid var(--white);
 }
 .pen-count.zero { display: none; }
-.undo {
-  width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  font-size: var(--t-s); font-weight: var(--w-label); line-height: 16px; color: var(--turf); white-space: nowrap;
-}
-.undo .u-ico { width: var(--pen); height: var(--pen); border-radius: var(--r-round); display: grid; place-items: center; background: var(--fill); color: var(--ink); }
-.undo:active:not(:disabled) .u-ico { background: var(--fill-2); }
-/* With nothing to take off, 빼기 keeps its box but not its look (v32): nothing appears or moves when the first penalty
-   comes, and the busiest card carries no dead control (shown disabled, its − under the capsule's − was one more thing to
-   read and a tap away from the wrong undo). */
-.undo:disabled { visibility: hidden; }
 
 /* 기본 / 상세 */
 .modes { display: flex; width: fit-content; margin: 12px auto 0; border-radius: var(--r-ctl); background: var(--fill); }
@@ -508,23 +498,6 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 
 .next { position: relative; z-index: 1; flex: none; margin: var(--next-m) var(--m); height: var(--next-h); border-radius: var(--r-ctl); background: var(--action); color: var(--on-action); font-size: var(--t-l); font-weight: var(--w-label); box-shadow: var(--sh-float); }
 .next:active { background: var(--action-press); }
-
-/* Undo: after a + or − or a penalty, "드라이버 +1 · 되돌리기" for four seconds. Since the club names became buttons (v20)
-   it takes over the chip row (its grid row in the top bar) for those seconds: the chips step aside under it, so however
-   long the message, a tap meant for a button never lands on it. */
-.toast {
-  position: absolute; z-index: 4; grid-row: 2; grid-column: 1 / -1; left: 0; right: 0; top: 50%; transform: translateY(-50%);
-  display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 44px; padding: 0 0 0 16px; border-radius: var(--r-ctl);
-  background: var(--deep); color: var(--on-dark); box-shadow: var(--sh-raise);
-  font-size: var(--t-m); font-weight: var(--w-label); white-space: nowrap;
-}
-#toast-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* While the bar shows, the chips step aside under it (whatever shows or hides it). */
-.top:has(> .toast:not([hidden])) .info { visibility: hidden; }
-.toast button { flex: none; height: 44px; padding: 0 16px; border-radius: var(--r-ctl); color: var(--sun); font-weight: var(--w-label); }
-.toast button:active { background: var(--deep-press); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(calc(-50% + 8px)); } to { opacity: 1; transform: translateY(-50%); } }
-.toast.show { animation: toast-in .16s ease-out; }
 
 /* ---------- bottom tab bar ---------- */
 .tabbar {
@@ -885,7 +858,7 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .tee-line { height: 44px; }
   #entry[data-mode='detail'] .pad { margin-top: 6px; }
   #entry[data-mode='detail'] .modes { margin-top: 10px; }
-  #entry[data-mode='detail'] .info, #entry[data-mode='detail'] .toast { display: none; }
+  #entry[data-mode='detail'] .info { display: none; }
   #entry[data-mode='detail'] .top { row-gap: 0; padding-top: max(4px, env(safe-area-inset-top)); }
   #entry[data-mode='detail'] .hole-sub { display: block; }
   #entry[data-mode='detail'] .hole-n { font-size: calc(var(--t-2xl) * .76); }
@@ -893,20 +866,19 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .sheet { padding-top: 2px; padding-bottom: 6px; }
   #entry[data-mode='detail'] .pens { margin-top: 8px; }
   /* One width for all, each its column's (v15; four columns since v28): a 48px tile with the stake over its name, so
-     "해저드" fits a 72px column. 16px corners: the card's 32 less its 16px padding. 빼기 is the same tile in white. */
-  #entry[data-mode='detail'] .pen, #entry[data-mode='detail'] .undo {
+     "해저드" fits a 72px column. 16px corners: the card's 32 less its 16px padding. */
+  #entry[data-mode='detail'] .pen {
     width: 100%; max-width: none; height: 48px; margin: 0; flex-direction: column; justify-content: center; gap: 0; padding: 0 4px; border-radius: var(--r-tile); background: var(--fill);
   }
-  #entry[data-mode='detail'] .undo { background: var(--fill); }
-  #entry[data-mode='detail'] .undo:active:not(:disabled) { background: var(--fill-2); }
   #entry[data-mode='detail'] .pen.on { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
-  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon, #entry[data-mode='detail'] .undo .u-ico { width: 100%; height: 24px; background: transparent; box-shadow: none; }
+  /* A lit tile's name in the sand's ink, as on the sand notes (v51: the card's muted white on the tint was 1.07:1). */
+  #entry[data-mode='detail'] .pen.on .pen-lbl { color: var(--sand-ink); }
+  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; }
   /* About 20px, 24px in 큰 글씨 (v31): the posts and the sand stay readable and grow with the names. */
   #entry[data-mode='detail'] .pen-icon svg { width: 24px; height: 24px; transform: scale(.84); }
   body.big #entry[data-mode='detail'] .pen-icon svg { transform: none; }
-  #entry[data-mode='detail'] .undo .u-ico svg { width: 20px; height: 20px; }
   #entry[data-mode='detail'] .pen-icon { position: static; }
-  #entry[data-mode='detail'] .pen-count { top: -6px; right: -6px; }
+  #entry[data-mode='detail'] .pen-count { top: 2px; right: 2px; }   /* v51: inside the tile's corner, its outline too */
 }
 /* 600–650px tall (360×640): bigger counts would crowd the + and −. */
 @media (min-height: 600px) and (max-height: 650px) {
@@ -926,7 +898,7 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .modes { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .badge.settle, .count.bump, .badge.celebrate, .badge.celebrate .bm *, .badge.celebrate::after, .toast.show { animation: none; }
+  .badge.settle, .count.bump, .badge.celebrate, .badge.celebrate .bm *, .badge.celebrate::after, .undo-go.show .u-pill { animation: none; }
   .mi .chev { transition: none; }
 }
 
@@ -1419,7 +1391,7 @@ body.big .chip { height: 32px; padding: 0 10px; }
 body.big .chip.icon { width: 32px; padding: 0; }
 body.big .notes { max-height: 28px; }
 body.big .notes li { height: 28px; }
-body.big .pen-lbl, body.big .undo { line-height: 18px; }
+body.big .pen-lbl { line-height: 18px; }
 @media (max-height: 599px) {
   /* Short screens: bigger letters, the same heights. The pills keep their full height, so the counts stay as large as
      with 큰 글씨 off; the toggle gives the 2px the taller 벌타 labels take (v18). */
@@ -1641,19 +1613,6 @@ body.big .sp-chip { font-size: var(--t-m); }   /* 18: v47 큰 글씨 had it at 1
 body.big .vc-head h2 { line-height: 24px; }
 body.big .vc-help, body.big .vc-ex, body.big .vc-error { line-height: 22px; }
 body.big .vc-privacy { line-height: 20px; }
-/* A spoken line's toast says everything it set. Past one line it wraps to two inside the toast's own height, so it still
-   covers no button. Over the card's top (absolute in .sheet-wrap, shifted back by half its width) it takes its line's
-   width up to the card's, not the half that the 50% offset would leave a wrapping box; nothing else of the toast's
-   place or motion changes, wherever it sits. */
-.sheet-wrap > .toast.vc { width: max-content; max-width: 100%; }
-.toast.vc #toast-msg {
-  min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  white-space: normal; line-height: 19px; text-wrap: balance;
-}
-body.big .toast.vc #toast-msg { line-height: 20px; }
-/* As wide as the card, it would leave the version label's top showing over its right end: the label steps aside meanwhile,
-   and so does the © OpenStreetMap link at its left end (v27). */
-.sheet-wrap:has(> .toast.vc:not([hidden])) > .osm-credit { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .vc-sheet[open], .vc-sheet[open]::backdrop { animation: none; }
 }
@@ -1765,6 +1724,37 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 .sheet .mode { min-width: 0; height: 44px; padding: 0; border-radius: 0; background: none; color: var(--on-glass-soft); font-size: var(--t-m); }
 .sheet .mode[aria-pressed='true'] { background: none; color: var(--on-glass); }
 .sheet .mode[aria-pressed='true']::before { content: ''; position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: 22px; height: 2px; border-radius: var(--r-ctl); background: var(--lime); }
+/* v51 (the user's call): the tabs as wide as their words at the row's left, the first word on the card's content edge,
+   and 되돌리기 for the last change at the right end, on the content edge too, until the next input or hole move. The tabs
+   keep their places whether it shows or not. The button is the row's height and 44px wide at least, pressed over 48px
+   as the tabs are (its ::after); its pill is 32px tall: the arrow and a few words, or the arrow alone where they do not
+   fit whole (main.ts fits them). It rises in once, as it comes; a later change only changes its words. On a row
+   narrower than 250px (a phone at 200% zoom, where a CSS pixel is twice as big on the glass, as v48 measures targets)
+   the tabs close up and the button is its 32px pill. */
+.sheet .modes { container: modes / inline-size; display: flex; align-items: center; padding-right: var(--card-pad); }
+.mode-tabs { --tab-pad: min(12px, var(--card-pad)); flex: none; display: flex; margin-left: calc(var(--card-pad) - var(--tab-pad)); }
+body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
+.sheet .mode { flex: none; min-width: 48px; padding: 0 var(--tab-pad); }   /* two syllables and 8px a side in 큰 글씨 came to 47px */
+.undo-go { --undo-min: 44px; position: relative; flex: 0 1 auto; align-self: stretch; min-width: var(--undo-min); margin-left: auto; display: flex; align-items: center; justify-content: flex-end; color: var(--on-glass); }
+.undo-go::after { content: ''; position: absolute; inset: calc((100% - 48px) / 2) 0; }
+/* The pill as the club names' chips under it (`.lbl-in`): 32px, the card's fill and its press, the icon's side 2px tighter. */
+.u-pill { display: flex; align-items: center; gap: 4px; min-width: 0; height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
+.u-ico { flex: none; display: grid; color: var(--lime); }
+.u-ico svg { width: 16px; height: 16px; }
+.u-said { min-width: 0; overflow: hidden; }
+.undo-go.tight .u-said { display: none; }
+.undo-go.tight .u-pill { padding: 0 8px; }
+.undo-go:active .u-pill { background: var(--fill-2); }
+@keyframes undo-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.undo-go.show .u-pill { animation: undo-in .16s ease-out; }
+@container modes (max-width: 250px) {
+  .mode-tabs, body.big .mode-tabs { --tab-pad: 4px; }
+  .sheet .mode { min-width: 0; }
+  .undo-go { --undo-min: 32px; }
+}
+/* A short screen's slimmer tab row (under 700px tall): pressed over 48px as its tabs are, down to the capsules' row and
+   up into the card's top, so the row does not grow as it comes. */
+@media (max-height: 699px) { .undo-go::after { inset: auto 0 -2px; height: 48px; } }
 /* The clubs as icons (the user's call): the app's driver, iron and putter, the names kept for the screen reader. */
 .club-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .club-lbl svg { width: 24px; height: 24px; color: var(--on-glass); }
@@ -1804,7 +1794,7 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 .sc-body { padding-bottom: calc(var(--island) + 34px + env(safe-area-inset-bottom)); }
 /* 홀 안내 at the chip row's right end, as the mock-up has it (the progress pill that pinned it moved to the bar). */
 #hole-info .info-chip { margin-left: auto; }
-/* 상세's OB, 벙커 and 해저드 (and 빼기) spread evenly across the card, not held under three of the four capsules. */
+/* 상세's OB, 벙커 and 해저드 spread evenly across the card, not held under three of the four capsules. */
 #entry[data-mode='detail'] .pens { display: flex; justify-content: space-evenly; }
 #entry[data-mode='detail'] .pens > * { flex: 0 0 72px; }
 
@@ -1823,7 +1813,6 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 .sheet-dialog, .past { --quiet: color-mix(in srgb, #f4f7f0 52%, transparent); }   /* zero counts on the dark sheet: the paper's --quiet was 2.6:1 */
 /* No outlines on the panels (the user: boxes with no border); tone and the glass alone set them apart. */
 .sc-sheet, .box { outline: 0; }
-#entry[data-mode='detail'] .pens .undo:disabled { display: none; }
 /* No lime slabs (the user could not bear the bright green buttons): every primary action and every chosen control is
    styled as the entry card is, light glass with white type, set apart by a lime edge. v42 (the user's call): the soft
    glow is the main action's alone (and the hole ring's); a chosen control keeps the edge, unlit. */
@@ -1924,8 +1913,14 @@ body:has(#entry[hidden]) #course { visibility: hidden; }
 .a-flag, #course .flag { fill: #eeeae0; stroke: rgb(20 40 28 / .35); stroke-width: .75px; }
 /* The menu as a centred modal (the user: as a sheet it covered the screen oddly): a card in the middle of the screen,
    the whole screen dimmed behind it, scrolling inside where a screen is short; it fades in rather than rising. */
+/* v51 (the user's call: the strip above it narrower): its top 8px from the screen's, or below a notch or the status bar,
+   so the whole menu, a row longer with 대비 높게 (751px), still fits a 390×844 phone; its foot 32px up as before, above
+   the home indicator, so the island's foot still shows under it and takes a tap. Centred between the two. The top bar
+   under it is covered. */
 .menu-sheet {
-  margin: auto; width: min(360px, calc(100vw - 32px)); max-height: min(720px, calc(100dvh - 64px));   /* the whole menu on a 390×844 phone (v36), 706px */
+  inset-block: max(8px, env(safe-area-inset-top)) calc(32px + env(safe-area-inset-bottom));
+  margin: auto; width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 32px - env(safe-area-inset-bottom));
   border-radius: var(--r-card); padding: 14px 16px 16px;
 }
 #menu::backdrop { background: var(--backdrop-strong); }
@@ -1987,11 +1982,6 @@ body:has(#entry[hidden]) #course { visibility: hidden; }
   box-shadow: var(--panel-line), var(--glass-drop);
 }
 .shot-panel :is(.sp-chip, .sp-shots button) { border-radius: var(--r-tile); }
-/* The undo toast just under the chip row (the user: in the space right under 홀 안내), over the top of the hole, the chips
-   left in view; deep glass as the rest, for its four seconds. */
-.toast { grid-row: auto; top: calc(100% + 8px); transform: none; background: rgb(12 26 19 / .86); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: var(--glass-drop); color: var(--on-glass); }
-.top:has(> .toast:not([hidden])) .info { visibility: visible; }
-.toast button { color: var(--lime); }
 /* 스코어카드 and 지난 라운드 as 기록 is (the user: their title and body grounds stood apart): the painted course in the
    open, no veil; the title floats over it with a soft top shade only where content scrolls under; the panels are the
    card's deep glass. */
@@ -2039,16 +2029,10 @@ body.scrolled .home-link { opacity: 0; pointer-events: none; }
   .hole-nav { margin-bottom: 12px; }
   .sheet .mode { height: 34px; }
 }
-/* 상세 has no 빼기 (the user's call): appearing after a first penalty it re-spread the row under the finger. A penalty is
-   taken back with 되돌리기 on the toast, or by a long press on OB, 벙커 or 해저드 (0 … 5). */
-#entry[data-mode='detail'] .pens .undo { display: none; }
 /* 스코어카드 | 분석 on the card's deep glass: over the open course their words fell to 2.6–4.3:1 (the test's finding). */
 .sc-switch { margin-inline: var(--m); border-radius: var(--r-tile); background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--glass-drop); }
 /* Under the open menu, 메뉴 on the island is marked as every chosen tab is (a lime dot), not v36's filled pill. */
 body:has(#menu[open]) .bar-menu .ti { background: none; }
-/* 되돌리기 in 상세 on short screens too (v39: with no 빼기 there it is one of the two ways to take a penalty back): under
-   the top bar, where the chip row it sits under in 기본 is hidden. */
-@media (max-height: 699px) { #entry[data-mode='detail'] .toast:not([hidden]) { display: flex; } }
 
 /* The course picker on the glass (v39; the user: 새 라운드's screen had none of the design): the course behind a dark
    veil, white type, the list and the foot in deep glass with no outline, the search and chips in light glass, and what is
@@ -2321,3 +2305,18 @@ details.mine-hcp > summary { font-size: var(--t-m); color: var(--ink); }
   /* The card's tabs as close to its top as with 큰 글씨 off (a short screen's 큰 글씨 had set them 16px lower). */
   body.big .sheet .modes { margin-top: -4px; }
 }
+
+/* ======================================================================================================================
+   v51: 대비 높게 (the user's call: the glass opaque and the glow out, nothing else), for a phone set to more contrast and
+   for the menu's switch alike: main.ts sets `body.contrast` from either. Every glass takes its own colour solid and
+   blurs nothing behind it, so no picture under a word changes its contrast; the hole ring keeps its lime edge, unlit.
+   ==================================================================================================================== */
+body.contrast {
+  --map-glass: rgb(10 24 16); --map-blur: none;
+  --deep-glass: linear-gradient(180deg, rgb(14 30 21), rgb(10 22 15)); --deep-blur: none;
+}
+body.contrast .sheet-dialog { background: rgb(13 28 20); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.contrast :is(.sc, .picker) { background: rgb(10 22 15); }
+body.contrast dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.contrast .hole-nav .round:active:not(:disabled) { background: var(--deep-press); }
+body.contrast .hole-nav .hole-title { box-shadow: var(--chosen-edge), var(--glass-drop); }

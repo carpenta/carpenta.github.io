@@ -44,7 +44,7 @@ import { bandShape, bandSvg, bandTerrain, courseShape, courseSvg, courseTerrain,
 import { holeArt, osmHoleAt, osmLoading } from './osm-holes';
 import { registerOffline } from './offline';
 import { adviceLines, analysisText, csvName, dateLabel, detailLines, mailtoHref, rateSub, reportSubject, reportText, roundCsv } from './report';
-import { PREFS_KEY, STORAGE_KEY, clearRound, loadBackupMark, loadDisplay, loadPrefs, loadRound, preserveUnreadable, requestPersistence, saveDisplay, savePrefs, saveRound, store, type CourseChoice } from './storage';
+import { PREFS_KEY, STORAGE_KEY, clearRound, loadBackupMark, loadContrast, loadDisplay, loadPrefs, loadRound, preserveUnreadable, requestPersistence, saveContrast, saveDisplay, savePrefs, saveRound, store, type CourseChoice } from './storage';
 import { backupStatus, shouldAskBackup } from './backup-nudge';
 import { keepScreenOn } from './wake';
 import { CUSTOM_NAME, courseSource, distanceLabel, holeInfo, publishedPar, resolveChoice, roundSetup } from './courses';
@@ -87,8 +87,8 @@ const MODE_OF: Partial<Record<Club, 'basic' | 'detail'>> = { approach: 'basic', 
 // The capsules' + and − (Tabler since v25), a little bolder than the family's line so the halves read at a glance.
 const PLUS = icon('plus', 24, '', 2.4);
 const MINUS = icon('minus', 24, '', 2.4);
-/** 빼기 in the penalty row (v32): an arrow turning back, not the capsule's −. */
-const UNDO = icon('undo', 24);
+/** 되돌리기's arrow (v51; the penalty row's 빼기 had it from v32): turning back, not the capsule's −. */
+const UNDO = icon('undo', 16);
 /** The badge's scorecard mark in a 40×40 box. pathLength 1 lets a birdie or better draw itself. */
 const SHAPES: Record<Mark, string> = {
   none: '',
@@ -152,10 +152,16 @@ let stale = loaded !== null && isStale(loaded);
 const untouched = loaded !== null && loaded.course === undefined && !loaded.holes.some((x) => played(x) || x.mulligan > 0);
 /** 기본 or 상세, kept in memory. */
 let mode: 'basic' | 'detail' = 'basic';
-/** Penalties in the order they were added on each hole, so "빼기" takes off the last one. Not saved. */
-const added = new Map<number, Pen[]>();
 /** Holes whose birdie or better has had its moment, so it plays once until the score changes back. */
 const celebrated = new Set<number>();
+/**
+ * 되돌리기 (v51): the last change on 기록 and the hole as it was before it, offered until the round changes again (the
+ * next input, a hole move). `said` names it in full ("1번 홀 퍼터 +1"), `shown` is the few words beside its arrow
+ * ("퍼터 +1", or the hole for another hole's: "2번 홀"), `focus` where focus goes once it is taken back, and `back`
+ * returns to the hole it left (left blank, or a spoken line that moved on). Kept in memory only.
+ */
+type Undo = { index: number; hole: Hole; said: string; shown: string; focus: string; back?: boolean };
+let undoable: Undo | null = null;
 /** 파 수정 on the scorecard: each par cell becomes a button that steps 3, 4, 5. */
 let editPar = false;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -168,6 +174,8 @@ function hole(): Hole {
 const lastHole = () => round.holes.length - 1;
 
 function update(next: Round, changed?: string): void {
+  // Any change to the round ends what 되돌리기 offered (v51); the input that made this one offers its own after it.
+  undoable = null;
   round = { ...next, lastEdited: Date.now() };
   saved = saveRound(round);
   if (saved) detached = false;
@@ -221,7 +229,7 @@ function show(next: View, focusTab = false): void {
     tab.tabIndex = v === view ? 0 : -1;
     $(PANEL_ID[v]).hidden = v !== view;
   }
-  if (changed) hideToast();
+  // 되돌리기 stays across the views (v51): looking at 스코어카드 is not an input.
   if (changed && view !== 'entry') $(PANEL_ID[view]).scrollTop = 0;
   if (view === 'hist') renderNow();
   // The nines' tables were drawn while hidden, where nothing measures: open them on the hole being played (v48).
@@ -304,7 +312,6 @@ function bindPanes(): void {
 
 function go(index: number): void {
   if (index < 0 || index >= lastHole() + 1 || index === round.current) return;
-  hideToast();
   const next: Round = { ...round, current: index };
   delete next.closed;
   update(next);
@@ -371,7 +378,7 @@ function goNext(): void {
   changeHole(1);
   if (!blank) return;
   const text = `${from + 1}번 홀은 비워 두고 넘어가요`;
-  showToast(text, { index: from, hole: round.holes[from], added: [...(added.get(from) ?? [])], back: true });
+  offerUndo({ index: from, hole: round.holes[from], said: `${from + 1}번 홀 비워 두고 넘어감`, shown: `${from + 1}번 홀`, focus: '#hole-btn', back: true });
   announce(`${text}. ${round.current + 1}번 홀, Par ${hole().par}`);
 }
 
@@ -382,7 +389,7 @@ function bindSwipe(): void {
   let drag: { x: number; y: number; id: number; on: boolean; t: number } | null = null;
   let swallow = false;
   entry.addEventListener('pointerdown', (e) => {
-    if ((e.pointerType === 'mouse' && e.button !== 0) || (e.target as Element).closest('.toast')) return;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || (e.target as Element).closest('#undo')) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, t: performance.now() };
   });
   entry.addEventListener('pointermove', (e) => {
@@ -811,6 +818,8 @@ function bindTip(): void {
 /** A club's count (세컨 and 어프로치 too) or a penalty: both open the same 0 … 5+ picker on a long press. */
 type Pickable = Club | Pen;
 const isPen = (key: Pickable): key is Pen => (PENS as readonly string[]).includes(key);
+/** Where focus goes once a change to `key` is taken back (v51): its capsule's +, or the penalty's own button. */
+const focusOf = (key: Pickable) => (isPen(key) ? `#stake-${key}` : `.club-${key} .plus`);
 /** What the picker asks for a penalty; a club asks how many times it was played. */
 const PEN_QUESTION: Record<Pen, string> = { ob: 'OB 몇 번 났나요?', hazard: '해저드에 몇 번 들어갔나요?', bunker: '벙커에 몇 번 들어갔나요?' };
 
@@ -833,19 +842,8 @@ function cancelPress(): void {
 /** 3으로, 2로: the particle a spoken number takes. */
 const toParticle = (n: number) => ([0, 3, 6].includes(n % 10) ? '으로' : '로');
 
-/** The penalty order with `key` added `delta` times, or its latest |delta| taken off: 빼기 takes the last one added. */
-function reorder(order: Pen[], key: Pen, delta: number): Pen[] {
-  const next = order.slice();
-  for (let d = delta; d > 0; d--) next.push(key);
-  for (let d = -delta; d > 0; d--) {
-    const at = next.lastIndexOf(key);
-    if (at >= 0) next.splice(at, 1);
-  }
-  return next;
-}
-
 /**
- * Sets a club's or a penalty's count; 5+ keeps a count already above five. Can be taken back from the toast like a tap.
+ * Sets a club's or a penalty's count; 5+ keeps a count already above five. 되돌리기 takes it back as it does a tap.
  * 세컨 and 어프로치 (v28) set their part; on a hole from 기본 even the count it has records the split.
  */
 function setCount(key: Pickable, n: number): void {
@@ -854,23 +852,19 @@ function setCount(key: Pickable, n: number): void {
   const now = valueOf(before, key);
   const target = n === 5 ? Math.max(5, now) : n;
   if (target === now && !(isPart(key) && !isSplit(before))) return;
-  const order = added.get(index) ?? [];
-  if (isPen(key)) added.set(index, reorder(order, key, target - now));
   const patch = isPart(key) ? (x: Hole) => setPart(x, key, target) : (x: Hole) => bump(x, key, target - x[key]);
-  if (!setHole(patch, key)) {
-    added.set(index, order);
-    return;
-  }
+  if (!setHole(patch, key)) return;
   if (isPart(key)) dismissTip(false);
   navigator.vibrate?.(8);
   const label = labelOf(key, hole().par);
   announce(`${index + 1}번 홀 ${label} ${valueOf(hole(), key)}, ${strokes(hole())}타`);
-  showToast(`${label} ${target}${toParticle(target)}`, { index, hole: before, added: [...order] });
+  // "퍼터 3으로" beside the arrow; named "… 3으로 바꿈" so "… 되돌리기" does not read as going back to 3.
+  const set = `${label} ${target}${toParticle(target)}`;
+  offerUndo({ index, hole: before, said: `${index + 1}번 홀 ${set} 바꿈`, shown: set, focus: focusOf(key) });
 }
 
 function openNumPick(key: Pickable, pill: HTMLElement): void {
   pickKey = key;
-  hideToast();
   const cur = hole();
   const now = valueOf(cur, key);
   setText($('np-title'), isPen(key) ? PEN_QUESTION[key] : `${labelOf(key, cur.par)} 몇 번 쳤나요?`);
@@ -952,9 +946,9 @@ function bindNumPick(): void {
 }
 
 /**
- * The penalty row sits on the steppers' columns. 기본: OB under 드라이버, 빼기 under 그린까지, 해저드 under 퍼터. 상세
- * (v36): OB, 벙커 and 해저드 together under the first three capsules and 빼기 under 퍼터, so the row reads as one group
- * at rest and 빼기 comes in at its end. placeUndo() keeps the document in the row's order, so Tab goes left to right.
+ * The penalty row, in 상세 only (v39): OB, 벙커 and 해저드, each tap one more. It has no 빼기 of its own (the user's call,
+ * v39: one that came with the first penalty re-spread the row under the finger); a penalty is taken back with 되돌리기,
+ * or set by a long press (0 … 5+).
  */
 function buildPens(): void {
   const box = $('pens');
@@ -963,68 +957,75 @@ function buildPens(): void {
       h('span', { class: 'pen-icon' }, h('span', { class: 'pen-count zero' }, '0')), h('span', { class: 'pen-lbl' }, LABELS[key]));
     pen.querySelector('.pen-icon')!.insertAdjacentHTML('afterbegin', PEN_ICONS[key]);
     box.append(pen);
-    if (key === 'bunker') box.append(h('button', { type: 'button', class: 'undo', id: 'pen-undo', disabled: '' }));
   }
   box.addEventListener('click', (event) => {
     const pen = (event.target as HTMLElement).closest<HTMLButtonElement>('button.pen');
-    if (pen && !pen.disabled) addPenalty(pen.dataset.pen as Pen);
+    if (pen && !pen.disabled) count(pen.dataset.pen as Pen, 1);
   });
-  $('pen-undo').addEventListener('click', undoPenalty);
 }
 
-/** 빼기 where the row shows it (v36): between OB and 해저드 in 기본, after 해저드 in 상세. Moved only when the mode changes. */
-function placeUndo(): void {
-  const undo = $('pen-undo');
-  const hazard = $('stake-hazard');
-  const last = mode === 'detail';
-  if (last ? undo.nextElementSibling === null : undo.nextElementSibling === hazard) return;
-  const focused = document.activeElement === undo;
-  if (last) $('pens').append(undo);
-  else hazard.before(undo);
-  if (focused) undo.focus();
-}
+/* ---------- 되돌리기: the last change on 기록, until the next input or hole move (v51) ---------- */
 
-/* ---------- undo: the last + or − or penalty can be taken back for four seconds ---------- */
-
-/** The hole as it was before the last change, and its penalty order; `back` when 되돌리기 returns to a hole left blank. Not saved. */
-let undoable: { index: number; hole: Hole; added: Pen[]; back?: boolean } | null = null;
-let toastTimer = 0;
-
-function showToast(text: string, before: NonNullable<typeof undoable>): void {
-  undoable = before;
-  const toast = $('toast');
-  setText($('toast-msg'), text);
-  toast.hidden = false;
-  replay(toast, 'show');
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(hideToast, 4000);
-}
-
-function hideToast(): void {
-  window.clearTimeout(toastTimer);
-  undoable = null;
-  $('toast').hidden = true;
-}
-
-function restore(): void {
-  const before = undoable;
-  if (!before) return;
-  hideToast();
-  // The hole as it was, then back to it: a spoken line can record a hole and move on (v21). A hole left blank is unchanged.
-  added.set(before.index, before.added);
-  setHoleAt(before.index, () => before.hole);
-  if (before.back) {
-    go(before.index);
-    return;
-  }
-  announce('되돌렸어요');
+/** Offers the change just made to be taken back. It stays until the round changes again (update() drops it). */
+function offerUndo(u: Undo): void {
+  undoable = u;
+  renderUndo();
 }
 
 /**
- * One stroke more or less on a club, a penalty or a mulligan; the hole's score follows. A club or penalty change can
- * be taken back from the toast; `order` is the penalty order to bring back with it.
+ * Shows 되돌리기 at the card's tab row's right end for what `undoable` holds, named for it in full ("1번 홀 퍼터 +1
+ * 되돌리기"), or puts it away. It rises in only as it comes; a later change only changes its words.
  */
-function count(key: Counter | Part, delta: number, order: Pen[] = added.get(round.current) ?? []): boolean {
+function renderUndo(): void {
+  const go = $('undo');
+  const u = undoable;
+  const was = !go.hidden;
+  go.hidden = !u;
+  if (!u) return;
+  setText($('undo-said'), u.shown);
+  setAttr(go, 'aria-label', `${u.said} 되돌리기`);
+  fitUndo();
+  if (!was) replay(go, 'show');
+}
+
+/**
+ * Its words where they fit whole beside the tabs, else the arrow alone (a narrow or zoomed screen, a wider type): never
+ * words cut short. The name keeps them all. Run as the words change and whenever the row's room does.
+ */
+function fitUndo(): void {
+  const go = $('undo');
+  go.classList.remove('tight');
+  if (go.hidden) return;
+  const said = $('undo-said');
+  if (said.scrollWidth > said.clientWidth + 0.5) go.classList.add('tight');
+}
+
+/** Puts 되돌리기 away where the round ends without a change to it here: finished, or kept among the past rounds. */
+function dropUndo(): void {
+  undoable = null;
+  renderUndo();
+}
+
+function restore(): void {
+  const u = undoable;
+  if (!u) return;
+  // The hole as it was, then back to it: a spoken line can record a hole and move on (v21). A hole left blank is
+  // unchanged, so nothing is saved for it, and 되돌리기 is put away here.
+  setHoleAt(u.index, () => u.hole);
+  undoable = null;
+  renderUndo();
+  if (u.back) go(u.index);
+  announce(`되돌렸어요: ${u.said}${u.back ? `. ${u.index + 1}번 홀, Par ${hole().par}` : ''}`);
+  // Focus back on what was changed; what the mode hides (a penalty, back in 기본) takes none, so the hole ring does.
+  const el = document.querySelector<HTMLElement>(u.focus);
+  (el && el.getClientRects().length ? el : $('hole-btn')).focus({ preventScroll: true });
+}
+
+/**
+ * One stroke more or less on a club, a penalty or a mulligan; the hole's score follows. 되돌리기 takes back a club's or
+ * a penalty's; a mulligan is counted in the menu, where its own − takes one off.
+ */
+function count(key: Counter | Part, delta: number): boolean {
   const index = round.current;
   const before = hole();
   // 세컨 and 어프로치 (v28): 세컨 moves the middle count only, 어프로치 both; the first records the hole's split.
@@ -1032,33 +1033,11 @@ function count(key: Counter | Part, delta: number, order: Pen[] = added.get(roun
   navigator.vibrate?.(8);
   const label = labelOf(key, hole().par);
   announce(`${round.current + 1}번 홀 ${label} ${valueOf(hole(), key)}, ${strokes(hole())}타`);
-  if (key !== 'mulligan') showToast(`${label} ${delta > 0 ? '+1' : '−1'}`, { index, hole: before, added: [...order] });
+  if (key !== 'mulligan') {
+    const shown = `${label} ${delta > 0 ? '+1' : '−1'}`;
+    offerUndo({ index, hole: before, said: `${index + 1}번 홀 ${shown}`, shown, focus: focusOf(key) });
+  }
   return true;
-}
-
-function addPenalty(key: Pen): void {
-  // The order first: count() redraws the penalty row, and its 빼기 names the last penalty in this order (v21). The toast's
-  // 되돌리기 gets the order from before, so it takes back this one only.
-  const index = round.current;
-  const before = added.get(index) ?? [];
-  added.set(index, [...before, key]);
-  if (!count(key, 1, before)) added.set(index, before);
-}
-
-/** The penalty "빼기" (기본) takes off: the last OB or 해저드 added on this hole, or one that is counted. */
-function undoTarget(): Pen | null {
-  const cur = hole();
-  const order = (added.get(round.current) ?? []).filter((k) => k !== 'bunker' && cur[k] > 0);
-  return order.at(-1) ?? (cur.ob > 0 ? 'ob' : cur.hazard > 0 ? 'hazard' : null);
-}
-
-function undoPenalty(): void {
-  const key = undoTarget();
-  if (!key) return;
-  const order = added.get(round.current) ?? [];
-  const at = order.lastIndexOf(key);
-  if (at >= 0) added.set(round.current, [...order.slice(0, at), ...order.slice(at + 1)]);
-  count(key, -1, order);
 }
 
 /** 미스샷 steps 헛스윙 → 뒤땅/토핑 → none; like every tee result it replaces the one before. */
@@ -1265,7 +1244,6 @@ function renderEntry(a: Analysis, changed?: string): void {
 
   // 기본 / 상세
   setAttr($('entry'), 'data-mode', mode);
-  placeUndo();
   // 상세 on a short screen shows Par and length under the hole number: fit them beside the badge.
   fitSwitcher();
   $('detail').hidden = mode !== 'detail';
@@ -1296,18 +1274,6 @@ function renderEntry(a: Analysis, changed?: string): void {
     pen.disabled = n >= MAX_COUNT;
     setAttr(pen, 'aria-label', `${LABELS[key]} 하나 더하기${n ? ` (지금 ${n})` : ''}`);
   }
-  // 빼기 holds its column (v32): disabled and out of sight until there is a penalty to take off (CSS keeps its box), so
-  // nothing appears or moves when one comes; then named for the one it takes, with an arrow turning back.
-  const target = undoTarget();
-  const undo = $<HTMLButtonElement>('pen-undo');
-  undo.disabled = target === null;
-  const undoKey = target ?? 'none';
-  if (undo.dataset.key !== undoKey) {
-    undo.dataset.key = undoKey;
-    // Static icon markup and a fixed label.
-    undo.innerHTML = `<span class="u-ico">${UNDO}</span><span>${target ? `${LABELS[target]} 빼기` : '빼기'}</span>`;
-  }
-  setAttr(undo, 'aria-label', target ? `${LABELS[target]} 하나 빼기` : '벌타 하나 빼기');
   setText($('go-next'), i === lastHole() ? '라운드 마치기' : '다음 홀');
 }
 
@@ -1668,6 +1634,19 @@ function applyBig(on: boolean): void {
   setAttr($('mi-big'), 'aria-checked', String(on));
 }
 
+/** The phone's own "increase contrast" (v51), followed while 대비 높게 is not chosen in the menu. */
+const moreContrast = window.matchMedia('(prefers-contrast: more)');
+
+/**
+ * 대비 높게 (v51, the user's call): opaque glass and no glow (style.css, `body.contrast`). The menu's choice where one
+ * was made, else the phone's setting; the switch shows which applies.
+ */
+function applyContrast(): void {
+  const on = loadContrast() ?? moreContrast.matches;
+  document.body.classList.toggle('contrast', on);
+  setAttr($('mi-contrast'), 'aria-checked', String(on));
+}
+
 /** 코스 바꾸기: the round moves to another course or nine order; its strokes stay and each hole takes that course's par. */
 function changeCourse(choice: CourseChoice): void {
   const setup = roundSetup(choice);
@@ -1700,6 +1679,16 @@ function bindMenu(): void {
     render();
     announce(on ? '큰 글씨를 켰어요' : '큰 글씨를 껐어요');
   });
+  // 대비 높게 (v51): follows the phone until switched here; the switch, on or off, is kept in the prefs key.
+  $('mi-contrast-ic').innerHTML = icon('contrast');
+  const contrast = $('mi-contrast');
+  contrast.addEventListener('click', () => {
+    const on = contrast.getAttribute('aria-checked') !== 'true';
+    saveContrast(on);
+    applyContrast();
+    announce(on ? '대비를 높였어요' : '대비를 낮췄어요');
+  });
+  moreContrast.addEventListener('change', applyContrast);
   for (const button of document.querySelectorAll<HTMLButtonElement>('#menu [data-collapse]')) {
     button.addEventListener('click', () => {
       openItem(null);
@@ -1829,7 +1818,7 @@ $('sum-mine-save').addEventListener('click', () => {
 function openSummary(from: HTMLElement): void {
   summaryOpener = from;
   mineSaved = false;
-  hideToast();
+  dropUndo();
   if (!round.closed) update({ ...round, closed: true });
   setText($('sum-status'), '');
   renderSummary();
@@ -1851,10 +1840,9 @@ function keepFinishedRound(): void {
   if (!keepBeforeNewRound(round)) return;
   summaryOpener = $('tab-hist');
   $<HTMLDialogElement>('summary').close();
-  hideToast();
+  dropUndo();
   stale = false;
   editPar = false;
-  added.clear();
   celebrated.clear();
   clearRound();
   round = newRound(new Date(), roundSetup(resolveChoice(loadPrefs())));
@@ -2015,7 +2003,6 @@ function requestFinish(from: HTMLElement): void {
     return;
   }
   checkOpener = from;
-  hideToast();
   const [front, back] = nineNames();
   const playedNine = c.nine === 'front' ? front : back;
   const other = c.nine === 'front' ? back : front;
@@ -2110,7 +2097,6 @@ function renderStrip(): void {
 
 /** Opens the hole strip with `at` (the current hole by default) in view and focused. */
 function openStrip(at = round.current): void {
-  hideToast();
   renderStrip();
   const dialog = $<HTMLDialogElement>('strip');
   // Just under the hole switcher, so the hole number and the strip read together. CSSOM, allowed by the CSP.
@@ -2133,7 +2119,6 @@ function bindHoleInfo(): void {
   const button = $('info-btn');
   closeOnBackdrop(dialog);
   button.addEventListener('click', () => {
-    hideToast();
     dialog.showModal();
     // Under the header row, from the left margin. CSSOM, allowed by the CSP.
     dialog.style.top = `${Math.round($('hole-info').getBoundingClientRect().bottom + 8)}px`;
@@ -2163,7 +2148,6 @@ function bindTees(): void {
   button.addEventListener('click', () => {
     const tees = holeInfo(roundCourse(round), round.current)?.distances ?? [];
     if (tees.length < 2) return;
-    hideToast();
     const list = $('tee-list');
     list.replaceChildren(...tees.map((t) => {
       const li = document.createElement('li');
@@ -2299,12 +2283,10 @@ function bindHomeCard(): void {
 function startRound(choice: CourseChoice): void {
   if (!roundless && !keepBeforeNewRound(round)) return;
   roundless = false;
-  hideToast();
   stale = false;
   editPar = false;
   savePrefs(choice);
   clearRound();
-  added.clear();
   celebrated.clear();
   update(newRound(new Date(), roundSetup(choice)));
   show('entry');
@@ -2327,9 +2309,9 @@ type Said = Extract<Command, { kind: 'set' | 'add' }>;
 const isSaid = (c: Command): c is Said => c.kind === 'set' || c.kind === 'add';
 
 /**
- * One spoken count, through the function its tap uses: + and − (count), a penalty button (addPenalty), the long press
- * (setCount) for a value, and the menu's − and + for 멀리건. The long press reads 5 as "5 or more", so an exact 5 under
- * a higher count steps down to 4 first and adds one.
+ * One spoken count, through the function its tap uses: + and − and a penalty button (count), the long press (setCount)
+ * for a value, and the menu's − and + for 멀리건. The long press reads 5 as "5 or more", so an exact 5 under a higher
+ * count steps down to 4 first and adds one.
  */
 function sayCount(c: Said): void {
   const { key } = c;
@@ -2342,12 +2324,11 @@ function sayCount(c: Said): void {
   }
   if (target === cur) return;
   if (key === 'mulligan') count(key, target - cur);
-  else if (c.kind === 'add' && isPen(key) && target > cur) for (let k = cur; k < target; k += 1) addPenalty(key);
+  else if (c.kind === 'add' && isPen(key) && target > cur) for (let k = cur; k < target; k += 1) count(key, 1);
   else if (c.kind === 'add' && !isPen(key)) count(key, target - cur);
   else if (target === 5 && cur > 5) {
     setCount(key, 4);
-    if (isPen(key)) addPenalty(key);
-    else count(key, 1);
+    count(key, 1);
   } else setCount(key, target);
 }
 
@@ -2362,7 +2343,7 @@ function saidParts(said: Said[], before: Hole, after: Hole): string[] {
 
 /**
  * Applies a line read by src/voice-commands.ts: its counts on this hole, then the hole move it may end with, each the
- * way its button does it. One toast says what was set ("드라이버 1 · 아이언 2 · 퍼터 2"), and its 되돌리기 takes back
+ * way its button does it. One 되돌리기 names what was set ("1번 홀 드라이버 1 · 그린까지 2 · 퍼터 2") and takes back
  * the whole line, the move too. Says why when there is nothing to do, before changing anything.
  */
 function applyLine(commands: Command[], close: () => void): string | null {
@@ -2379,7 +2360,6 @@ function applyLine(commands: Command[], close: () => void): string | null {
   if (!said.length && last.kind === 'hole' && last.n - 1 === from) return `지금 ${from + 1}번 홀이에요.`;
   close();
   const before = hole();
-  const order = [...(added.get(from) ?? [])];
   for (const c of said) sayCount(c);
   const after = round.holes[from];
   // The move, as its button does it: 다음 홀 (라운드 마치기 on the last hole), the ‹ arrow, or a jump from the hole list.
@@ -2389,10 +2369,16 @@ function applyLine(commands: Command[], close: () => void): string | null {
   if (!said.length || (last.kind === 'next' && from === lastHole())) return null;
   const parts = saidParts(said, before, after);
   const moved = round.current !== from;
-  // No-break spaces inside each "어프로치 3" and before each ·, so a toast on two lines breaks only after a ·.
-  const whole = (s: string) => s.replaceAll(' ', '\u00a0');
-  showToast(`${moved ? `${whole(`${from + 1}번 홀`)} ` : ''}${parts.map(whole).join('\u00a0· ')}`, { index: from, hole: before, added: order, ...(moved ? { back: true } : {}) });
-  $('toast').classList.add('vc');
+  // Focus comes back to the first capsule or penalty said, or to the hole ring when the line moved on (or said only 멀리건).
+  const first = said.map((c) => c.key).find((k) => k !== 'mulligan') as Pickable | undefined;
+  // Beside the arrow: the line's one count, after its hole when it moved on ("2번 홀 퍼터 +1"), or the hole alone for
+  // more than one; the name has them all ("1번 홀 드라이버 1 · 퍼터 2 되돌리기").
+  const hole1 = `${from + 1}번 홀`;
+  const shown = parts.length > 1 ? hole1 : moved ? `${hole1} ${parts[0]}` : parts[0];
+  offerUndo({
+    index: from, hole: before, said: `${hole1} ${parts.join(' · ')}`, shown,
+    focus: moved || !first ? '#hole-btn' : focusOf(first), ...(moved ? { back: true } : {}),
+  });
   announce(`${from + 1}번 홀 ${parts.join(', ')}, ${strokes(after)}타${moved ? `. ${round.current + 1}번 홀, Par ${hole().par}` : ''}`);
   return null;
 }
@@ -2401,17 +2387,14 @@ const voicePage: VoicePage = {
   holes: () => round.holes.length,
   names: () => ({ driver: LABELS.driver, middle: mode === 'detail' ? `${LABELS.second} 하나 ${LABELS.short} 하나` : `${LABELS.approach} 둘`, putts: LABELS.putts }),
   apply: applyLine,
-  // While the sheet is open the last change's 되돌리기 waits, so "되돌리기" said there still finds it.
-  opened: () => window.clearTimeout(toastTimer),
-  dismissed: () => {
-    if (!$('toast').hidden) toastTimer = window.setTimeout(hideToast, 4000);
-  },
   announce,
 };
 
 function render(changed?: string): void {
   const a = analyze(round);
   renderEntry(a, changed);
+  // update() has dropped the last change's 되돌리기 by now; the input that made this change offers its own after it.
+  renderUndo();
   renderShotPanel();
   renderCard(a);
   renderAnalysis(a);
@@ -2434,7 +2417,7 @@ function bind(): void {
   bindViews();
   buildClubs();
   // 클럽 상세 (v17): a tap on a club's number opens its detail chips for this hole (src/shot-panel.ts).
-  bindShotPanel({ hole, label: (key) => labelOf(key, hole().par), change: (patch, key) => setHole(patch, key), announce, opening: hideToast });
+  bindShotPanel({ hole, label: (key) => labelOf(key, hole().par), change: (patch, key) => setHole(patch, key), announce });
   buildPens();
   bindDetail();
   bindMenu();
@@ -2443,7 +2426,12 @@ function bind(): void {
   // 스코어카드 legend: how each result looks on a par 4.
   $('legend').replaceChildren(h('li', { class: 'lg-cap' }, '파 4 기준'), ...LEGEND.map(([m, tone, n, label, shape]) => h('li', {},
     h('span', { class: 'm', 'data-mark': m, 'data-tone': tone, 'aria-hidden': 'true' }, h('b', {}, String(n))), label, h('span', { class: 'sr-only' }, `, ${n}타 ${shape}`))));
-  $('toast-undo').addEventListener('click', restore);
+  // 되돌리기 (v51): its arrow (static icon markup), and its words fitted again whenever the tab row's room changes.
+  $('undo-ico').innerHTML = UNDO;
+  $('undo').addEventListener('click', restore);
+  const room = new ResizeObserver(() => fitUndo());
+  for (const el of document.querySelectorAll('.sheet .modes, .sheet .mode-tabs')) room.observe(el);
+  void document.fonts.ready.then(() => fitUndo());
   // 타수를 잃은 곳's ⓘ (v29): how it counts, shown only when asked.
   const how = $('lost-how');
   how.addEventListener('click', () => {
@@ -2526,6 +2514,7 @@ function bind(): void {
 }
 
 applyBig(loadDisplay().big);
+applyContrast();
 bind();
 render();
 // The course picker comes first: with no round, with an untouched one, or with one from an earlier day.
@@ -2561,8 +2550,6 @@ const lent: Page = {
   replace: (next) => {
     stale = false;
     roundless = false;
-    hideToast();
-    added.clear();
     celebrated.clear();
     update(next);
     // A round restored from a backup file on the first screen: there is one to continue now.

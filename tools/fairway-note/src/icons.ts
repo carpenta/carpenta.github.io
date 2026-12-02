@@ -39,9 +39,11 @@ const GOLF = {
 } as const;
 
 /** Ours as well (v32): the penalty row's 빼기 as an arrow turning back, centred on the grid. The capsule's − above it in
- * the same column had looked like the same action; the vendored Tabler set has no undo arrow. */
+ * the same column had looked like the same action; the vendored Tabler set has no undo arrow. Since v51 it is
+ * 되돌리기's, at the card's tab row. v51: 대비 높게 in the menu, a circle half dark and half light, on the same line. */
 const OWN = {
   undo: '<path d="M9.75 5.75 6.25 9.25l3.5 3.5"/><path d="M6.25 9.25h7a4.5 4.5 0 0 1 0 9H8"/>',
+  contrast: '<circle cx="12" cy="12" r="8.25"/><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"/>',
 } as const;
 
 /** The UI icons the scripts draw, each a Tabler file read at build time (DESIGN.md's Icons table). Where a shot went, in

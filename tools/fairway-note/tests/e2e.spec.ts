@@ -258,8 +258,8 @@ test('enters OB, 벙커 and 해저드 in 상세 only, and what 기본 counted st
   await expect(page.locator('#hole-strokes')).toHaveText('1');
 });
 
-// v39 (the user's call): 상세 has no 빼기, which re-spread the row under the finger when it came in; the toast's
-// 되돌리기 takes back the last tap, and a long press on the penalty sets its count (0 … 5+).
+// v39 (the user's call): 상세 has no 빼기, which re-spread the row under the finger when it came in; 되돌리기 (v51: at
+// the card's tab row) takes back the last tap, and a long press on the penalty sets its count (0 … 5+).
 test('adds a penalty stroke for each OB or hazard, and takes them back with 되돌리기 or a long press', async ({ page }) => {
   await open(page);
   // v39: penalties are entered in 상세 (the test above); the rest of the round is the same there.
@@ -411,13 +411,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v50');
+  await expect(page.locator('#menu-version')).toHaveText('v51');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v50');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v51');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -1428,14 +1428,13 @@ test('keeps the chip row whole beside the header’s small drawing as the round 
   expect(await row('hole 1')).toEqual(['hole-thumb', 'meta', 'info-btn']);
   await expect(page.locator('#hole-hdcp')).toBeVisible();
   // A score on each hole, then on to the next, where the progress pill shows: one digit, then two on hole 11. (The first
-  // capsule is 티샷 on a par 3, so it is tapped by its place; moving on puts away the undo toast, which stands in the
-  // chip row's place for a few seconds after a tap.)
+  // capsule is 티샷 on a par 3, so it is tapped by its place; moving on ends the last tap's 되돌리기.)
   for (let n = 1; n <= 10; n++) {
     await page.locator('.club-driver .plus').click();
     await page.locator('.club-putts .plus').click();
     await page.getByRole('button', { name: '다음 홀로 이동' }).click();
     await expect(page.locator('#hole-n')).toHaveText(String(n + 1));
-    await expect(page.locator('#toast')).toBeHidden();
+    await expect(page.locator('#undo')).toBeHidden();
     const where = `hole ${n + 1} after ${n} played`;
     expect(await row(where), where).toEqual(['hole-thumb', 'meta', 'info-btn']);
     await expect(page.locator('.round-head #progress'), `${where}: the progress in the top bar`).toBeVisible();
@@ -1647,44 +1646,31 @@ async function expectQuiet(page: Page, par: number) {
   await expect(page.locator('#badge')).toHaveAttribute('aria-label', `이 홀 아직 기록 전, Par ${par}`);
 }
 
-test('› on a hole with nothing recorded says it is left blank under the chip row, and 되돌리기 goes back to it (v39)', async ({ page }) => {
+test('› on a hole with nothing recorded says it is left blank, and 되돌리기 at the tab row goes back to it (v39, v51)', async ({ page }) => {
   await open(page);
+  const go = page.locator('#undo');
   await next(page).click();
   await expect(page.locator('#hole-title')).toHaveText('2번 홀');
-  await expect(page.locator('#toast-msg')).toHaveText('1번 홀은 비워 두고 넘어가요');
   await expect(page.locator('#announce')).toContainText('1번 홀은 비워 두고 넘어가요');
-  // v39 (the user's call): the notice sits 8px under the chip row, which stays in view (v20 had 홀 안내 step aside under
-  // it); polled, as the notice slides in. It still covers no button. Every visible button (a box and not visibility:
-  // hidden, as Playwright counts it) is read in one go while the notice shows: four round trips a button outlasted the
-  // notice's 4 seconds on a busy WebKit (v29).
-  await expect.poll(async () => Math.abs((await rect(page, '#toast')).y - ((await rect(page, '#hole-info')).y + (await rect(page, '#hole-info')).height + 8)), { timeout: 2000 }).toBeLessThanOrEqual(1);
+  // v51: 되돌리기 at the card's tab row names the hole left blank, and the chip row stays whole in view.
+  await expect(go).toHaveAccessibleName('1번 홀 비워 두고 넘어감 되돌리기');
+  await expect(page.locator('#undo-said')).toHaveText('1번 홀');
   await expect(page.locator('#hole-info')).toBeVisible();
   await expect(page.locator('#info-btn')).toBeVisible();
-  const covered = await page.evaluate(() => {
-    const bar = document.getElementById('toast')!.getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>('#entry button:not(#toast-undo)')]
-      .filter((el) => {
-        const b = el.getBoundingClientRect();
-        if (!b.width || !b.height || getComputedStyle(el).visibility === 'hidden') return false;
-        return !(b.right <= bar.left || bar.right <= b.left || b.bottom <= bar.top || bar.bottom <= b.top);
-      })
-      .map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
-  });
-  expect(covered, 'buttons under the notice').toEqual([]);
-  await expect(page.locator('#toast')).toBeVisible();
-  await page.getByRole('button', { name: '되돌리기' }).click();
+  await go.click();
   await expect(page.locator('#hole-title')).toHaveText('1번 홀');
-  await expect(page.locator('#info-btn')).toBeVisible();
-  await expect(page.locator('#toast')).toBeHidden();
-  // A recorded hole moves on without the notice; so do the arrows.
+  await expect(page.locator('#hole-btn')).toBeFocused();
+  await expect(go).toBeHidden();
+  // A recorded hole moves on with nothing offered (the move ends its last tap's 되돌리기); a hole the arrow leaves blank
+  // offers its own.
   await tap(page, 'driver');
   await tap(page, 'putts');
   await next(page).click();
   await expect(page.locator('#hole-title')).toHaveText('2번 홀');
-  await expect(page.locator('#toast')).toBeHidden();
+  await expect(go).toBeHidden();
   await page.getByRole('button', { name: '다음 홀로 이동' }).click();
   await expect(page.locator('#hole-title')).toHaveText('3번 홀');
-  await expect(page.locator('#toast')).toBeHidden();
+  await expect(go).toHaveAccessibleName('2번 홀 비워 두고 넘어감 되돌리기');
 });
 
 test('the progress chip says how far the round has come, and 홀 안내 keeps its place from hole to hole', async ({ page }) => {
@@ -1739,7 +1725,7 @@ async function longPress(page: Page, key: string) {
   await page.mouse.up();
 }
 
-test('a long press on a count sets it straight to 0 … 5+, and the toast takes it back', async ({ page }) => {
+test('a long press on a count sets it straight to 0 … 5+, and 되돌리기 takes it back', async ({ page }) => {
   await open(page);
   await longPress(page, 'driver');
   await expect(page.locator('#np-title')).toHaveText('드라이버 몇 번 쳤나요?');
@@ -1751,7 +1737,8 @@ test('a long press on a count sets it straight to 0 … 5+, and the toast takes 
   await expect(page.locator('#numpick')).toBeHidden();
   await expect(count(page, 'driver')).toHaveText('3');
   await expect(page.locator('#hole-strokes')).toHaveText('3');
-  await expect(page.locator('#toast-msg')).toHaveText('드라이버 3으로');
+  await expect(page.locator('#undo-said')).toHaveText('드라이버 3으로');
+  await expect(page.locator('#undo')).toHaveAccessibleName('1번 홀 드라이버 3으로 바꿈 되돌리기');
   await expect(page.getByRole('button', { name: '드라이버 하나 더하기' })).toBeFocused();
   await page.getByRole('button', { name: '되돌리기' }).click();
   await expect(count(page, 'driver')).toHaveText('0');
@@ -1794,7 +1781,7 @@ test('a long press on a penalty in 상세 sets its count straight away, and a ta
   await expect(page.locator('#numpick')).toBeHidden();
   await expect(page.locator('#stake-ob .pen-count')).toBeHidden();
   await expect(page.locator('#badge')).toHaveAttribute('data-tone', 'none');
-  await expect(page.locator('#toast-msg')).toHaveText('OB 0으로');
+  await expect(page.locator('#undo-said')).toHaveText('OB 0으로');
   await expect(page.locator('#stake-ob')).toBeFocused();
   expect((await stored(page)).holes[0].ob).toBe(0);
   // 벙커 and 해저드 too (v39: penalties are in 상세 only, so v38's 해저드 in 기본 is gone); a short tap still adds one.
@@ -2193,7 +2180,8 @@ test('calls the first column 티샷 on a par 3', async ({ page }) => {
   await expect(page.locator('.club-driver .club-name')).toHaveText('티샷');
   await page.getByRole('button', { name: '티샷 하나 더하기' }).click();
   await expect(page.locator('#announce')).toHaveText('4번 홀 티샷 1, 1타');
-  await expect(page.locator('#toast-msg')).toHaveText('티샷 +1');
+  await expect(page.locator('#undo-said')).toHaveText('티샷 +1');
+  await expect(page.locator('#undo')).toHaveAccessibleName('4번 홀 티샷 +1 되돌리기');
   expect((await stored(page)).holes[3].driver).toBe(1);
   await page.locator('#next-hole').click();
   await expect(page.locator('.club-driver .club-name')).toHaveText('드라이버');
@@ -2239,49 +2227,308 @@ test('swipes sideways to the next or previous hole without pressing the button i
   await expect(count(page, 'driver')).toHaveText('1');
 });
 
-test('takes the last tap back from the toast for four seconds, over no button', async ({ page }) => {
-  await page.clock.install();
+// v51: a penalty entered in 상세 is taken back from 기본 too, where the penalty row is hidden: focus then goes to the
+// hole ring. (Until v50 the toast took it back for four seconds; 되돌리기's place and timing are tested on their own.)
+test('takes back a penalty entered in 상세 from 기본, focus on the hole ring where the penalty row is hidden (v51)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await open(page);
-  const toast = page.locator('#toast');
+  const go = page.locator('#undo');
   await tap(page, 'driver');
   await tap(page, 'ob');
-  await expect(toast).toBeVisible();
-  await expect(page.locator('#toast-msg')).toHaveText('OB +1');
-  // v39 (the user's call): it sits 8px under the chip row, which stays in view; polled, as it slides in.
-  await expect.poll(async () => Math.abs((await rect(page, '#toast')).y - ((await rect(page, '#hole-info')).y + (await rect(page, '#hole-info')).height + 8)), { timeout: 2000 }).toBeLessThanOrEqual(1);
-  await expect(page.locator('#hole-info')).toBeVisible();
-  // Over no button (v20: the club names became buttons): every control of 기록 is clear of it.
-  // Every visible button (a box and not visibility: hidden, as Playwright counts it) is read in one go while the toast
-  // shows: four round trips a button outlasted its 4 seconds on a busy WebKit (v29).
-  const covered = await page.evaluate(() => {
-    const bar = document.getElementById('toast')!.getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>('#entry button:not(#toast-undo)')]
-      .filter((el) => {
-        const b = el.getBoundingClientRect();
-        if (!b.width || !b.height || getComputedStyle(el).visibility === 'hidden') return false;
-        return !(b.right <= bar.left || bar.right <= b.left || b.bottom <= bar.top || bar.bottom <= b.top);
-      })
-      .map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
-  });
-  expect(covered, 'buttons under the toast').toEqual([]);
-  await expect(toast).toBeVisible();
-  await page.getByRole('button', { name: '되돌리기' }).click();
-  await expect(toast).toBeHidden();
-  await expect(page.locator('#stake-ob .pen-count')).toHaveClass(/zero/);
-  await expect(page.locator('#announce')).toHaveText('되돌렸어요');
+  await expect(page.locator('#entry')).toHaveAttribute('data-mode', 'basic');
+  await expect(go).toHaveAccessibleName('1번 홀 OB +1 되돌리기');
+  await expect(page.locator('#undo-said')).toHaveText('OB +1');
+  await go.click();
+  await expect(go).toBeHidden();
+  await expect(page.locator('#announce')).toHaveText('되돌렸어요: 1번 홀 OB +1');
   expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, ob: 0 });
-  // A minus can be taken back too, and the toast leaves on its own after four seconds or on a hole change.
-  await page.getByRole('button', { name: '드라이버 하나 빼기' }).click();
-  await expect(page.locator('#toast-msg')).toHaveText('드라이버 −1');
-  await page.clock.fastForward(4100);
-  await expect(toast).toBeHidden();
-  await tap(page, 'putts');
-  await expect(toast).toBeVisible();
-  await page.locator('#next-hole').click();
-  await expect(toast).toBeHidden();
-  await expect(page.locator('#hole-title')).toHaveText('2번 홀');
+  await expect(page.locator('#hole-btn')).toBeFocused();
 });
+
+/**
+ * v51: 되돌리기 waits for the next input or a hole move, not four seconds. Its name says the hole and what changed
+ * ("1번 홀 퍼터 +1 되돌리기"), one at a time for the last change, and taking a change back puts focus on what it took
+ * back. Found by its name wherever it sits; its place is checked with the layout.
+ */
+test('되돌리기 waits for the next input or hole move, names the hole and the change, and focuses what it took back (v51)', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  const undo = (what: string) => page.getByRole('button', { name: `${what} 되돌리기`, exact: true });
+  const offered = page.getByRole('button', { name: /되돌리기$/ });
+  await tap(page, 'driver');
+  await expect(undo('1번 홀 드라이버 +1')).toBeVisible();
+  // No timer: ten seconds on, it still waits.
+  await page.clock.fastForward(10_000);
+  await expect(undo('1번 홀 드라이버 +1')).toBeVisible();
+  // The next input takes its place: one at a time, for the last change.
+  await tap(page, 'putts');
+  await expect(offered).toHaveCount(1);
+  await expect(undo('1번 홀 퍼터 +1')).toBeVisible();
+  // 기본 · 상세 and a look at 스코어카드 are not inputs: it stays.
+  await modeTab(page, '상세').click();
+  await expect(undo('1번 홀 퍼터 +1')).toBeVisible();
+  await modeTab(page, '기본').click();
+  await showCard(page);
+  await showEntry(page);
+  await expect(undo('1번 홀 퍼터 +1')).toBeVisible();
+  // Taken back: the count and the saved hole, a word for the screen reader, and focus on that capsule's +.
+  await undo('1번 홀 퍼터 +1').click();
+  await expect(count(page, 'putts')).toHaveText('0');
+  expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, putts: 0 });
+  await expect(page.locator('#announce')).toContainText('되돌렸어요');
+  await expect(page.locator('.club-putts .plus')).toBeFocused();
+  await expect(offered).toHaveCount(0);
+  // A minus is taken back the same way, focus on the capsule's + too.
+  await page.getByRole('button', { name: '드라이버 하나 빼기' }).click();
+  await undo('1번 홀 드라이버 −1').click();
+  await expect(count(page, 'driver')).toHaveText('1');
+  await expect(page.locator('.club-driver .plus')).toBeFocused();
+  // A penalty (상세) is taken back to its button. The penalty row has no 빼기 of its own (the user's call, v39), and the
+  // hidden one is gone.
+  await modeTab(page, '상세').click();
+  await page.getByRole('button', { name: 'OB 하나 더하기' }).click();
+  await undo('1번 홀 OB +1').click();
+  await expect(page.locator('#stake-ob .pen-count')).toHaveClass(/zero/);
+  await expect(page.locator('#stake-ob')).toBeFocused();
+  await expect(page.locator('#pen-undo')).toHaveCount(0);
+  await modeTab(page, '기본').click();
+  // A hole move takes it away.
+  await tap(page, 'putts');
+  await expect(undo('1번 홀 퍼터 +1')).toBeVisible();
+  await next(page).click();
+  await expect(page.locator('#hole-title')).toHaveText('2번 홀');
+  await expect(offered).toHaveCount(0);
+  // Leaving hole 2 blank: the 되돌리기 its move made outlasts that move, and goes with the next one.
+  await next(page).click();
+  await expect(page.locator('#hole-title')).toHaveText('3번 홀');
+  await expect(offered).toHaveCount(1);
+  await page.getByRole('button', { name: '이전 홀' }).click();
+  await expect(page.locator('#hole-title')).toHaveText('2번 홀');
+  await expect(offered).toHaveCount(0);
+});
+
+/** The left edge of the words in `selector` (a tab's word, not its padded box). */
+const wordLeft = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range.getBoundingClientRect().left;
+});
+
+/**
+ * Where a press lands on `selector`, by the page's own hit testing from its middle out, across and down: its box with
+ * the touch area a pseudo-element adds (the tabs' and 되돌리기's ::after reach 48px tall).
+ */
+const pressArea = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  const hits = (x: number, y: number) => {
+    const at = document.elementFromPoint(x, y);
+    return at !== null && (at === el || el.contains(at));
+  };
+  const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+  let [top, bottom, left, right] = [cy, cy, cx, cx];
+  while (hits(cx, top - 1)) top -= 1;
+  while (hits(cx, bottom + 1)) bottom += 1;
+  while (hits(left - 1, cy)) left -= 1;
+  while (hits(right + 1, cy)) right += 1;
+  return { width: right - left + 1, height: bottom - top + 1 };
+});
+
+/**
+ * v51 (the user's call): 되돌리기 at the right end of the card's tab row, the tabs as wide as their words at its left.
+ * The first word and the button stand on the card's content edges, on the tabs' midline; a press lands on it over 44×44
+ * or more whatever its pill shows (48px tall, as on the tabs), it lies on no tab, and nothing moves as it comes and
+ * goes, in 기본 and 상세, also on a short screen (553: the tab row slimmer).
+ */
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+  for (const big of [false, true]) {
+    test(`되돌리기 stands at the tab row's right end on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}, nothing moving as it comes and goes (v51)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      const go = page.locator('#undo');
+      for (const [mode, key] of [['기본', 'putts'], ['상세', 'ob']] as const) {
+        await modeTab(page, mode).click();
+        if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+        await settled(page);
+        await expect(go).toBeHidden();
+        const tabsAt = await spansOf(page, '.sheet .mode');
+        const clubsAt = await spanOf(page, '#clubs');
+        await page.getByRole('button', { name: `${LABEL[key]} 하나 더하기` }).click();
+        await expect(go).toBeVisible();
+        await settled(page);
+        const box = await spanOf(page, '#undo');
+        const tabs = await spansOf(page, '.sheet .mode');
+        const edge = await contentOf(page, '#sheet');
+        tabs.forEach((t, i) => {
+          within1px(t.x, tabsAt[i].x, `${mode}: tab ${i + 1} stays`);
+          within1px(t.y, tabsAt[i].y, `${mode}: tab ${i + 1} stays at its height`);
+          within1px(t.width, tabsAt[i].width, `${mode}: tab ${i + 1} keeps its width`);
+        });
+        within1px((await spanOf(page, '#clubs')).y, clubsAt.y, `${mode}: the capsules stay`);
+        const area = await pressArea(page, '#undo');
+        expect(area.width, `${mode}: wide enough to press`).toBeGreaterThanOrEqual(44);
+        expect(area.height, `${mode}: tall enough to press`).toBeGreaterThanOrEqual(44);
+        within1px(midY(box), midY(tabs[0]), `${mode}: on the tabs' midline`);
+        within1px(endOf(box), edge.right, `${mode}: on the card's right content edge`);
+        within1px(await wordLeft(page, '.sheet .mode[data-mode="basic"]'), edge.left, `${mode}: 기본 on the card's left content edge`);
+        expect(box.x, `${mode}: clear of 음성`).toBeGreaterThanOrEqual(endOf(tabs[2]) - 0.5);
+        // The tab row's own faults: nothing in it on another, spilling out of its box, cut short or off the screen.
+        expect(await layoutFaults(page, '.sheet .modes')).toEqual([]);
+        await go.click();
+        await expect(go).toBeHidden();
+        (await spansOf(page, '.sheet .mode')).forEach((t, i) => within1px(t.x, tabsAt[i].x, `${mode}: tab ${i + 1} stays as it goes`));
+      }
+    });
+  }
+}
+
+test('a long 되돌리기 fits whole beside the tabs on a 360px phone in 큰 글씨 and 상세: "↶ 2번 홀 퍼터 +1" (v51)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  await voiceOn(page);
+  await bigText(page);
+  await modeTab(page, '상세').click();
+  if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+  await next(page).click();
+  await expect(page.locator('#hole-title')).toHaveText('2번 홀');
+  // 2번 홀's putt said with the move on: 되돌리기 names that hole and the putt, and takes both back.
+  await say(page, '퍼터 다음 홀');
+  await expect(page.locator('#hole-title')).toHaveText('3번 홀');
+  await expect(page.locator('#entry')).toHaveAttribute('data-mode', 'detail');
+  const go = page.locator('#undo');
+  await expect(go).toHaveAccessibleName('2번 홀 퍼터 +1 되돌리기');
+  await expect(page.locator('#undo-said')).toHaveText('2번 홀 퍼터 +1');
+  await expect(page.locator('#undo-said')).toBeVisible();
+  await settled(page);
+  // Whole: the words not cut, the row not running over, one line with the tabs and lying on none of them.
+  expect(await page.locator('#undo-said').evaluate((el) => el.scrollWidth - el.clientWidth), 'words cut').toBeLessThanOrEqual(0);
+  expect(await page.locator('.sheet .modes').evaluate((el) => el.scrollWidth - el.clientWidth), 'the row runs over').toBeLessThanOrEqual(0);
+  const box = await spanOf(page, '#undo');
+  const tabs = await spansOf(page, '.sheet .mode');
+  for (const t of tabs) within1px(midY(t), midY(box), 'one line with the tabs');
+  expect(box.x, 'clear of 음성').toBeGreaterThanOrEqual(endOf(tabs[2]) - 0.5);
+  const area = await pressArea(page, '#undo');
+  expect(area.width, 'wide enough to press').toBeGreaterThanOrEqual(44);
+  expect(area.height, 'tall enough to press').toBeGreaterThanOrEqual(44);
+  expect(await layoutFaults(page)).toEqual([]);
+  // Its words stand out from its pill on the card's glass, over whatever the paint is: 4.5:1.
+  const [words] = await contrastOf(page, [{ sel: '#undo-said', min: 4.5, unders: await underCard(page) }]);
+  expect(Number.isFinite(words.ratio), '되돌리기 words read on something').toBe(true);
+  expect(words.ratio, '되돌리기 words').toBeGreaterThanOrEqual(4.5);
+  await go.click();
+  await expect(page.locator('#hole-title')).toHaveText('2번 홀');
+  expect((await stored(page)).holes[1].putts).toBe(0);
+});
+
+// Where the row is too narrow for its words (a screen zoomed to 200%, a wider type), 되돌리기 shows the arrow alone,
+// never words cut short; on no tab, the tabs where they were, and big enough to press: 44px, or 44 ÷ the zoom where a
+// CSS pixel is that much bigger on the glass (v48's measure; at 200% its 32px pill is 64px). bypassCSP: the wider type
+// is a style tag.
+test.describe('되돌리기 on a screen zoomed to 200% and in a wider type (v51)', () => {
+  test.use({ bypassCSP: true });
+  const check = async (page: Page, what: string, zoom = 1) => {
+    const least = Math.floor(44 / zoom);
+    const tabsAt = await spansOf(page, '.sheet .mode');
+    await tap(page, 'approach');
+    const go = page.locator('#undo');
+    await expect(go).toBeVisible();
+    await settled(page);
+    const box = await spanOf(page, '#undo');
+    const area = await pressArea(page, '#undo');
+    expect(area.width, `${what}: wide enough to press`).toBeGreaterThanOrEqual(least);
+    expect(area.height, `${what}: tall enough to press`).toBeGreaterThanOrEqual(least);
+    const tabs = await spansOf(page, '.sheet .mode');
+    tabs.forEach((t, i) => within1px(t.x, tabsAt[i].x, `${what}: tab ${i + 1} stays`));
+    expect(box.x, `${what}: clear of 음성`).toBeGreaterThanOrEqual(endOf(tabs[2]) - 0.5);
+    const said = page.locator('#undo-said');
+    if (await said.isVisible()) expect(await said.evaluate((el) => el.scrollWidth - el.clientWidth), `${what}: words cut`).toBeLessThanOrEqual(0);
+    else await expect(go).toHaveClass(/\btight\b/);
+    await expect(go).toHaveAccessibleName('1번 홀 그린까지 +1 되돌리기');
+    expect(await layoutFaults(page)).toEqual([]);
+  };
+  for (const big of [false, true]) {
+    test(`at 195×422${big ? ' in 큰 글씨' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width: 195, height: 422 });
+      await open(page);
+      if (big) await bigText(page);
+      await check(page, big ? '200%, 큰 글씨' : '200%', 2);
+    });
+  }
+  test('at 360×740 in a wider type', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page);
+    await page.addStyleTag({ content: WIDER });
+    await check(page, 'wider type');
+  });
+});
+
+/**
+ * v51 (the user's call): 상세's penalty counts stood on their stake's corner past the button's edge, and in 큰 글씨 their
+ * number stood out of the button. Each count, its outline too, now sits inside its button: OB, 벙커 and 해저드, on the
+ * 360, 375 and 390 phones and a short one (375×553, where the penalties are tiles), in 큰 글씨 and not.
+ */
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+  for (const big of [true, false]) {
+    test(`상세's penalty counts stay inside their buttons on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v51)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await modeTab(page, '상세').click();
+      if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+      for (const key of ['ob', 'bunker', 'hazard']) await page.locator(`#stake-${key}`).click();
+      await settled(page);
+      for (const key of ['ob', 'bunker', 'hazard']) {
+        await expect(page.locator(`#stake-${key} .pen-count`)).toHaveText('1');
+        const pen = await spanOf(page, `#stake-${key}`);
+        const count = await page.locator(`#stake-${key} .pen-count`).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const o = parseFloat(getComputedStyle(el).outlineWidth) || 0;
+          return { l: r.left - o, t: r.top - o, r: r.right + o, b: r.bottom + o };
+        });
+        expect(count.t, `${key}: its count's top inside the button`).toBeGreaterThanOrEqual(pen.y - 0.5);
+        expect(count.l, `${key}: its count's left inside the button`).toBeGreaterThanOrEqual(pen.x - 0.5);
+        expect(count.r, `${key}: its count's right inside the button`).toBeLessThanOrEqual(endOf(pen) + 0.5);
+        expect(count.b, `${key}: its count's foot inside the button`).toBeLessThanOrEqual(pen.y + pen.height + 0.5);
+      }
+      expect(await layoutFaults(page, '#pens')).toEqual([]);
+    });
+  }
+}
+
+/**
+ * v51 (the user's call): on a short screen 상세's penalties are tiles, and a lit one (a penalty taken: sand) had its name
+ * in white on the sand, faint. Every penalty's name reads at 4.5:1 on what is under it (the card on the painted ground,
+ * or on the page's own where 상세 paints none), lit or not, and so does each count's number on its sand; nothing in the
+ * row lies on another or is cut. On the short phone and the 360, 375 and 390 ones, in 큰 글씨 or not and in 대비 높게 or
+ * not.
+ */
+for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    for (const more of [false, true]) {
+      test(`상세's penalty names and counts read at 4.5:1, lit or not, on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}${more ? ' in 대비 높게' : ''} (v51)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (more) await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (big) await bigText(page);
+        await modeTab(page, '상세').click();
+        if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+        await settled(page);
+        const keys = ['ob', 'bunker', 'hazard'];
+        const names = (unders: string[]) => keys.map((key) => ({ sel: `#stake-${key} .pen-lbl`, min: 4.5, unders }));
+        const found = (await contrastOf(page, names(await underCard(page)))).map((r) => ({ ...r, state: 'unlit' }));
+        for (const key of keys) await page.locator(`#stake-${key}`).click();
+        await settled(page);
+        await expect(page.locator('#stake-ob')).toHaveClass(/\bon\b/);
+        const unders = await underCard(page);
+        found.push(...(await contrastOf(page, names(unders))).map((r) => ({ ...r, state: 'lit' })));
+        found.push(...(await contrastOf(page, keys.map((key) => ({ sel: `#stake-${key} .pen-count`, min: 4.5, unders })))).map((r) => ({ ...r, state: 'count' })));
+        // Read on something each time: a check with nothing read under it comes back Infinity.
+        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`)).toEqual([]);
+        expect(await layoutFaults(page, '#pens')).toEqual([]);
+      });
+    }
+  }
+}
 
 test('keeps a hole in progress out of the score until it is putted, and counts a chip-in once the player moves on', async ({ page }) => {
   await open(page);
@@ -2672,10 +2919,14 @@ for (const [width, height] of [[360, 640], [375, 667], [390, 844], [320, 568], [
         await expect(page.locator('#app-version')).toHaveCount(0);
         for (const m of ['basic', 'detail']) expect(await tabTarget(page, `.sheet .mode[data-mode="${m}"]`), `${mode}: ${m} tab's touch area`).toBeGreaterThanOrEqual(least);
         expect(await tabTarget(page, '#mode-voice'), `${mode}: 음성 tab's touch area`).toBeGreaterThanOrEqual(least);
-        // The three tabs share the card's width, 음성 on the right.
+        // v51 (the user's call): the tabs as wide as their words at the row's left, 기본's word on the card's content edge,
+        // in order on one line; the row's right end is 되돌리기's when there is a change to take back.
         const tabs = await Promise.all(['.sheet .mode[data-mode="basic"]', '.sheet .mode[data-mode="detail"]', '#mode-voice'].map((s) => rect(page, s)));
-        expectAligned(midX(tabs[1]), width / 2, `${mode}: 상세 tab centred`);
-        expectAligned(tabs[0].width, tabs[2].width, `${mode}: tabs one width`);
+        expectAligned(await wordLeft(page, '.sheet .mode[data-mode="basic"]'), (await contentOf(page, '#sheet')).left, `${mode}: 기본's word on the card's content edge`);
+        tabs.slice(1).forEach((t, i) => {
+          expectAligned(midY(t), midY(tabs[0]), `${mode}: tab ${i + 2} on the tabs' line`);
+          expect(t.x, `${mode}: tab ${i + 2} after tab ${i + 1}`).toBeGreaterThanOrEqual(tabs[i].x + tabs[i].width - 0.5);
+        });
         if (mode === '상세') {
           // The direction pad runs from the card's content edge to the other, like the tee line.
           const pad = await page.locator('#pad button').all();
@@ -3103,6 +3354,19 @@ async function expectCreditLegible(page: Page, where: string) {
  * the sand and water a hole note names, up to sunlit sand (v22). Palette tokens.
  */
 const OVER_ART = ['--deep', '--rough', '--art-cut', '--fairway', '--putting', '--water', '--sand'];
+/**
+ * What lies under 기록's card, for `unders` (v51): the painted ground where 기록 paints one, else the page's own ground
+ * (--rough), since 기록's drawing ends at the sheet's top (v31). 상세 on a 375×667, 360×740 or shorter phone has no band,
+ * so 기록 paints no ground there (v39) and 'paint' read nothing: a check came back Infinity and passed on nothing. Waits
+ * for the paint to come or go first.
+ */
+async function underCard(page: Page): Promise<string[]> {
+  await page.waitForFunction(() => {
+    const canvas = document.getElementById('course-paint') as HTMLCanvasElement;
+    return !canvas.dataset.key || !canvas.hidden;
+  });
+  return (await page.locator('#course-paint').isVisible()) ? ['paint'] : ['--rough'];
+}
 
 test('labels are large and dark enough to read in sunlight, and a disabled minus is not just faded', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -3204,6 +3468,156 @@ for (const [width, height] of [[390, 844], [375, 553]]) {
     });
   });
 }
+
+/**
+ * The coloured shadows on an element that blur, a glow, as their CSS; a dark drop shadow is not one. Colours go through
+ * a one-pixel canvas, as contrastIn reads them, so palette mixes count too.
+ */
+const glowsOf = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => {
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const rgba = (css: string) => {
+    cv.clearRect(0, 0, 1, 1);
+    cv.fillStyle = 'rgba(0,0,0,0)';
+    cv.fillStyle = css;
+    cv.fillRect(0, 0, 1, 1);
+    return [...cv.getImageData(0, 0, 1, 1).data];
+  };
+  const shadow = getComputedStyle(el).boxShadow;
+  if (shadow === 'none') return [];
+  return shadow.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => {
+    const colour = /(?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|#[\da-f]{3,8}\b/i.exec(s)?.[0] ?? 'transparent';
+    const blur = (s.replace(colour, '').match(/-?[\d.]+px/g) ?? []).map(parseFloat)[2] ?? 0;
+    const [r, g, b, a] = rgba(colour);
+    return blur > 0 && a > 0 && Math.max(r, g, b) > 60;
+  });
+});
+
+/**
+ * Each element's backdrop blur ('none' when it blurs nothing behind it) and its least opaque background colour (each stop
+ * of a gradient), 0 … 1, to two places.
+ */
+const glassOf = (page: Page, selectors: string[]) => page.evaluate((list) => {
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const alpha = (css: string) => {
+    cv.clearRect(0, 0, 1, 1);
+    cv.fillStyle = 'rgba(0,0,0,0)';
+    cv.fillStyle = css;
+    cv.fillRect(0, 0, 1, 1);
+    return cv.getImageData(0, 0, 1, 1).data[3] / 255;
+  };
+  return list.map((sel) => {
+    const s = getComputedStyle(document.querySelector(sel)!);
+    const stops = s.backgroundImage.includes('gradient(') ? (s.backgroundImage.match(/(?:rgba?|color)\([^)]*\)/g) ?? []) : [s.backgroundColor];
+    return { sel, blur: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none', alpha: Math.round(Math.min(...stops.map(alpha)) * 100) / 100 };
+  });
+}, selectors);
+
+// v51, 대비 높게 (the user's call: opaque glass and no glow, nothing else): a phone set to more contrast (prefers-contrast:
+// more) gets it without asking. The glass hides what is behind it instead of blurring it, the hole ring's lime glow goes
+// out, and every key text still stands out from what is under it, as in sunlight above.
+test.describe('when the phone asks for more contrast (v51)', () => {
+  test.use({ contrast: 'more', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test('every glass is opaque with nothing blurred behind it, and 메뉴 › 대비 높게 shows on', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    const picker = ['.picker-list', '.picker-foot'];
+    expect(await glassOf(page, picker)).toEqual(picker.map((sel) => ({ sel, blur: 'none', alpha: 1 })));
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await expect(page.locator('#picker')).toBeHidden();
+    await tap(page, 'putts');
+    const glass = ['#sheet', '.nav-pill', '#prev-hole', '#next-hole', '#badge', '#hole-info .meta', '#info-btn', '.tabbar'];
+    expect(await glassOf(page, glass)).toEqual(glass.map((sel) => ({ sel, blur: 'none', alpha: 1 })));
+    await menu(page);
+    await expect(page.locator('#mi-contrast')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('the hole ring has no glow, and every key text reads at 4.5:1, 3:1 for the big numbers', async ({ page }) => {
+    const found: { where: string; sel: string; min: number; ratio: number | null }[] = [];
+    const check = async (where: string, checks: Contrast[]) => { for (const r of await contrastOf(page, checks)) found.push({ where, ...r }); };
+    await open(page);
+    await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 3, putts: 2 }, 2: { driver: 1, approach: 2, putts: 2 }, 3: { driver: 1, putts: 1 }, 4: { driver: 1, approach: 2, putts: 1 } }, 4);
+    await settled(page);
+    await atRest(page);
+    expect(await glowsOf(page, '#hole-btn'), 'the hole ring').toEqual([]);
+    // On the paint once it is there: before it, 'paint' reads nothing and a check passed on nothing.
+    await expect(page.locator('#course-paint')).toBeVisible();
+    const P = ['paint'];
+    // 되돌리기's words on its pill too (v51).
+    await tap(page, 'putts');
+    await settled(page);
+    await check('기록 기본', [{ sel: '#undo-said', min: 4.5, unders: P }]);
+    await check('기록 기본', [
+      { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#lbl-driver .lbl-in > svg', min: 3, unders: P },
+      { sel: ".mode[aria-pressed='false']", min: 4.5, unders: P }, { sel: ".mode[aria-pressed='true']", min: 4.5, unders: P }, { sel: '#mode-voice', min: 4.5, unders: P },
+      { sel: '#next-hole svg', min: 3, unders: P }, { sel: '#prev-hole svg', min: 3, unders: P },
+      { sel: '#tab-card .tab-label', min: 4.5, unders: P }, { sel: '#tab-entry .tab-label', min: 4.5, unders: P }, { sel: '.home-link', min: 4.5, unders: P },
+      { sel: '#nav-par', min: 4.5, unders: P }, { sel: '.nav-stat span', min: 4.5, unders: P }, { sel: '#info-btn', min: 4.5, unders: OVER_ART },
+      { sel: '#dist-btn', min: 4.5, unders: OVER_ART }, { sel: '#prog-n', min: 4.5, unders: P }, { sel: '#round-name', min: 4.5, unders: P },
+      { sel: '#hole-n', min: 3, unders: P }, { sel: '.hole-u', min: 4.5, unders: P }, { sel: '#hole-name', min: 4.5, unders: P }, { sel: '#hole-strokes', min: 3, unders: P },
+    ]);
+    await modeTab(page, '상세').click();
+    await page.getByRole('button', { name: '페어웨이' }).click();
+    await atRest(page);
+    await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: P })));
+    await modeTab(page, '기본').click();
+    await showCard(page);
+    await settled(page);
+    await check('스코어카드', [
+      { sel: '.sh-stats dt', min: 4.5, unders: P }, { sel: '.ct-lbl .c-par', min: 4.5, unders: P }, { sel: '.ct-col .c-par', min: 4.5, unders: P }, { sel: '.nt-h small', min: 4.5, unders: P },
+      { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
+      { sel: "#sc-switch [aria-checked='true']", min: 4.5, unders: P }, { sel: "#sc-switch [aria-checked='false']", min: 4.5, unders: P },
+    ]);
+    // The line under the tables is below the fold: read on the paint where it shows (off the screen nothing is read).
+    await page.locator('#par-source').scrollIntoViewIfNeeded();
+    await settled(page);
+    await check('스코어카드', [{ sel: '#par-source', min: 4.5, unders: P }]);
+    await menu(page);
+    await check('메뉴', [{ sel: '#mi-big .mi-t b', min: 4.5 }, { sel: '#mi-big .mi-t small', min: 4.5 }, { sel: '#mi-contrast .mi-t b', min: 4.5 }, { sel: '#mi-contrast .mi-t small', min: 4.5 }]);
+    // Every shortfall at once, each with its ratio; a check that read nothing under it (Infinity) is one.
+    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+  });
+});
+
+// v51 (the user's call): 메뉴 › 대비 높게 under 큰 글씨 follows the phone until it is switched; the switch is kept on
+// this device, on or off, even against the phone.
+test('메뉴 › 대비 높게 follows the phone until it is switched, and keeps the choice, even against the phone (v51)', async ({ page }) => {
+  await open(page);
+  const sw = page.locator('#mi-contrast');
+  const body = page.locator('body');
+  await menu(page);
+  await expect(sw).toHaveAccessibleName(/대비 높게/);
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  // Under 큰 글씨, in the same list.
+  expect(await page.locator('#menu .menu-list .mi.tg').evaluateAll((list) => list.map((el) => el.id))).toEqual(['mi-big', 'mi-contrast', 'mi-voice']);
+  // While nothing is chosen, the phone's setting decides, as it changes.
+  await page.emulateMedia({ contrast: 'more' });
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  await page.emulateMedia({ contrast: 'no-preference' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  // On where the phone does not ask: the same rules, kept on this device across a reload.
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  expect((await prefsOf(page)).contrast).toBe(true);
+  expect(await glowsOf(page, '#hole-btn'), 'the hole ring').toEqual([]);
+  expect(await glassOf(page, ['#sheet', '.nav-pill'])).toEqual([{ sel: '#sheet', blur: 'none', alpha: 1 }, { sel: '.nav-pill', blur: 'none', alpha: 1 }]);
+  await page.reload();
+  await expect(body).toHaveClass(/\bcontrast\b/);
+  // Off: kept off, even where the phone then asks for more contrast.
+  await menu(page);
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect((await prefsOf(page)).contrast).toBe(false);
+  await page.emulateMedia({ contrast: 'more' });
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  await page.reload();
+  await expect(body).not.toHaveClass(/\bcontrast\b/);
+  expect((await glowsOf(page, '#hole-btn')).length, 'the hole ring glows again').toBe(1);
+});
 
 test('keeps the screen on while recording when the browser allows it, and works without it', async ({ page }) => {
   await page.addInitScript(() => {
@@ -4879,7 +5293,7 @@ test('+ and − change a club’s count in one tap and never open its panel', as
     await expect(panel(page)).toBeHidden();
   }
   await expect(page.locator('#hole-strokes')).toHaveText('3');
-  await expect(page.locator('#toast-msg')).toHaveText('퍼터 −1');
+  await expect(page.locator('#undo-said')).toHaveText('퍼터 −1');
 });
 
 test('a long press on a club’s capsule still opens the 0 … 5+ picker, never the panel', async ({ page }) => {
@@ -4890,7 +5304,7 @@ test('a long press on a club’s capsule still opens the 0 … 5+ picker, never 
   await page.getByRole('button', { name: '2번', exact: true }).click();
   await expect(page.locator('#numpick')).toBeHidden();
   await expect(count(page, 'approach')).toHaveText('2');
-  await expect(page.locator('#toast-msg')).toHaveText('그린까지 2로');
+  await expect(page.locator('#undo-said')).toHaveText('그린까지 2로');
   await expect(panel(page)).toBeHidden();
   // Once more with details on the club: the picker, not the panel.
   await numberOf(page, 'approach').click();
@@ -5237,7 +5651,7 @@ test('the menu’s 말로 입력 switch is still remembered, after a reload too,
   await expect(page.locator('#mode-voice')).toBeVisible();
 });
 
-test('a spoken line sets the counts as taps do, its toast says what was set, and 되돌리기 takes the whole line back', async ({ page }) => {
+test('a spoken line sets the counts as taps do, 되돌리기 names what was set, and takes the whole line back', async ({ page }) => {
   await open(page);
   await say(page, '드라이버 하나 아이언 둘 퍼터 두 번');
   await expect(page.locator('#voice')).toBeHidden();
@@ -5246,12 +5660,14 @@ test('a spoken line sets the counts as taps do, its toast says what was set, and
   await expect(count(page, 'putts')).toHaveText('2');
   await expect(page.locator('#hole-strokes')).toHaveText('5');
   await expect(page.locator('#hole-name')).toHaveText('+1');
-  await expect(page.locator('#toast-msg')).toHaveText(`${LABEL.driver} 1 · ${LABEL.approach} 2 · ${LABEL.putts} 2`);
+  // v51: the hole beside the arrow for a line of more than one count, and all of them in its name.
+  await expect(page.locator('#undo-said')).toHaveText('1번 홀');
+  await expect(page.locator('#undo')).toHaveAccessibleName(`1번 홀 ${LABEL.driver} 1 · ${LABEL.approach} 2 · ${LABEL.putts} 2 되돌리기`);
   await expect(page.locator('#announce')).toHaveText(`1번 홀 ${LABEL.driver} 1, ${LABEL.approach} 2, ${LABEL.putts} 2, 5타`);
   // v39: the focus is let go, not given back to the 음성 tab, which showed a focus ring over the capsules (the user's report).
   expect(await focusedId(page)).toBe('');
   expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, approach: 2, putts: 2 });
-  await page.locator('#toast-undo').click();
+  await page.locator('#undo').click();
   await expect(count(page, 'driver')).toHaveText('0');
   await expect(count(page, 'approach')).toHaveText('0');
   await expect(count(page, 'putts')).toHaveText('0');
@@ -5267,10 +5683,11 @@ test('a line that ends with 다음 홀 records the hole and moves on, and one �
   await open(page);
   await say(page, '드라이버 하나 아이언 하나 퍼터 둘 다음 홀');
   await expect(page.locator('#hole-title')).toHaveText('2번 홀');
-  await expect(page.locator('#toast-msg')).toHaveText(`1번 홀 ${LABEL.driver} 1 · ${LABEL.approach} 1 · ${LABEL.putts} 2`);
+  await expect(page.locator('#undo-said')).toHaveText('1번 홀');
+  await expect(page.locator('#undo')).toHaveAccessibleName(`1번 홀 ${LABEL.driver} 1 · ${LABEL.approach} 1 · ${LABEL.putts} 2 되돌리기`);
   await expect(count(page, 'putts')).toHaveText('0');
   expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, approach: 1, putts: 2 });
-  await page.locator('#toast-undo').click();
+  await page.locator('#undo').click();
   await expect(page.locator('#hole-title')).toHaveText('1번 홀');
   await expect(count(page, 'putts')).toHaveText('0');
   const back = await stored(page);
@@ -5313,11 +5730,11 @@ test('OB, 해저드 and 벙커 add one each as their buttons do, a club said alo
   await open(page);
   await say(page, '드라이버');
   await expect(count(page, 'driver')).toHaveText('1');
-  await expect(page.locator('#toast-msg')).toHaveText(`${LABEL.driver} +1`);
+  await expect(page.locator('#undo-said')).toHaveText(`${LABEL.driver} +1`);
   await say(page, 'OB 해저드');
   await expect(page.locator('#stake-ob .pen-count')).toHaveText('1');
   await expect(page.locator('#stake-hazard .pen-count')).toHaveText('1');
-  await expect(page.locator('#toast-msg')).toHaveText('OB +1 · 해저드 +1');
+  await expect(page.locator('#undo')).toHaveAccessibleName('1번 홀 OB +1 · 해저드 +1 되돌리기');
   // In 상세 (v39: no 빼기 there) a long press on 해저드 and 0 takes it off; the OB stays.
   await modeTab(page, '상세').click();
   await longPressPen(page, 'hazard');
@@ -5363,31 +5780,30 @@ test('a line it cannot read says why, changes nothing, and stays to be said agai
   await expect(count(page, 'putts')).toHaveText('1');
 });
 
-test('되돌리기 said in 음성 takes back the change its toast offers, which waits while 음성 is open', async ({ page }) => {
+test('되돌리기 said in 음성 takes back the change 되돌리기 offers, which waits however long 음성 stays open (v51)', async ({ page }) => {
   await page.clock.install();
   await open(page);
-  const toast = page.locator('#toast');
+  const go = page.locator('#undo');
   await tap(page, 'driver');
-  await expect(toast).toBeVisible();
-  // Open for longer than the toast's four seconds: its 되돌리기 is still there to be said.
+  await expect(go).toBeVisible();
+  // Open a while: its 되돌리기 is still there to be said.
   await openVoice(page);
   await page.clock.fastForward(6000);
   await page.locator('#vc-line').fill('되돌리기');
   await page.locator('#vc-line').press('Enter');
   await expect(page.locator('#voice')).toBeHidden();
   await expect(count(page, 'driver')).toHaveText('0');
-  await expect(toast).toBeHidden();
+  await expect(go).toBeHidden();
   await say(page, '되돌리기');
   await expect(page.locator('#vc-error')).toHaveText('되돌릴 것이 없어요.');
   await page.keyboard.press('Escape');
-  // Closed with nothing applied, the toast's four seconds start again.
+  // Closed with nothing applied, it stays too: no time runs out (v51), only the next input or a hole move ends it.
   await tap(page, 'putts');
   await openVoice(page);
   await page.clock.fastForward(6000);
   await page.keyboard.press('Escape');
-  await expect(toast).toBeVisible();
-  await page.clock.fastForward(4100);
-  await expect(toast).toBeHidden();
+  await page.clock.fastForward(10_000);
+  await expect(go).toHaveAccessibleName('1번 홀 퍼터 +1 되돌리기');
 });
 
 test('말로 입력 sends nothing, asks for no microphone or speech service, and keeps no line it read', async ({ page }) => {
@@ -5438,7 +5854,7 @@ for (const [width, height] of [[360, 640], [375, 667], [390, 844]]) {
     test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 
     // v39: in the card, under its tabs, on the card's 16px padding; the card keeps its foot and does not scroll.
-    test('음성 lays 말로 입력 on the card’s padding under its tabs, the card standing where it stood, its toast over no button', async ({ page }) => {
+    test('음성 lays 말로 입력 on the card’s padding under its tabs, the card standing where it stood, its 되돌리기 over no button', async ({ page }) => {
       await open(page);
       for (const mode of ['기본', '상세'] as const) {
         await modeTab(page, mode).click();
@@ -5480,28 +5896,26 @@ for (const [width, height] of [[360, 640], [375, 667], [390, 844]]) {
         await expect(page.locator('#voice')).toBeHidden();
       }
 
-      // A long line's toast: at most two lines, as tall as a tap's and where a tap's shows (just under the chip row), clear
-      // of every control on 기록.
+      // A long line's 되돌리기 (v51): where a tap's shows (the tab row's right end) and as tall, its few words whole (the
+      // line's hole, for more than one count) and the whole line in its name, clear of every control on 기록.
       await modeTab(page, '기본').click();
       await tap(page, 'putts');
       await settled(page);
-      const tapToast = await spanOf(page, '#toast');
+      const tapUndo = await spanOf(page, '#undo');
       await say(page, '드라이버 둘 아이언 셋 퍼터 둘 OB 하나 해저드 하나 다음 홀');
       await expect(page.locator('#hole-title')).toHaveText('2번 홀');
-      await expect(page.locator('#toast-msg')).toHaveText(`1번 홀 ${LABEL.driver} 2 · ${LABEL.approach} 3 · ${LABEL.putts} 2 · OB 1 · 해저드 1`);
+      await expect(page.locator('#undo')).toHaveAccessibleName(`1번 홀 ${LABEL.driver} 2 · ${LABEL.approach} 3 · ${LABEL.putts} 2 · OB 1 · 해저드 1 되돌리기`);
+      await expect(page.locator('#undo-said')).toHaveText('1번 홀');
       await settled(page);
-      const toast = await spanOf(page, '#toast');
-      within1px(toast.height, tapToast.height, 'toast as tall as a tap’s');
-      within1px(toast.y, tapToast.y, 'toast where a tap’s shows');
-      expect(toast.x, 'toast inside the screen inset, left').toBeGreaterThanOrEqual(16 - 0.5);
-      expect(endOf(toast), 'toast inside the screen inset, right').toBeLessThanOrEqual(width - 16 + 0.5);
-      const text = await page.locator('#toast-msg').evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), clipped: el.scrollHeight > el.clientHeight + 1 }));
-      expect(text.lines, 'toast lines').toBeLessThanOrEqual(2);
-      expect(text.clipped, 'toast text clipped').toBe(false);
-      for (const control of await page.locator('#entry button:not(#toast-undo), .home-link').all()) {
+      const undo = await spanOf(page, '#undo');
+      within1px(undo.height, tapUndo.height, '되돌리기 as tall as a tap’s');
+      within1px(undo.y, tapUndo.y, '되돌리기 where a tap’s shows');
+      within1px(endOf(undo), endOf(tapUndo), '되돌리기 ends where a tap’s does');
+      expect(await page.locator('#undo-said').evaluate((el) => el.scrollWidth - el.clientWidth), '되돌리기 words cut').toBeLessThanOrEqual(0);
+      for (const control of await page.locator('#entry button:not(#undo), .home-link').all()) {
         if (!(await control.isVisible())) continue;
         const b = (await control.boundingBox())!;
-        const apart = b.x + b.width <= toast.x || endOf(toast) <= b.x || b.y + b.height <= toast.y || toast.y + toast.height <= b.y;
+        const apart = b.x + b.width <= undo.x + 0.5 || endOf(undo) <= b.x + 0.5 || b.y + b.height <= undo.y + 0.5 || undo.y + undo.height <= b.y + 0.5;
         expect(apart, await control.getAttribute('aria-label') ?? (await control.textContent()) ?? '').toBe(true);
       }
       expect(await sideScroll(page)).toBe(0);
@@ -6337,7 +6751,8 @@ test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ship
   expect(onBars.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
   await menu(page);
   const tiles = await offCentre('.mi .ic svg');
-  expect(tiles.length).toBe(8);
+  // Nine since v51: 대비 높게's half-dark circle (ours, drawn by the script) under 큰 글씨.
+  expect(tiles.length).toBe(9);
   expect(tiles.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
   await closeMenu(page);
   // The MIT notice ships beside the built files (read from outside the page: its CSP allows no fetch).
@@ -6593,7 +7008,7 @@ test('기본 counts the shots to the green as 그린까지, and 상세 shows the
   await open(page);
   await expect(visibleNames(page)).toHaveText(['드라이버', '그린까지', '퍼터']);
   await tap(page, 'approach');
-  await expect(page.locator('#toast-msg')).toHaveText('그린까지 +1');
+  await expect(page.locator('#undo-said')).toHaveText('그린까지 +1');
   await expect(page.locator('#announce')).toHaveText('1번 홀 그린까지 1, 1타');
   await expect(page.locator('#count-label-approach')).toHaveText('그린까지 1');
   await longPress(page, 'approach');
@@ -6632,21 +7047,21 @@ test('세컨 ± changes 그린까지 alone, 어프로치 ± changes both, and a 
   await expect(page.locator('.club-short .from-basic')).toBeHidden();
   await expect(count(page, 'short')).toHaveText('1');
   await expect(count(page, 'second')).toHaveText('2');
-  await expect(page.locator('#toast-msg')).toHaveText('어프로치 +1');
+  await expect(page.locator('#undo-said')).toHaveText('어프로치 +1');
   expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, approach: 3, short: 1 });
   await expect(page.locator('#hole-strokes')).toHaveText('4');
   // 세컨 − takes a 세컨, and 되돌리기 brings it back.
   await page.getByRole('button', { name: '세컨 하나 빼기' }).click();
   expect((await stored(page)).holes[0]).toMatchObject({ approach: 2, short: 1 });
-  await expect(page.locator('#toast-msg')).toHaveText('세컨 −1');
-  await page.locator('#toast-undo').click();
+  await expect(page.locator('#undo-said')).toHaveText('세컨 −1');
+  await page.locator('#undo').click();
   expect((await stored(page)).holes[0]).toMatchObject({ approach: 3, short: 1 });
   // A long press sets a part straight away.
   await longPress(page, 'short');
   await expect(page.locator('#np-title')).toHaveText('어프로치 몇 번 쳤나요?');
   await page.getByRole('button', { name: '2번', exact: true }).click();
   expect((await stored(page)).holes[0]).toMatchObject({ approach: 4, short: 2 });
-  await expect(page.locator('#toast-msg')).toHaveText('어프로치 2로');
+  await expect(page.locator('#undo-said')).toHaveText('어프로치 2로');
   // 기본's 그린까지 on the split hole: its − takes 세컨 first, then 어프로치, so it never drops below 어프로치.
   await page.getByRole('button', { name: '기본', exact: true }).click();
   await expect(count(page, 'approach')).toHaveText('4');
@@ -6790,11 +7205,12 @@ test('말로 입력 sets 세컨 and 어프로치 by their own words and 그린�
   await say(page, '드라이버 하나 세컨 하나 어프로치 둘 퍼터 하나');
   await expect(page.locator('#voice')).toBeHidden();
   expect((await stored(page)).holes[0]).toMatchObject({ driver: 1, approach: 3, short: 2, putts: 1 });
-  await expect(page.locator('#toast-msg')).toHaveText(`${LABEL.driver} 1 · 세컨 1 · 어프로치 2 · ${LABEL.putts} 1`);
+  await expect(page.locator('#undo-said')).toHaveText('1번 홀');
+  await expect(page.locator('#undo')).toHaveAccessibleName(`1번 홀 ${LABEL.driver} 1 · 세컨 1 · 어프로치 2 · ${LABEL.putts} 1 되돌리기`);
   // 그린까지 sets the whole count; one less is a 세컨.
   await say(page, '그린까지 둘');
   expect((await stored(page)).holes[0]).toMatchObject({ approach: 2, short: 2 });
-  await expect(page.locator('#toast-msg')).toHaveText('그린까지 2');
+  await expect(page.locator('#undo-said')).toHaveText('그린까지 2');
   await say(page, '그린까지 셋 어프로치 하나');
   await expect(page.locator('#vc-error')).toHaveText('그린까지와 세컨·어프로치는 따로 말해 주세요. 바꾼 것은 없어요.');
   expect((await stored(page)).holes[0]).toMatchObject({ approach: 2, short: 2 });
@@ -6884,7 +7300,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v50');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v51');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -7561,15 +7977,14 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       const lines = await Promise.all(['far-left', 'fairway', 'far-right'].map((d) => rect(page, `#pad button[data-tee="${d}"]`)));
       const before = await boxes();
       pens.forEach((s, j) => expectAligned(midX(before[2 * j + 1]), midX(lines[j]), `${s} on the pad's line at rest`));
-      /** After each change: 빼기 out of sight (display: none), and every pill and icon where it stood, to half a pixel. */
+      /** After each change: no 빼기 at all (v51 took out the hidden one), and every pill and icon where it stood, to half a pixel. */
       const unmoved = async (what: string, counts: [number, number, number]) => {
         await atRest(page);
         for (const [j, s] of pens.entries()) {
           if (counts[j]) await expect(page.locator(`${s} .pen-count`), `${what}: ${s} count`).toHaveText(String(counts[j]));
           else await expect(page.locator(`${s} .pen-count`), `${what}: ${s} count`).toHaveClass(/zero/);
         }
-        await expect(undo, `${what}: 빼기`).toBeHidden();
-        expect(await undo.evaluate((el) => getComputedStyle(el).display), `${what}: 빼기 display`).toBe('none');
+        await expect(undo, `${what}: 빼기`).toHaveCount(0);
         for (const name of ['OB', '해저드', '벙커', '벌타']) await expect(page.getByRole('button', { name: `${name} 하나 빼기` }), `${what}: ${name} 빼기`).toHaveCount(0);
         const now = await boxes();
         now.forEach((b, k) => {
@@ -7593,8 +8008,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await longPressPen(page, 'ob');
       await page.getByRole('button', { name: '5번 이상' }).click();
       await unmoved('OB 5+ by the picker', [5, 1, 1]);
-      // The toast's 되돌리기 is taken within its four seconds, before the (slower) look at every box. v39: 상세 shows it on
-      // short screens too (under the top bar), so 되돌리기 is a way back at every height.
+      // 되돌리기 at the card's tab row takes the 해저드 4 back (v51: at every height, and no time runs out).
       await longPressPen(page, 'hazard');
       await page.getByRole('button', { name: '4번', exact: true }).click();
       await expect(page.locator('#stake-hazard .pen-count')).toHaveText('4');
@@ -8160,9 +8574,11 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await settled(page);
       const sheet = await rect(page, '#menu');
       expectAligned(midX(sheet), width / 2, 'the menu centred across');
-      expectAligned(midY(sheet), height / 2, 'the menu centred down');
+      // v51 (the user's call: the strip above it narrower): centred between 8px from the top and 32px from the foot,
+      // at most that tall (it had kept 32px at both, at most 720px).
+      expectAligned(midY(sheet), (8 + height - 32) / 2, 'the menu centred between 8px from the top and 32px from the foot');
       expectAligned(sheet.width, Math.min(360, width - 32), 'the menu min(360px, 100vw − 32px) wide');
-      expect(sheet.height, 'the menu at most min(720px, 100dvh − 64px) tall').toBeLessThanOrEqual(Math.min(720, height - 64) + 0.5);
+      expect(sheet.height, 'the menu at most 100dvh − 40px tall').toBeLessThanOrEqual(height - 40 + 0.5);
       // The dim covers everything, the island included.
       expect(await pixelAt(page, ...edge), 'the island dims under the open menu').not.toEqual(barGround);
       expect(await pixelAt(page, ...corner), 'the screen dims').not.toEqual(cornerGround);
@@ -8207,7 +8623,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await settled(page);
       const groups = await menuLayout(page);
       expect(groups.map((g) => g.heading)).toEqual(['라운드', '기록 보관', '설정', null]);
-      expect(groups.map((g) => g.rows.map((r) => r.title))).toEqual([['1번 홀 멀리건', '새 라운드', '코스 바꾸기'], ['결과 보내기', '백업과 복원'], ['큰 글씨', '말로 입력'], ['앱 정보']]);
+      expect(groups.map((g) => g.rows.map((r) => r.title))).toEqual([['1번 홀 멀리건', '새 라운드', '코스 바꾸기'], ['결과 보내기', '백업과 복원'], ['큰 글씨', '대비 높게', '말로 입력'], ['앱 정보']]);
       // Each group is a region its heading names, for screen readers.
       for (const name of ['라운드', '기록 보관', '설정', '앱 정보']) await expect(page.locator('#menu').getByRole('region', { name, exact: true })).toHaveCount(1);
       const rows = groups.flatMap((g) => g.rows);
@@ -8227,11 +8643,49 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       });
       gaps.forEach((gap, i) => expectAligned(gap, gaps[0], `space before group ${i + 2}`));
       expect(gaps[0], 'groups stand apart').toBeGreaterThanOrEqual(12);
-      // On a 390×844 phone the whole menu fits above the bar, 앱 정보 included; a shorter screen scrolls it.
+      // On a 390×844 phone the whole menu fits, 앱 정보 included (v51, the user's call: a row longer with 대비 높게, the
+      // sheet's top stands nearer the screen's rather than scroll); a shorter screen scrolls it.
       if (height >= 800) expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the menu fits').toBeLessThanOrEqual(0);
     });
   });
 }
+
+// v51 (the user's call): with 대비 높게 the menu is a row longer, and its sheet's top stands nearer the screen's (8px, or
+// the safe-area inset where a phone has one) rather than scroll on a 390×844 phone; its foot keeps 32px up, the
+// island's foot showing under it. On the 360, 375 and 390 phones, as it is, in 큰 글씨, in a wider type and in 대비
+// 높게: its rows on one grid, nothing cut or lying on another, the sheet inside those bounds, and the whole menu on the
+// 390×844 phone where the type is not made longer.
+test.describe('the menu on 360, 375 and 390 phones as it is, in 큰 글씨, a wider type and 대비 높게 (v51)', () => {
+  // bypassCSP only to add the wider type's style.
+  test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
+  for (const [width, height] of [[360, 640], [375, 667], [390, 844]] as const) {
+    for (const how of ['as it is', '큰 글씨', 'a wider type', '대비 높게'] as const) {
+      test(`${width}×${height}, ${how}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (how === '대비 높게') await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (how === '큰 글씨') await bigText(page);
+        if (how === 'a wider type') await page.addStyleTag({ content: WIDER });
+        await menu(page);
+        await settled(page);
+        if (how === '대비 높게') await expect(page.locator('body')).toHaveClass(/\bcontrast\b/);
+        const rows = (await menuLayout(page)).flatMap((g) => g.rows);
+        expect(rows.map((r) => r.title)).toContain('대비 높게');
+        for (const r of rows) {
+          within1px(r.icon.x, rows[0].icon.x, `${r.title}: icon tile on one edge`);
+          within1px(r.text.x, rows[0].text.x, `${r.title}: title on one edge`);
+        }
+        expect(await layoutFaults(page, '#menu')).toEqual([]);
+        const sheet = await spanOf(page, '#menu');
+        expect(sheet.y, 'the sheet 8px or more below the screen’s top').toBeGreaterThanOrEqual(8 - 0.5);
+        expect(sheet.y + sheet.height, 'the sheet’s foot 32px or more up, the island showing under it').toBeLessThanOrEqual(height - 32 + 0.5);
+        if (height >= 800 && (how === 'as it is' || how === '대비 높게')) {
+          expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), 'the whole menu').toBeLessThanOrEqual(0);
+        }
+      });
+    }
+  }
+});
 
 test.describe('the 상세 row and the menu at 360 in 큰 글씨 and with wider type (v36)', () => {
   // bypassCSP only to add the widening style.

@@ -247,6 +247,15 @@ describe('one design system (v30)', () => {
       expect(glass!.selector, part).toContain(part);
     }
   });
+
+  // v51 (the user's call): the menu's top stands nearer the screen's so the whole of it fits a 390×844 phone; its foot
+  // keeps 32px up, so the island shows under it. It still keeps below a notch or a status bar and above the home
+  // indicator: the sheet's place and its height reserve the safe-area insets (a browser test cannot emulate them).
+  it('keeps the menu sheet inside the safe area: its place and its height reserve both insets (v51)', () => {
+    const sheet = rules(css).filter(({ selector }) => selector === '.menu-sheet').at(-1)!.body;
+    expect(sheet).toMatch(/inset-block:\s*max\(8px, env\(safe-area-inset-top\)\) calc\(32px \+ env\(safe-area-inset-bottom\)\)/);
+    expect(sheet).toMatch(/max-height:[^;]*env\(safe-area-inset-top\)[^;]*env\(safe-area-inset-bottom\)/);
+  });
 });
 
 describe('the words on screen (v23)', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRound } from '../src/round';
-import { CORRUPT_PREFIX, MAX_CORRUPT, PREFS_KEY, STORAGE_KEY, loadBackupMark, loadDisplay, loadPrefs, persistenceState, saveBackupMark, saveDisplay, savePrefs, clearRound, loadRound, parseRound, preserveUnreadable, requestPersistence, saveRound } from '../src/storage';
+import { CORRUPT_PREFIX, MAX_CORRUPT, PREFS_KEY, STORAGE_KEY, loadBackupMark, loadContrast, loadDisplay, loadPrefs, persistenceState, saveBackupMark, saveContrast, saveDisplay, savePrefs, clearRound, loadRound, parseRound, preserveUnreadable, requestPersistence, saveRound } from '../src/storage';
 
 function memory() {
   const map = new Map<string, string>();
@@ -167,6 +167,33 @@ describe('storage', () => {
     expect(loadDisplay(kv)).toEqual({ big: false, coach: false, home: false, voice: true, split: true, kakao: false });
     kv.setItem(PREFS_KEY, JSON.stringify({ split: 1 }));
     expect(loadDisplay(kv).split).toBe(false);
+  });
+
+  it('follows the phone for 대비 높게 until it is chosen, then keeps the choice, on or off, beside the rest (v51)', () => {
+    const kv = memory();
+    // Nothing chosen: null, so the phone's setting (prefers-contrast) decides.
+    expect(loadContrast(kv)).toBeNull();
+    savePrefs({ course: 'everis', front: 'pine', back: 'lake' }, kv);
+    expect(loadContrast(kv)).toBeNull();
+    expect(saveContrast(true, kv)).toBe(true);
+    expect(loadContrast(kv)).toBe(true);
+    expect(JSON.parse(kv.getItem(PREFS_KEY)!)).toEqual({ course: 'everis', front: 'pine', back: 'lake', contrast: true });
+    // Kept when the course, a display setting or the last backup is saved.
+    savePrefs({ course: 'everis', front: 'lake', back: 'pine' }, kv);
+    saveDisplay({ big: true }, kv);
+    saveBackupMark({ at: '2026-12-01', rounds: 3 }, kv);
+    expect(loadContrast(kv)).toBe(true);
+    expect(loadDisplay(kv).big).toBe(true);
+    // Off is a choice too: kept against a phone that asks for more contrast.
+    saveContrast(false, kv);
+    expect(loadContrast(kv)).toBe(false);
+    savePrefs({ course: 'everis', front: 'pine', back: 'lake' }, kv);
+    expect(loadContrast(kv)).toBe(false);
+    // A value that is not on or off reads as not chosen.
+    kv.setItem(PREFS_KEY, JSON.stringify({ contrast: 'yes' }));
+    expect(loadContrast(kv)).toBeNull();
+    expect(saveContrast(true, null)).toBe(false);
+    expect(loadContrast(null)).toBeNull();
   });
 
   it('reads a 9-hole round and keeps 18 or 9 holes only', () => {
