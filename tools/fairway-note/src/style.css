@@ -1825,6 +1825,12 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 .tab-label { font-size: var(--t-s); }   /* 13px, the v39 floor for text (the mock-up's 11px was under it) */
 .tab[aria-selected='true'] { position: relative; color: var(--on-glass); }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }
+/* v54 (the user's pick, B+): the chosen view's icon in lime lines, as what is chosen wears a lime edge (v39); with the
+   menu open, 메뉴's. The colour changes over 150ms, at once with less motion. */
+.tab .ti, .bar-menu .ti { transition: color .15s ease-out; }
+.tab[aria-selected='true'] .ti, .bar-menu[aria-expanded='true'] .ti { color: var(--lime); }
+body:has(#menu[open]) .tab[aria-selected='true'] .ti { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .tab .ti, .bar-menu .ti { transition: none; } }
 .hole-nav .switcher { width: 100%; }
 /* The icon stays in narrow columns too: it is the club's name now (v39). */
 @container (max-width: 103px) { .sheet .lbl-in > svg { display: block; } }

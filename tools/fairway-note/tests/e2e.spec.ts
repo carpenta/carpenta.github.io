@@ -11844,3 +11844,39 @@ for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.
     }
   });
 }
+
+/* ---------- v54: the golf set (the user's pick of three concepts, B+) ---------- */
+
+test('draws the chosen view’s icon in lime lines, its colour changing over 150ms (at once with less motion); with the menu open, 메뉴’s (v54)', async ({ page }) => {
+  await open(page);
+  const lime = await token(page, '--lime');
+  /** Each place on the island and whether its icon is drawn in lime: the icon's own colour, and its lines' paint. */
+  const limeOn = () => page.evaluate((lime) => ['#tab-card', '#tab-entry', '#tab-hist', '#bar-menu'].filter((id) => {
+    const ti = document.querySelector(`${id} .ti`)!;
+    const svg = ti.querySelector('svg')!;
+    return getComputedStyle(ti).color === lime && getComputedStyle(svg).stroke === lime;
+  }), lime);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-entry']);
+  // The pencil's lead, a small solid, takes the icon's colour too.
+  expect(await page.locator('#tab-entry .ti svg .ic-s').evaluate((el) => getComputedStyle(el).fill)).toBe(lime);
+  // 3:1 or more on the island's glass over the painted hole (9.7:1 measured), as every chosen edge.
+  const [chosen] = await contrastOf(page, [{ sel: '#tab-entry .ti', min: 3, unders: ['paint'] }]);
+  expect(chosen.ratio!, 'the chosen icon on the island').toBeGreaterThanOrEqual(3);
+  // The colour moves with the view, over 150ms.
+  const motion = await page.locator('#tab-card .ti').evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, duration: getComputedStyle(el).transitionDuration }));
+  expect(motion).toEqual({ property: 'color', duration: '0.15s' });
+  await tab(page, '스코어카드').click();
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-card']);
+  // With the menu open, 메뉴 is the chosen one; closed, the view's again.
+  await menu(page);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#bar-menu']);
+  await closeMenu(page);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-card']);
+  // With less motion it changes at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.locator('#tab-card .ti').evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+});
