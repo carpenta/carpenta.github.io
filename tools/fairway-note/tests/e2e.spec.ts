@@ -2583,7 +2583,7 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
         await settled(page);
         const strokes = () => page.evaluate((lines) => Object.fromEntries(Object.entries(lines).flatMap(([key, parts]) => parts.map((p) => [`${key} ${p}`, getComputedStyle(document.querySelector(`#stake-${key} ${p}`)!).stroke]))), PEN_LINES);
         // The card's own paints, read inside the card (it redefines the ink and the turf).
-        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--red-ink', '--water'].map((name) => {
+        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--water-on-glass'].map((name) => {
           const probe = document.createElement('i');
           probe.style.color = `var(${name})`;
           document.getElementById('sheet')!.append(probe);
@@ -2592,7 +2592,8 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
           return [name, colour];
         })));
         expect(await strokes(), 'unlit').toEqual({
-          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--red-ink'], 'hazard .ic-water': card['--water'], 'bunker .ic-sand': card['--ink'],
+          // v54: the hazard post outlined in the glyph's own colour, its water lighter on the glass (--red-ink and --water before).
+          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--ink'], 'hazard .ic-water': card['--water-on-glass'], 'bunker .ic-sand': card['--ink'],
         });
         for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
         await settled(page);
@@ -11918,3 +11919,50 @@ for (const [width, height] of [[375, 553], [360, 640], [360, 740], [390, 844]] a
     }
   });
 }
+
+// v53 measured the unlit hazard post at 2.24:1 on the glass, its --red-ink outline 1.80:1 and its water 2.85:1: the shape
+// carried no 3:1 there. v54 outlines the post in the glyph's own colour and lightens the water on the glass.
+test('outlines the hazard post in the glyph’s own colour and lightens its water on the glass: 3:1 or more, lit or not, in 큰 글씨 and 대비 높게 (v54)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const [red, water, waterOnGlass, sandInk] = [await token(page, '--red'), await token(page, '--water'), await token(page, '--water-on-glass'), await token(page, '--sand-ink')];
+  /** A paint of the hazard glyph as a mark in the glyph's place, so contrastOf reads it on the button's fill over the
+   * card's glass and the painted hole. */
+  const onButton = async (paint: string) => {
+    await page.locator('#stake-hazard .pen-icon').evaluate((el, colour) => {
+      const probe = el.appendChild(document.createElement('i'));
+      probe.id = 'paint-probe';
+      probe.textContent = '+';
+      probe.style.color = colour;
+    }, paint);
+    const [read] = await contrastOf(page, [{ sel: '#paint-probe', min: 3, unders: ['paint'] }]);
+    await page.locator('#paint-probe').evaluate((el) => el.remove());
+    return read.ratio!;
+  };
+  const post = page.locator('#stake-hazard .stake-hazard');
+  const water1 = page.locator('#stake-hazard .ic-water').first();
+  for (const mode of ['보통', '큰 글씨', '대비 높게'] as const) {
+    if (mode === '큰 글씨') await bigText(page);
+    if (mode === '대비 높게') await page.emulateMedia({ contrast: 'more' });
+    await page.getByRole('button', { name: '상세', exact: true }).click();
+    if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+    await settled(page);
+    // The post keeps its red face; its outline is the glyph's own colour (the card's light ink), the water lighter.
+    const ink = await page.locator('#stake-hazard .pen-icon svg').evaluate((el) => getComputedStyle(el).color);
+    expect(await post.evaluate((el) => getComputedStyle(el).fill), mode).toBe(red);
+    expect(await post.evaluate((el) => getComputedStyle(el).stroke), mode).toBe(ink);
+    expect(await water1.evaluate((el) => getComputedStyle(el).stroke), mode).toBe(waterOnGlass);
+    expect(await onButton(ink), `${mode}: the post's outline`).toBeGreaterThanOrEqual(3);
+    expect(await onButton(waterOnGlass), `${mode}: the water`).toBeGreaterThanOrEqual(3);
+    // Lit, a penalty taken: the outline in the sand's ink and the water its own colour, on the sand (opaque).
+    await page.getByRole('button', { name: '해저드 하나 더하기' }).click();
+    await settled(page);
+    expect(await post.evaluate((el) => getComputedStyle(el).stroke), `${mode} lit`).toBe(sandInk);
+    expect(await water1.evaluate((el) => getComputedStyle(el).stroke), `${mode} lit`).toBe(water);
+    expect(await edgeOf(page, ['#stake-hazard .stake-hazard', 'stroke'], ['#stake-hazard .pen-icon', 'backgroundColor']), `${mode} lit: the post's outline`).toBeGreaterThanOrEqual(3);
+    expect(await edgeOf(page, ['#stake-hazard .ic-water', 'stroke'], ['#stake-hazard .pen-icon', 'backgroundColor']), `${mode} lit: the water`).toBeGreaterThanOrEqual(3);
+    await page.locator('#undo').click();
+    await expect(page.locator('#stake-hazard')).not.toHaveClass(/\bon\b/);
+    await page.getByRole('button', { name: '기본', exact: true }).click();
+  }
+});

@@ -69,6 +69,9 @@
      is drawn in (turf 5.0:1, red 4.6:1 at worst; the plain ones fall to 3.1 and 2.7 over the rough). */
   --turf-on-chip: color-mix(in oklab, var(--turf) 60%, var(--ink));
   --red-on-chip: color-mix(in oklab, var(--red) 60%, var(--ink));
+  /* v54: the hazard glyph's water on the glass where 상세's penalties stand: --water there was 2.85:1, this 4.2:1 or more.
+     A lit penalty's sand keeps --water (3.39:1). */
+  --water-on-glass: color-mix(in oklab, var(--water) 75%, var(--white));
   --backdrop-light: color-mix(in srgb, var(--deep) 22%, transparent);
   --backdrop: color-mix(in srgb, var(--deep) 36%, transparent);
   --backdrop-strong: color-mix(in srgb, var(--deep) 52%, transparent);
@@ -1326,10 +1329,11 @@ button.ct-col:focus-visible { outline-offset: -3px; }
    They grow with the text in 큰 글씨, as the names under them do. */
 .stake-ob { fill: var(--white); }
 .stake-ob-side { fill: var(--quiet); stroke: none; }
-.stake-hazard { fill: var(--red); stroke: var(--red-ink); }
+.stake-hazard { fill: var(--red); stroke: currentColor; }   /* v54: outlined in the glyph's colour (--red-ink was 1.8:1 on the glass) */
 .stake-hazard-side { fill: var(--red-ink); stroke: none; }
 .ic-grass { stroke: var(--turf); }
-.ic-water { stroke: var(--water); }
+.ic-water { stroke: var(--water-on-glass); }
+.pen.on .ic-water { stroke: var(--water); }
 .ic-sand { fill: var(--sand); }
 .ic-lip { stroke: var(--sand-line); }   /* v54: the bunker's lip, a detail line in the sand's darker edge */
 body.big .pen-icon svg { width: var(--ic-card-big); height: var(--ic-card-big); }
