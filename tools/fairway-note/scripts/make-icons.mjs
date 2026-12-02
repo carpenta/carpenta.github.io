@@ -1,74 +1,174 @@
-// Draws the app icons from one iron-head drawing and renders the PNGs with Playwright Chromium.
+// Renders the app icons from the master drawing, scripts/app-icon.svg, with Playwright Chromium. No network.
 // Run from tools/fairway-note: node scripts/make-icons.mjs [outDir]   (outDir defaults to public)
-// Writes favicon.svg, apple-touch-icon.png (180), icon-192.png and icon-512.png. The output is committed in public/;
-// rerun only when the drawing changes, and render into a scratch folder first to compare.
-import { mkdir, writeFile } from 'node:fs/promises';
+//
+// Writes:
+//   apple-touch-icon.png (180): the master as drawn, opaque. iOS rounds the corners, and the hole keeps clear of them.
+//   icon-192.png, icon-512.png: purpose "any", the same with its corners cut round, for installs that show it as it is.
+//   icon-maskable-192.png, icon-maskable-512.png: purpose "maskable", full bleed, the hole moved into the safe zone.
+// public/favicon.svg is drawn by hand for 16-20px (fewer, bolder shapes) and is not written here.
+//
+// Each PNG is drawn at four times its size and halved twice, so the mottled rough, the tree crowns and the dotted line
+// resample smoothly, and the script writes the PNG itself: RGB where every pixel is opaque (no alpha channel at all for
+// iOS to fill black), each row with the filter that leaves the least to compress, at zlib's level 9. The service worker
+// precaches every icon, so their size counts on a first visit.
+// Before writing anything it checks where the hole's solid pixels fall: within 90% of iOS's corner curve as drawn, and
+// inside the maskable safe zone (a centred circle with a radius of 40%) once moved. It stops if either fails. The output
+// is committed in public/; rerun when the master changes, into a scratch folder first to compare.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 
 const out = process.argv[2] ?? 'public';
+const master = await readFile(new URL('./app-icon.svg', import.meta.url), 'utf8');
 
-// Grass palette: Turf is the brand green (also the manifest theme_color), Turf ink the darkest tone.
-const TURF = '#2F7D3A';
-const INK = '#17301A';
+/** The maskable icons' hole: its smallest enclosing circle (centre 511, 583.5, radius 522 as drawn) scaled into the zone. */
+const MASKABLE_HOLE = 'translate(512 512) scale(.77) translate(-511 -583.5)';
+/** The "any" icons' corner radius, a share of their size. */
+const TILE_RADIUS = 0.225;
+/** iOS's corner curve, close to a squircle with this exponent; the hole stays within 90% of it. */
+const SQUIRCLE = 5;
 
-// An iron head seen from the face, on a 512 grid: toe on the left, the hosel rising up-right into the shaft.
-const HEAD = 'M171.8 240.9C124.2 225.8 87.5 246.3 88.6 294.9C89.7 327.3 100.5 353.2 126.4 362.9C195.5 377 303.5 378 357.5 369.4C376.7 366.4 385.2 348.3 389.9 327.3L422.8 182.3L396 174.1L366.6 269C362.2 283.4 337.3 296.2 323 291.6Z';
-const FERRULE = 'M422.3 182.2L396.5 174.2L405.3 156.6L424.9 162.7Z';
-const SHAFT = 'M422.1 166.4L405.6 161.2L507.2 -175.8L528.9 -169.1Z';
-const GROOVES = 'M128.6 277.6H230.1M124.2 299.2H293.8M126.4 320.8H323M135 342.4H327.3';
-
-// Home-screen icon. Full bleed, so it also works when the OS masks it (manifest purpose "any maskable"): the head,
-// hosel and ferrule stay inside the maskable safe zone, a centred circle with a radius of 40%. Light comes from the
-// top left; the lit rim and the shaded sole are the head minus a copy of itself shifted toward or away from the light.
-const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="turf" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#368A43"/><stop offset="1" stop-color="#28702F"/></linearGradient>
-    <pattern id="mown" width="96" height="96" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="48" height="96" fill="#fff" fill-opacity=".035"/></pattern>
-    <linearGradient id="steel" x1="0" y1="228" x2="0" y2="379" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#EEF4EC"/><stop offset="1" stop-color="#D2DECC"/></linearGradient>
-    <linearGradient id="shaft" x1="399" y1="175" x2="419.7" y2="181.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7FAF5"/><stop offset="1" stop-color="#B7C5B1"/></linearGradient>
-    <filter id="drop" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="4" dy="11" stdDeviation="10" flood-color="#0B1F10" flood-opacity=".3"/></filter>
-    <path id="head" d="${HEAD}"/>
-    <clipPath id="inside"><use href="#head"/></clipPath>
-    <mask id="lit"><rect width="512" height="512" fill="#fff"/><use href="#head" x="3" y="5"/></mask>
-    <mask id="shade"><rect width="512" height="512" fill="#fff"/><use href="#head" x="-5" y="-8"/></mask>
-  </defs>
-  <rect width="512" height="512" fill="url(#turf)"/>
-  <rect width="512" height="512" fill="url(#mown)"/>
-  <g filter="url(#drop)">
-    <path d="${SHAFT}" fill="url(#shaft)"/>
-    <path d="${FERRULE}" fill="${INK}"/>
-    <use href="#head" fill="url(#steel)"/>
-  </g>
-  <g clip-path="url(#inside)">
-    <rect width="512" height="512" fill="#C3D0BD" mask="url(#shade)"/>
-    <rect width="512" height="512" fill="#fff" mask="url(#lit)"/>
-  </g>
-  <path d="${GROOVES}" fill="none" stroke="#9FB49A" stroke-width="7.5" stroke-linecap="round"/>
-</svg>`;
-
-// Tab icon: the same head, a little larger, in flat colours on a rounded tile, with two bold grooves that hold up at 16px.
-const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <clipPath id="tile"><rect width="32" height="32" rx="7"/></clipPath>
-  <rect width="32" height="32" rx="7" fill="${TURF}"/>
-  <g clip-path="url(#tile)"><g transform="matrix(.0648 0 0 .0648 -2.57 -.27)">
-    <path d="M421.6 193.3L390.7 183.8L500.5 -177.9L535.6 -167Z" fill="#DCE5D8"/>
-    <path d="${HEAD}" fill="#fff"/>
-    <path d="M141.5 303.5H303.5M137.2 338.1H327.3" fill="none" stroke="${TURF}" stroke-width="24" stroke-linecap="round"/>
-  </g></g>
-</svg>
-`;
-
-await mkdir(out, { recursive: true });
-await writeFile(join(out, 'favicon.svg'), favicon);
-console.log(`wrote ${join(out, 'favicon.svg')}`);
+const HOLE = /<g id="hole" transform="[^"]*">/;
+if (!HOLE.test(master)) throw new Error('scripts/app-icon.svg has no <g id="hole" transform="…">');
+const maskable = master.replace(HOLE, `<g id="hole" transform="${MASKABLE_HOLE}">`);
+/** The hole alone: the ground and the light hidden. */
+const holeOnly = (svg) => svg.replace('<g id="ground">', '<g id="ground" display="none">').replace('<g id="light">', '<g id="light" display="none">');
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
-for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
-  await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<style>html,body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${appIcon}`);
-  await page.screenshot({ path: join(out, name) });
+
+/** How far the hole's solid pixels (alpha 128 or more) reach at 1024: the largest squircle and circle radius, as shares of 512. */
+async function reach(svg) {
+  return page.evaluate(async ({ svg, n }) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    const ctx = new OffscreenCanvas(1024, 1024).getContext('2d');
+    ctx.drawImage(img, 0, 0, 1024, 1024);
+    const { data } = ctx.getImageData(0, 0, 1024, 1024);
+    let squircle = 0;
+    let circle = 0;
+    for (let y = 0; y < 1024; y++) {
+      for (let x = 0; x < 1024; x++) {
+        if (data[(y * 1024 + x) * 4 + 3] < 128) continue;
+        const dx = Math.abs(x + 0.5 - 512) / 512;
+        const dy = Math.abs(y + 0.5 - 512) / 512;
+        squircle = Math.max(squircle, (dx ** n + dy ** n) ** (1 / n));
+        circle = Math.max(circle, Math.hypot(dx, dy));
+      }
+    }
+    return { squircle, circle };
+  }, { svg, n: SQUIRCLE });
+}
+
+/** A PNG of RGBA pixels: RGB when every pixel is opaque, each row with the filter whose output sums smallest. */
+function encodePng(size, rgba) {
+  const opaque = rgba.every((v, i) => i % 4 !== 3 || v === 255);
+  const ch = opaque ? 3 : 4;
+  const stride = size * ch;
+  const px = Buffer.alloc(size * stride);
+  for (let i = 0, j = 0; i < rgba.length; i += 4) for (let c = 0; c < ch; c++) px[j++] = rgba[i + c];
+  const rows = Buffer.alloc(size * (stride + 1));
+  const row = Buffer.alloc(stride + 1);
+  for (let y = 0; y < size; y++) {
+    let best = Infinity;
+    for (let filter = 0; filter < 5; filter++) {
+      row[0] = filter;
+      let sum = 0;
+      for (let x = 0; x < stride; x++) {
+        const left = x >= ch ? px[y * stride + x - ch] : 0;
+        const up = y > 0 ? px[(y - 1) * stride + x] : 0;
+        const corner = x >= ch && y > 0 ? px[(y - 1) * stride + x - ch] : 0;
+        let predict = 0;
+        if (filter === 1) predict = left;
+        else if (filter === 2) predict = up;
+        else if (filter === 3) predict = (left + up) >> 1;
+        else if (filter === 4) {
+          const p = left + up - corner;
+          const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)];
+          predict = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner;
+        }
+        const value = (px[y * stride + x] - predict) & 255;
+        row[x + 1] = value;
+        sum += value < 128 ? value : 256 - value;
+      }
+      if (sum < best) {
+        best = sum;
+        row.copy(rows, y * (stride + 1));
+      }
+    }
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8;
+  header[9] = opaque ? 2 : 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows, { level: 9, memLevel: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** The SVG as a PNG at `size`: drawn at four times the size and halved twice; `round` cuts the corners off. */
+async function render(svg, size, { round = false } = {}) {
+  const base64 = await page.evaluate(async ({ svg, size, round, radius }) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    let canvas = new OffscreenCanvas(size * 4, size * 4);
+    const first = canvas.getContext('2d');
+    if (round) {
+      first.beginPath();
+      first.roundRect(0, 0, size * 4, size * 4, size * 4 * radius);
+      first.clip();
+    }
+    first.drawImage(img, 0, 0, size * 4, size * 4);
+    for (const step of [size * 2, size]) {
+      const next = new OffscreenCanvas(step, step);
+      const ctx = next.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(canvas, 0, 0, step, step);
+      canvas = next;
+    }
+    const bytes = new Uint8Array(canvas.getContext('2d').getImageData(0, 0, size, size).data.buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  }, { svg, size, round, radius: TILE_RADIUS });
+  return encodePng(size, Buffer.from(base64, 'base64'));
+}
+
+const drawn = await reach(holeOnly(master));
+const moved = await reach(holeOnly(maskable));
+console.log(`hole as drawn: ${(drawn.squircle * 100).toFixed(1)}% of iOS's corner curve (at most 90%)`);
+console.log(`hole in the maskable icons: within ${(moved.circle * 50).toFixed(1)}% of the size from the centre (the safe zone is 40%)`);
+if (drawn.squircle > 0.9 || moved.circle > 0.8) {
+  await browser.close();
+  throw new Error('the hole leaves its zone: move it in scripts/app-icon.svg or change MASKABLE_HOLE');
+}
+
+await mkdir(out, { recursive: true });
+const outputs = [
+  ['apple-touch-icon.png', master, 180, false],
+  ['icon-192.png', master, 192, true],
+  ['icon-512.png', master, 512, true],
+  ['icon-maskable-192.png', maskable, 192, false],
+  ['icon-maskable-512.png', maskable, 512, false],
+];
+for (const [name, svg, size, round] of outputs) {
+  await writeFile(join(out, name), await render(svg, size, { round }));
   console.log(`wrote ${join(out, name)}`);
 }
 await browser.close();
