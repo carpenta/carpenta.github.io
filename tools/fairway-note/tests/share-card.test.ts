@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyze, newRound, type Hole, type Round } from '../src/round';
-import { SHARE_CARD_SIZE, SHARE_WEIGHTS, markShapes, shareCardContent, shareCardFileName, shareCardLayout, useSharePalette, type DrawOp, type TextOp } from '../src/share-card';
+import { SHARE_CARD_SIZE, SHARE_WEIGHTS, markShapes, shareCardContent, shareCardFileName, shareCardLayout, useSharePalette, type DrawOp, type GroupOp, type TextOp } from '../src/share-card';
 
 // The app reads its palette from style.css when it draws; these tests draw in a fixed set of colours.
 useSharePalette({
@@ -62,6 +62,39 @@ const text = (ops: DrawOp[], id: string) => {
 };
 const ids = (ops: DrawOp[]) => flat(ops).map((op) => op.id).filter((id): id is string => !!id);
 const shapes = (op: DrawOp | undefined) => (op?.kind === 'group' ? op.ops.map((o) => o.kind) : []);
+
+/** An operation's drawing alone: no id, nothing left undefined. */
+const drawing = (op: DrawOp) => Object.fromEntries(Object.entries(op).filter(([key, value]) => key !== 'id' && value !== undefined));
+/** `#rrggbb` at an opacity, as the card writes a colour with alpha. */
+const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+/**
+ * public/favicon.svg as the card's operations: its tile's clip, and each rect, circle and path in order with its fill,
+ * stroke and stroke width (an opacity folded into the colour). The card strokes paths with round caps, so the tab icon's
+ * stroked paths must have them too.
+ */
+function faviconAsOps() {
+  const svg = readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8');
+  const tile = /<clipPath id="tile"><rect width="32" height="32" rx="([\d.]+)"\/><\/clipPath>/.exec(svg);
+  expect(tile, 'the tile’s clip').not.toBeNull();
+  // Only shapes the card draws: anything else would be left out of the comparison below.
+  const tags = [...svg.matchAll(/<(\w+)/g)].map((m) => m[1]).filter((tag) => !['svg', 'clipPath', 'g'].includes(tag));
+  expect(tags.filter((tag) => !['rect', 'circle', 'path'].includes(tag))).toEqual([]);
+  const body = svg.replace(/<clipPath[\s\S]*?<\/clipPath>/, '');
+  const ops = [...body.matchAll(/<(rect|circle|path)\b([^>]*)\/>/g)].map(([, kind, list]) => {
+    const a = Object.fromEntries([...list.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    const paint = (color: string | undefined, opacity: string | undefined) => (!color || color === 'none' ? undefined : opacity ? rgba(color, Number(opacity)) : color);
+    // An SVG shape with no fill is filled black, which the card would not draw: each one says its fill.
+    expect(a.fill, `${kind} ${list}`).toBeDefined();
+    const stroke = paint(a.stroke, a['stroke-opacity']);
+    if (kind === 'path' && stroke) expect(a['stroke-linecap'], a.d).toBe('round');
+    const shape = kind === 'rect' ? { x: Number(a.x ?? 0), y: Number(a.y ?? 0), w: Number(a.width), h: Number(a.height), r: a.rx === undefined ? undefined : Number(a.rx) }
+      : kind === 'circle' ? { cx: Number(a.cx), cy: Number(a.cy), r: Number(a.r) }
+      : { d: a.d };
+    const op = { kind, ...shape, fill: paint(a.fill, a['fill-opacity']), stroke, lineWidth: stroke ? Number(a['stroke-width'] ?? 1) : undefined };
+    return drawing(op as DrawOp);
+  });
+  return { clip: { x: 0, y: 0, w: 32, h: 32, r: Number(tile![1]) }, ops };
+}
 
 describe('share card content', () => {
   it('takes every number from the round analysis, as the round summary shows it', () => {
@@ -191,6 +224,20 @@ describe('share card layout', () => {
     expect(text(ops, 'to-par').text).toBe('+9');
     expect(text(ops, 'wordmark').text).toBe('Fairway Note');
     expect(text(ops, 'total').size).toBeGreaterThan(text(ops, 'course').size * 3);
+  });
+
+  it('draws the app icon beside the wordmark as public/favicon.svg draws it: the same shapes in the same colours (v53)', () => {
+    const icon = find(shareCardLayout(fullRound()).ops, 'wordmark-icon');
+    expect(icon?.kind).toBe('group');
+    const group = icon as GroupOp;
+    const favicon = faviconAsOps();
+    expect(group.clip).toEqual(favicon.clip);
+    // The tab icon's 32 units, scaled evenly to the icon's size.
+    expect(group.transform![0]).toBe(group.transform![3]);
+    expect([group.transform![1], group.transform![2]]).toEqual([0, 0]);
+    expect(group.ops.map(drawing)).toEqual(favicon.ops);
+    // The hole, not the iron it replaced: the flag's red and the pond's blue among the fills.
+    expect(favicon.ops.map((op) => op.fill)).toEqual(expect.arrayContaining(['#dc4a3c', '#3d86a3']));
   });
 
   it('marks the score against par the way the scorecard marks a hole: a circle under, nothing at even, a square over', () => {
