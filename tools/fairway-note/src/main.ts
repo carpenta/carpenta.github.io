@@ -2278,7 +2278,7 @@ const homeLineDue = () => !homeSeen && !standalone() && kakaoInApp(navigator.use
 
 /** The line opens this phone's steps; 알겠어요 there puts it and 지난 라운드's card away for good, the picker keeping focus. */
 function bindHomeLine(): void {
-  $('pk-home').addEventListener('click', () => openHomeSteps($<HTMLDialogElement>('home-steps'), homePhone(navigator.userAgent, navigator.maxTouchPoints), () => {
+  $('pk-home').addEventListener('click', () => openHomeSteps($<HTMLDialogElement>('home-steps'), homePhone(navigator.userAgent, navigator.maxTouchPoints), $('pk-home'), () => {
     homeSeen = true;
     saveDisplay({ home: true });
     $('pk-home').hidden = true;

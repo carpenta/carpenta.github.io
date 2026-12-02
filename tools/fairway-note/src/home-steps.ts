@@ -17,20 +17,27 @@ export function homePhone(ua: string, touchPoints = 0): HomePhone {
 
 /**
  * Opens the steps in `dialog` (#home-steps) for `phone`: the iPhone's with its note that its home-screen app keeps its own
- * records, the Android's, or both. `onSeen` runs on 알겠어요 alone, after the sheet has closed; Escape keeps the line.
+ * records, the Android's, or both. `onSeen` runs on 알겠어요 alone, after the sheet has closed; Escape keeps the line and
+ * gives the focus back to `opener`, as the app's other sheets do (WebKit does not focus a button it clicks, so the
+ * browser's own return had nothing to go back to).
  */
-export function openHomeSteps(dialog: HTMLDialogElement, phone: HomePhone, onSeen: () => void): void {
+export function openHomeSteps(dialog: HTMLDialogElement, phone: HomePhone, opener: HTMLElement, onSeen: () => void): void {
   const parts: [string, boolean][] = [['hs-ios', phone !== 'android'], ['hs-android', phone !== 'ios'], ['hs-then', phone !== 'android']];
   for (const [id, shown] of parts) {
     const part = dialog.querySelector<HTMLElement>(`#${id}`);
     if (part) part.hidden = !shown;
   }
   const ok = dialog.querySelector<HTMLButtonElement>('#hs-ok');
+  let wasSeen = false;
   const seen = () => {
+    wasSeen = true;
     dialog.close();
     onSeen();
   };
   ok?.addEventListener('click', seen, { once: true });
-  dialog.addEventListener('close', () => ok?.removeEventListener('click', seen), { once: true });
+  dialog.addEventListener('close', () => {
+    ok?.removeEventListener('click', seen);
+    if (!wasSeen) opener.focus();
+  }, { once: true });
   dialog.showModal();
 }
