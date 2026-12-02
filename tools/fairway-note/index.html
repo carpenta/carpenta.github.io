@@ -110,7 +110,7 @@
               <form class="vc-form" id="vc-form" novalidate>
                 <div class="vc-head">
                   <h2 id="vc-title">말로 입력</h2>
-                  <button type="button" class="vc-close" id="vc-close" aria-label="닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+                  <button type="button" class="vc-close" id="vc-close" aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button>
                 </div>
                 <div class="vc-field">
                   <input class="vc-line" id="vc-line" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-labelledby="vc-title" aria-describedby="vc-error vc-help vc-example" />
@@ -130,7 +130,7 @@
                   <div><dt>세컨</dt><dd>그린을 향한 샷, 레이업 포함</dd></div>
                   <div><dt>어프로치</dt><dd>그린 주변 짧은 샷, 벙커샷 포함</dd></div>
                 </dl>
-                <button type="button" class="st-close" id="split-tip-close" aria-label="세컨과 어프로치 설명 닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+                <button type="button" class="st-close" id="split-tip-close" aria-label="세컨과 어프로치 설명 닫기"><svg data-icon="close" data-size="ctl"></svg></button>
               </div>
             </div>
 
@@ -216,7 +216,7 @@
             <!-- The finding first (v29); how it is counted waits behind ⓘ, with the split holes' note (v28) -->
             <div class="lost-head">
               <h3 id="lost-title">타수를 잃은 곳</h3>
-              <button type="button" class="info-toggle" id="lost-how" aria-expanded="false" aria-controls="lost-how-box" aria-label="세는 방법"><svg data-icon="info-circle" data-size="ctl"></svg></button>
+              <button type="button" class="info-toggle" id="lost-how" aria-expanded="false" aria-controls="lost-how-box" aria-label="세는 방법"><svg data-icon="info" data-size="ctl"></svg></button>
             </div>
             <p id="lost-note" class="muted">홀을 기록하면 보여요.</p>
             <div class="how-box" id="lost-how-box" hidden>
@@ -274,7 +274,7 @@
             <p>브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요(iPhone Safari는 7일). 홈 화면에서 열면 이 규칙을 피해요.</p>
             <ol class="steps">
               <li><b>iPhone</b>Safari에서 공유를 누르고 홈 화면에 추가를 고르세요.</li>
-              <li><b>Android</b>Chrome에서 <svg data-icon="dots-vertical" class="kebab" data-size="pill"></svg> 메뉴를 누르고 홈 화면에 추가를 고르세요.</li>
+              <li><b>Android</b>Chrome에서 <svg data-icon="dots" class="kebab" data-size="pill"></svg> 메뉴를 누르고 홈 화면에 추가를 고르세요.</li>
             </ol>
           </div>
           <div class="nc-row">
@@ -292,7 +292,7 @@
       <div class="bar">
         <div class="tabs" role="tablist">
           <button class="tab" type="button" role="tab" id="tab-card" aria-selected="false" aria-controls="card-view" tabindex="-1">
-            <span class="ti"><svg data-icon="table" data-size="nav"></svg></span>
+            <span class="ti"><svg data-icon="scorecard" data-size="nav"></svg></span>
             <span class="tab-label">스코어<wbr>카드</span>
           </button>
           <button class="tab" type="button" role="tab" id="tab-entry" aria-selected="true" aria-controls="entry" tabindex="0">
@@ -307,7 +307,7 @@
         <!-- 메뉴 opens the menu sheet over any view: not a tab, so the tab list keeps the three views. While the sheet is
              open it stays in view, marked, and says it is expanded (v36). -->
         <button class="bar-menu" type="button" id="bar-menu" data-menu aria-haspopup="dialog" aria-expanded="false">
-          <span class="ti"><svg data-icon="menu-2" data-size="nav"></svg></span>
+          <span class="ti"><svg data-icon="menu" data-size="nav"></svg></span>
           <span class="tab-label">메뉴</span>
         </button>
       </div>
@@ -317,14 +317,14 @@
          items sorted by job under quiet headings: the round, keeping the record, settings, then the app. -->
     <dialog id="menu" class="sheet-dialog menu-sheet" aria-labelledby="menu-title">
       <div class="grab" aria-hidden="true"></div>
-      <div class="menu-head"><h2 id="menu-title">메뉴</h2><button id="menu-close" class="menu-close" type="button" aria-label="닫기"><svg data-icon="x" data-size="ctl"></svg></button></div>
+      <div class="menu-head"><h2 id="menu-title">메뉴</h2><button id="menu-close" class="menu-close" type="button" aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></div>
       <section class="mg" aria-labelledby="mg-round">
         <h3 class="mg-h" id="mg-round">라운드</h3>
         <ul class="menu-list">
           <!-- 멀리건 (v36): counted on its own row, two taps from 기록 (메뉴, then +); its title names the hole -->
           <li>
             <div class="mi mi-step" id="mi-mulligan" role="group" aria-labelledby="mulligan-title">
-              <span class="ic"><svg data-icon="rotate-clockwise" data-size="nav"></svg></span>
+              <span class="ic"><svg data-icon="mulligan" data-size="nav"></svg></span>
               <span class="mi-t"><b id="mulligan-title">이 홀 멀리건</b><small>타수에 넣지 않아요</small></span>
               <span class="stepper">
                 <button id="mulligan-minus" class="step-sm" type="button" aria-label="멀리건 하나 빼기"><svg data-icon="minus" data-size="ctl"></svg></button>
@@ -335,7 +335,7 @@
           </li>
           <li>
             <button class="mi" type="button" id="mi-new" aria-expanded="false" aria-controls="mp-new">
-              <span class="ic"><svg data-icon="plus" data-size="nav"></svg></span>
+              <span class="ic"><svg data-icon="new-round" data-size="nav"></svg></span>
               <span class="mi-t"><b>새 라운드</b><small><span id="new-sub"></span></small></span>
               <svg data-icon="chevron-right" class="chev" data-size="row"></svg>
             </button>
@@ -346,7 +346,7 @@
           </li>
           <li>
             <button class="mi" type="button" id="mi-course" aria-expanded="false" aria-controls="mp-course">
-              <span class="ic"><svg data-icon="flag-3" data-size="nav"></svg></span>
+              <span class="ic"><svg data-icon="flag" data-size="nav"></svg></span>
               <span class="mi-t"><b>코스 바꾸기</b><small><span id="course-name">에버리스 골프리조트 새별·레이크</span></small></span>
               <svg data-icon="chevron-right" class="chev" data-size="row"></svg>
             </button>
@@ -422,7 +422,7 @@
         <ul class="menu-list">
           <li>
             <button class="mi" type="button" id="mi-about" aria-expanded="false" aria-controls="mp-about">
-              <span class="ic"><svg data-icon="info-circle" data-size="nav"></svg></span>
+              <span class="ic"><svg data-icon="info" data-size="nav"></svg></span>
               <span class="mi-t"><b>앱 정보</b><small><span id="menu-version"></span></small></span>
               <svg data-icon="chevron-right" class="chev" data-size="row"></svg>
             </button>
@@ -455,7 +455,7 @@
       <div class="grab" aria-hidden="true"></div>
       <header class="sum-head">
         <div><h2 id="qa-title">누르지 않은 홀이 있어요</h2><p id="qa-sub"></p></div>
-        <button class="sum-close" type="button" id="qa-close" aria-label="닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+        <button class="sum-close" type="button" id="qa-close" aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button>
       </header>
       <p id="qa-none" class="qa-none" hidden>넣은 홀이 없어 비워 둘 수 없어요.</p>
       <div class="check-actions">
@@ -472,7 +472,7 @@
       <div class="sum-body" id="sum-body">
         <header class="sum-head">
           <div><h2 id="sum-title">라운드 요약</h2><p id="sum-sub"></p></div>
-          <button class="sum-close" type="button" id="sum-close" aria-label="요약 닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+          <button class="sum-close" type="button" id="sum-close" aria-label="요약 닫기"><svg data-icon="close" data-size="ctl"></svg></button>
         </header>
         <div class="sum-hero">
           <div class="sum-ring" id="sum-ring" data-tone="over"><b id="sum-total">0</b><span>타</span></div>
@@ -522,7 +522,7 @@
       <p class="hi-osm" id="hi-osm" hidden>그림은 OpenStreetMap 지도 데이터로 그린 실제 홀 모양이에요. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="© OpenStreetMap 기여자, 새 창">© OpenStreetMap 기여자</a></p>
       <p class="hi-osm" id="hi-traced" hidden>그림은 골프장 공식 코스 안내도를 보고 대략 따라 그린 모양이에요.</p>
       <p class="hi-art" id="hi-marks" hidden>그림의 100 m·150 m 표시는 그린 중앙까지의 거리예요.</p>
-      <a class="hi-link" id="hole-guide" target="_blank" rel="noopener noreferrer" aria-label="공식 홀 안내, 새 창" hidden>공식 홀 안내 보기<svg data-icon="external-link" data-size="badge"></svg></a>
+      <a class="hi-link" id="hole-guide" target="_blank" rel="noopener noreferrer" aria-label="공식 홀 안내, 새 창" hidden>공식 홀 안내 보기<svg data-icon="external" data-size="badge"></svg></a>
     </dialog>
 
     <!-- 라운드 마치기: a quick check before the summary, only when something looks unfinished -->
@@ -530,7 +530,7 @@
       <div class="grab" aria-hidden="true"></div>
       <header class="sum-head">
         <div><h2 id="check-title">라운드를 마칠까요?</h2><p id="check-sub"></p></div>
-        <button class="sum-close" type="button" id="check-close" aria-label="닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+        <button class="sum-close" type="button" id="check-close" aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button>
       </header>
       <ul class="check-list" id="check-list"></ul>
       <div class="check-actions">
@@ -547,7 +547,7 @@
         <div><h2 id="kakao-title">카카오톡 안에서 열었어요</h2></div>
       </header>
       <p id="kakao-why" class="kakao-why">기록은 브라우저마다 따로 남아요. 여기서 남긴 기록은 휴대폰의 Chrome·Safari나 홈 화면 앱에서는 보이지 않을 수 있어요.</p>
-      <p id="kakao-android" class="kakao-how">휴대폰 브라우저로 열려면 오른쪽 아래 <svg data-icon="dots-vertical" class="kebab" data-size="pill"></svg> <b>더보기</b>를 누르고 <b>다른 브라우저로 열기</b>를 고르세요.</p>
+      <p id="kakao-android" class="kakao-how">휴대폰 브라우저로 열려면 오른쪽 아래 <svg data-icon="dots" class="kebab" data-size="pill"></svg> <b>더보기</b>를 누르고 <b>다른 브라우저로 열기</b>를 고르세요.</p>
       <p id="kakao-ios" class="kakao-how">Safari로 열려면 오른쪽 아래 <b>공유</b> 버튼을 누르고 <b>Safari</b>를 고르세요.</p>
       <p class="kakao-then">그 브라우저에서 홈 화면에 추가하면 앱처럼 열 수 있어요.</p>
       <div class="check-actions">
@@ -565,7 +565,7 @@
       <p id="hs-why" class="kakao-why">브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요(iPhone Safari는 7일). 홈 화면에서 열면 기록이 더 오래 남아요.</p>
       <ol class="steps">
         <li id="hs-ios"><b>iPhone</b>Safari 아래의 <strong>공유</strong> 버튼을 누르고 <strong>홈 화면에 추가</strong>를 고르세요.</li>
-        <li id="hs-android"><b>Android</b>Chrome의 <svg data-icon="dots-vertical" class="kebab" data-size="pill"></svg> 메뉴에서 <strong>홈 화면에 추가</strong>를 고르세요.</li>
+        <li id="hs-android"><b>Android</b>Chrome의 <svg data-icon="dots" class="kebab" data-size="pill"></svg> 메뉴에서 <strong>홈 화면에 추가</strong>를 고르세요.</li>
       </ol>
       <p id="hs-then" class="kakao-then">iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.</p>
       <div class="check-actions">
@@ -586,7 +586,7 @@
       <div class="sp-head">
         <span class="sp-ico" id="sp-ico" aria-hidden="true"></span>
         <h2 class="sp-title"><span class="sp-club" id="sp-club"></span><span class="sp-shot" id="sp-shot"></span><span class="sp-help" id="sp-help" hidden></span></h2>
-        <button type="button" class="sp-close" id="sp-close" aria-label="닫기"><svg data-icon="x" data-size="ctl"></svg></button>
+        <button type="button" class="sp-close" id="sp-close" aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button>
       </div>
       <div class="sp-shots" id="sp-shots" role="group" aria-label="샷" hidden></div>
       <div class="sp-chips" id="sp-chips" role="group" aria-label="세부"></div>

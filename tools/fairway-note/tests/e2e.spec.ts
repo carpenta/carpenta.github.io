@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readPng } from './png';
+import { SHAPES, type ShapeName } from '../src/icon-set';
 
 const STORAGE_KEY = 'fairway-note:round:v1';
 const PREFS_KEY = 'fairway-note:prefs:v1';
@@ -1893,11 +1894,11 @@ test('once a round is kept, 지난 라운드 suggests the home screen in one lin
   await expect(page.locator('#hc-more')).toBeHidden();
   await page.getByRole('button', { name: '방법 보기' }).click();
   await expect(page.locator('#hc-more .steps li')).toHaveCount(2);
-  // Chrome's ⋮ menu (v25): Tabler's dots-vertical, since the bundled font has no ⋮, centred on the words beside it.
+  // Chrome's ⋮ menu (v25): the set's dots (v54; Tabler's dots-vertical before), since the bundled font has no ⋮, centred on the words beside it.
   const android = page.locator('#hc-more .steps li').nth(1);
   await expect(android).not.toContainText('⋮');
   const kebab = await android.evaluate((li) => {
-    const svg = li.querySelector('svg[data-icon="dots-vertical"]')!;
+    const svg = li.querySelector('svg[data-icon="dots"]')!;
     const text = [...li.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes('메뉴'))!;
     const range = document.createRange();
     const at = text.textContent!.indexOf('메뉴');
@@ -6927,40 +6928,40 @@ for (const [width, height] of [[360, 640], [375, 553]]) {
   });
 }
 
-/* ---------- v25: Tabler icons, the share image in Pretendard, the hole number whole at 360 ---------- */
+/* ---------- v25: the icon family (the golf set since v54), the share image in Pretendard, the hole number whole at 360 ---------- */
 
-/** A Tabler file's shapes without its invisible bounding box, as src/icons.ts and the build take them. */
-const tablerShapes = (name: string) => readFileSync(fileURLToPath(new URL(`../vendor/tabler/${name}.svg`, import.meta.url)), 'utf8')
-  .replace(/<path stroke="none"[^>]*\/>/, '')
-  .match(/<(?:path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*\/>/g)!
-  .map((el) => el.replace(/\s+/g, ' ').replace(/ \/>$/, '/>'));
-
-test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ships Tabler’s MIT notice (v25)', async ({ page }) => {
+test('draws its UI icons from its own golf set at the family’s line, each centred within 1px in its button, tab or tile (v25, v54)', async ({ page }) => {
   await open(page);
   // What an icon draws, shape by shape (the browser's own serialization, so attribute order and spacing do not matter).
   const shapes = (selector: string) => page.locator(selector).first().evaluate((svg) => [...svg.children].map((el) => el.outerHTML.replace(/\s+/g, ' ')));
-  const same = async (selector: string, name: string) => {
-    const want = await page.evaluate((markup) => markup.map((m) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = m; return t.firstElementChild!.outerHTML.replace(/\s+/g, ' '); }), tablerShapes(name));
+  const same = async (selector: string, name: ShapeName) => {
+    const want = await page.evaluate((markup) => {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      t.innerHTML = markup;
+      return [...t.children].map((el) => el.outerHTML.replace(/\s+/g, ' '));
+    }, SHAPES[name]);
     expect(await shapes(selector), `${selector} draws ${name}`).toEqual(want);
   };
-  await same('#bar-menu svg', 'menu-2');
+  await same('#bar-menu svg', 'menu');
   await same('#prev-hole svg', 'chevron-left');
   await same('#next-hole svg', 'chevron-right');
-  for (const [tab, name] of [['.home-link', 'home'], ['#tab-card', 'table'], ['#tab-entry', 'pencil'], ['#tab-hist', 'history']]) await same(`${tab} svg`, name);
+  for (const [tab, name] of [['.home-link', 'home'], ['#tab-card', 'scorecard'], ['#tab-entry', 'pencil'], ['#tab-hist', 'history']] as const) await same(`${tab} svg`, name);
   await same('.club-driver .plus svg', 'plus');
   await same('.club-driver .minus svg', 'minus');
-  // Our own golf glyphs stay: the clubs and the bunker are not Tabler's.
-  expect((await shapes('.club-driver .club-lbl svg')).join('')).not.toBe('');
-  // Every icon on the page has its shapes (no placeholder left empty), each at our line.
+  await same('.club-driver .club-lbl svg', 'driver');
+  // Every icon on the page has its shapes (no placeholder left empty).
   const empty = await page.evaluate(() => [...document.querySelectorAll('svg[data-icon]')].filter((svg) => !svg.children.length).map((svg) => svg.getAttribute('data-icon')));
   expect(empty).toEqual([]);
-  // v39: the floating island's icons at the mock-up's lighter 1.5 line; every other at 1.75 (2.4 and 2.6 the capsules' marks).
+  // v54: every icon at the family's line, the floating island's too (1.5 in v39–v53); 2.6 below 16px and 2.4 the
+  // capsules' marks. A drawing's detail lines at 1.2.
   const lines = await page.evaluate(() => [...new Set([...document.querySelectorAll('svg[data-icon]')].filter((svg) => !svg.closest('#views')).map((svg) => getComputedStyle(svg).strokeWidth))]);
   expect(lines.every((w) => ['1.75px', '2.6px', '2.4px'].includes(w)), lines.join(', ')).toBe(true);
   const island = await page.evaluate(() => [...new Set([...document.querySelectorAll('#views svg[data-icon]')].map((svg) => getComputedStyle(svg).strokeWidth))]);
-  expect(island).toEqual(['1.5px']);
-  // Each sits centred in its round button, tab or menu tile: its drawn shapes within 1px of the box's centre (measured:
-  // flag-3 0.92px low, its pole hanging under the flag; every other within 0.5px).
+  expect(island).toEqual(['1.75px']);
+  const details = await page.evaluate(() => [...new Set([...document.querySelectorAll('svg[data-icon] .ic-d')].map((el) => getComputedStyle(el).strokeWidth))]);
+  expect(details).toEqual(['1.2px']);
+  // Each drawing that stands alone in a round button, tab, tile or circle sits centred: its drawn shapes within 1px of the
+  // box's centre. v54 measures every drawing so placed (v25–v53: the bar, the tabs and the menu's tiles).
   const offCentre = (selector: string) => page.evaluate((selector) => [...document.querySelectorAll<SVGSVGElement>(selector)]
     .filter((svg) => svg.getClientRects().length)
     .map((svg) => {
@@ -6972,17 +6973,54 @@ test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ship
       const dy = r.top + (shapes.y + shapes.height / 2) * scale - (box.top + box.height / 2);
       return { icon: svg.dataset.icon, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 };
     }), selector);
+  const off = (list: { dx: number; dy: number }[]) => list.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1);
+  const names = (list: { icon?: string }[]) => list.map(({ icon }) => icon).sort();
   const onBars = await offCentre('#entry .round svg[data-icon], .tabbar .ti svg');
   // 메뉴 at the bar's right end since v32, after the three views; 홈 left the bar for the top left.
-  expect(onBars.map(({ icon }) => icon)).toEqual(['chevron-left', 'chevron-right', 'table', 'pencil', 'history', 'menu-2']);
-  expect(onBars.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
+  expect(onBars.map(({ icon }) => icon)).toEqual(['chevron-left', 'chevron-right', 'scorecard', 'pencil', 'history', 'menu']);
+  expect(off(onBars)).toEqual([]);
   await menu(page);
   const tiles = await offCentre('.mi .ic svg');
-  // Nine since v51: 대비 높게's half-dark circle (ours, drawn by the script) under 큰 글씨.
-  expect(tiles.length).toBe(9);
-  expect(tiles.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
+  // Nine since v51 (대비 높게's half-dark circle, drawn by the script, under 큰 글씨); the flag stands on its green.
+  expect(tiles.map(({ icon }) => icon)).toEqual(['mulligan', 'new-round', 'flag', 'send', 'download', 'text-size', 'contrast', 'microphone', 'info']);
+  expect(off(tiles)).toEqual([]);
+  const menuButtons = await offCentre('#menu-close svg, #mulligan-minus svg, #mulligan-plus svg');
+  expect(names(menuButtons)).toEqual(['close', 'minus', 'plus']);
+  expect(off(menuButtons)).toEqual([]);
   await closeMenu(page);
-  // The MIT notice ships beside the built files (read from outside the page: its CSP allows no fetch).
+  // 상세: the penalties in their round buttons and the tee shot's arrows.
+  await page.getByRole('button', { name: '상세', exact: true }).click();
+  if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+  await settled(page);
+  const detail = await offCentre('.pen-icon svg, .dir svg');
+  expect(names(detail)).toEqual(['bunker', 'chevron-left', 'chevron-right', 'chevrons-left', 'chevrons-right', 'hazard', 'ob']);
+  expect(off(detail)).toEqual([]);
+  await page.getByRole('button', { name: '기본', exact: true }).click();
+  // 지난 라운드 before a round is kept: its clock on a glass circle.
+  await tab(page, '지난 라운드').click();
+  const kept = await offCentre('.he-icon svg');
+  expect(names(kept)).toEqual(['history']);
+  expect(off(kept)).toEqual([]);
+  // 라운드 마치기's check (a hole played without a putt, the rest blank): the empty cell and the putter in their tiles, 닫기.
+  await showEntry(page);
+  await tap(page, 'driver');
+  await showCard(page);
+  await page.locator('#finish-round').click();
+  await expect(page.locator('#check')).toBeVisible();
+  const check = await offCentre('#check-list .ci svg, #check-close svg');
+  expect(names(check)).toEqual(['blank', 'close', 'putter']);
+  expect(off(check)).toEqual([]);
+  // The summary's round buttons and 닫기.
+  await page.locator('#check-finish').click();
+  await expect(page.locator('#summary')).toBeVisible();
+  const summary = await offCentre('#summary .ra-ico svg, #sum-close svg');
+  expect(summary.length).toBeGreaterThanOrEqual(4);
+  expect(off(summary)).toEqual([]);
+});
+
+test('ships Tabler’s MIT notice beside the built files (v25)', async ({ page }) => {
+  await open(page);
+  // Read from outside the page: its CSP allows no fetch.
   const notice = await (await page.request.get('assets/Tabler-LICENSE.txt')).text();
   expect(notice).toContain('MIT License');
   expect(notice).toContain('Paweł Kuna');
@@ -10172,7 +10210,7 @@ test.describe('the first visit suggests the home screen above the course list (v
     // A computer's browser is neither phone: both phones' steps, and the iPhone's note.
     await expect(page.locator('#hs-ios')).toHaveText('iPhoneSafari 아래의 공유 버튼을 누르고 홈 화면에 추가를 고르세요.');
     await expect(page.locator('#hs-android')).toHaveText('AndroidChrome의 메뉴에서 홈 화면에 추가를 고르세요.');
-    await expect(page.locator('#hs-android svg[data-icon="dots-vertical"]')).toHaveCount(1);
+    await expect(page.locator('#hs-android svg[data-icon="dots"]')).toHaveCount(1);
     await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.');
     // The sheet, named: it comes before the picker in the page, so the last open modal would be the picker under it.
     expect(await layoutFaults(page, '#home-steps')).toEqual([]);

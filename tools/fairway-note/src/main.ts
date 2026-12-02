@@ -721,7 +721,7 @@ function buildClubs(): void {
     const chip = h('span', { class: 'lbl-in' }, h('span', { class: 'club-name', id: `name-${key}` }, label), h('span', { class: 'lbl-chev', 'aria-hidden': 'true' }), h('i', { class: 'lbl-dot', 'aria-hidden': 'true' }));
     // Static icon markup from icons.ts, never user input.
     chip.insertAdjacentHTML('afterbegin', CLUB_ICONS[key]);
-    chip.querySelector('.lbl-chev')!.innerHTML = icon('chevDown', 'chip');
+    chip.querySelector('.lbl-chev')!.innerHTML = icon('chevron-down', 'card');
     const name = h('button', { type: 'button', class: 'club-lbl', id: `lbl-${key}`, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'shot-panel', 'aria-label': `${label} 샷 세부` }, chip);
     // Each half of the capsule is its button (v20): the top adds one, the bottom takes one off, with a brief cue.
     const plus = h('button', { type: 'button', class: 'step plus', 'aria-label': `${label} 하나 더하기` });
@@ -734,7 +734,7 @@ function buildClubs(): void {
     // inside the middle capsule any more (v32): the capsule clips what it holds and cut the line short.
     if (key === 'approach') {
       const coach = h('span', { class: 'coach', id: 'coach', 'aria-hidden': 'true', hidden: '' }, '숫자를 길게 누르면 바로 골라요');
-      coach.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="3" fill="currentColor"/><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".6"/></svg>');
+      coach.insertAdjacentHTML('afterbegin', icon('touch', 'pill'));
       box.append(coach);
     }
     // A hole entered in 기본 has no split yet (v28): 어프로치 says so quietly where its 0 would be, until it is split.
@@ -2024,10 +2024,8 @@ function requestFinish(from: HTMLElement): void {
   list.hidden = items.length === 0;
   list.replaceChildren(...items.map(([kind, title, detail]) => {
     const mark = h('span', { class: 'ci', 'aria-hidden': 'true' });
-    // Static markup: a dashed square for an empty hole, the putter for a missing putt.
-    mark.innerHTML = kind === 'blank'
-      ? '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-dasharray="3 2.6"/></svg>'
-      : icon('putter', 'ctl');
+    // Static markup: an empty scorecard cell for an empty hole, the putter for a missing putt (v54: both from the set).
+    mark.innerHTML = icon(kind === 'blank' ? 'blank' : 'putter', 'ctl');
     return h('li', {}, mark, h('span', {}, h('b', {}, title), h('small', {}, detail)));
   }));
   const go = c.nine ? (c.nine === 'front' ? 9 : 0) : c.blank.length ? c.blank[0] : c.noPutt[0];

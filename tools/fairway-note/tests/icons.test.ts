@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SHAPES, type ShapeName } from '../src/icon-set';
 import { icon, PEN_ICONS, type IconName } from '../src/icons';
 import { tablerInner } from '../src/tabler';
 
@@ -8,14 +9,16 @@ const FILES = readdirSync(new URL('../vendor/tabler/', import.meta.url)).filter(
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const iconsSource = readFileSync(new URL('../src/icons.ts', import.meta.url), 'utf8');
 
-/** The icons the scripts draw, by their Tabler files (DESIGN.md's Icons table). index.html names its own by file. */
-const SCRIPT_ICONS: Partial<Record<IconName, string>> = {
-  chevUp: 'chevron-up', chevDown: 'chevron-down', chevLeft: 'chevron-left', chevRight: 'chevron-right',
-  chevLeft2: 'chevrons-left', chevRight2: 'chevrons-right', plus: 'plus', minus: 'minus',
-  share: 'share-2', download: 'download', copy: 'copy', mail: 'mail',
-};
+/** The drawings the scripts draw (DESIGN.md's Icons table); index.html names its own. */
+const SCRIPT_ICONS: IconName[] = [
+  'chevron-up', 'chevron-down', 'chevron-left', 'chevron-right', 'chevrons-left', 'chevrons-right', 'plus', 'minus',
+  'share', 'download', 'copy', 'mail', 'undo', 'contrast', 'history', 'driver', 'approach', 'putter', 'ob', 'hazard',
+  'bunker', 'touch', 'blank',
+];
+/** The classes a drawing may carry: a detail line, a small solid, and the penalty glyphs' paints (style.css). */
+const CLASSES = ['ic-d', 'ic-s', 'ic-grass', 'ic-water', 'ic-sand', 'ic-lip', 'stake-ob', 'stake-ob-side', 'stake-hazard', 'stake-hazard-side'];
 
-describe('the app’s icons from the vendored Tabler set (v25)', () => {
+describe('the vendored Tabler files (v25)', () => {
   it('takes a Tabler file’s shapes and drops its invisible bounding box', () => {
     expect(tablerInner(vendor('menu-2'))).toBe('<path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/>');
     for (const name of FILES) {
@@ -24,37 +27,42 @@ describe('the app’s icons from the vendored Tabler set (v25)', () => {
       expect(inner, name).toMatch(/^(<(path|circle|rect|line|polyline|polygon|ellipse)\b[^<>]*\/>)+$/);
     }
   });
+});
 
-  // v54: no line in the markup: an icon names its size role and the stylesheet's tokens give it the family's line, 2.6
-  // below 16px (the chip and badge roles; 'sizes every icon by its role' reads those rules).
-  it('draws each icon the scripts use from its Tabler file in a size role, its line from the tokens, and bundles no other file', () => {
-    for (const [name, file] of Object.entries(SCRIPT_ICONS) as [IconName, string][]) {
-      expect(FILES, `${name}: ${file}`).toContain(file);
+// v54 (the user's pick of three concepts, B+): every icon is the app's own drawing, the golf set in src/icon-set.ts.
+describe('the golf set, the app’s own icons (v54)', () => {
+  it('draws every icon in the family’s terms: shapes on the 24 grid, no colour and no line in the markup, detail and solids by class', () => {
+    for (const [name, inner] of Object.entries(SHAPES)) {
+      expect(inner, name).toMatch(/^(<(path|circle|rect|ellipse)\b[^<>]*\/>)+$/);
+      expect(inner, name).not.toMatch(/stroke-width|fill=|stroke=|fill-opacity|#[0-9a-f]{3,8}\b|rgb|url\(/i);
+      const classes = [...inner.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(' '));
+      expect(classes.filter((c) => !CLASSES.includes(c)), name).toEqual([]);
+      // Every number inside the grid's 24 units.
+      for (const n of inner.match(/-?\d*\.?\d+/g)!.map(Number)) expect(Math.abs(n), name).toBeLessThanOrEqual(24);
+    }
+  });
+
+  // An icon names its size role and the stylesheet's tokens give it the family's line, 2.6 below 16px (the chip and badge
+  // roles; 'sizes every icon by its role' reads those rules).
+  it('draws each icon the scripts use from the set in a size role, its line from the tokens, and imports only those', () => {
+    for (const name of SCRIPT_ICONS) {
       const svg = icon(name, 'card');
-      expect(svg).toContain(`>${tablerInner(vendor(file))}</svg>`);
-      expect(svg).toMatch(/^<svg data-icon="[\w-]+" data-size="card" /);
-      expect(svg).not.toContain('stroke-width');
-      expect(icon(name, 'chip')).toContain('data-size="chip"');
+      expect(svg, name).toContain(`>${SHAPES[name as ShapeName]}</svg>`);
+      expect(svg, name).toMatch(/^<svg data-icon="[\w-]+" data-size="card" /);
+      expect(svg, name).not.toContain('stroke-width');
+      expect(icon(name, 'chip'), name).toContain('data-size="chip"');
     }
-    // Each file the scripts draw is imported by name, so the bundle carries those and not the whole folder.
-    const imported = [...iconsSource.matchAll(/from '\.\.\/vendor\/tabler\/([\w-]+)\.svg\?raw'/g)].map((m) => m[1]).sort();
-    expect(imported).toEqual(Object.values(SCRIPT_ICONS).sort());
-    expect(iconsSource).not.toContain('import.meta.glob');
+    // Each drawing the scripts draw is imported by name, so the bundle carries those and not the whole set.
+    const imported = /import \{([^}]+)\} from '\.\/icon-set'/.exec(iconsSource)![1].split(',').map((s) => s.trim()).filter(Boolean);
+    expect(imported).toHaveLength(SCRIPT_ICONS.length);
+    expect(iconsSource).not.toMatch(/SHAPES|import \* as|vendor\/|tabler|import\.meta\.glob/i);
   });
 
-  it('keeps our golf glyphs: the clubs and the bunker are no Tabler file', () => {
-    const tabler = new Set(FILES.map((name) => tablerInner(vendor(name))));
-    for (const golf of ['driver', 'approach', 'putter', 'bunker'] as const) {
-      expect(SCRIPT_ICONS).not.toHaveProperty(golf);
-      expect(tabler.has(icon(golf).replace(/^<svg[^>]*>|<\/svg>$/g, ''))).toBe(false);
-    }
-  });
-
-  it('names every icon in index.html by a Tabler file for the build to fill, and draws no UI icon by hand there', () => {
+  it('names every icon in index.html by a drawing in the set for the build to fill, and draws no UI icon by hand there', () => {
     const named = [...html.matchAll(/<svg\b[^>]*\bdata-icon="([\w-]+)"[^>]*><\/svg>/g)].map((m) => m[1]);
     expect(named.length).toBeGreaterThanOrEqual(30);
-    for (const name of new Set(named)) expect(FILES, name).toContain(name);
-    // Each placeholder carries only what the build needs (its file, its size role (v54), a class), and no attribute twice.
+    for (const name of new Set(named)) expect(Object.keys(SHAPES), name).toContain(name);
+    // Each placeholder carries only what the build needs (its drawing, its size role (v54), a class), and no attribute twice.
     for (const [whole, attrs] of html.matchAll(/<svg\b([^>]*\bdata-icon="[\w-]+"[^>]*)><\/svg>/g)) {
       const names = [...attrs.matchAll(/\s([\w-]+)="/g)].map((m) => m[1]);
       expect(new Set(names).size, whole).toBe(names.length);
@@ -65,9 +73,9 @@ describe('the app’s icons from the vendored Tabler set (v25)', () => {
     // the drawing's texture).
     const drawn = [...html.matchAll(/<svg\b([^>]*)>/g)].map((m) => m[1]).filter((attrs) => !/\bdata-icon=/.test(attrs));
     expect(drawn.map((attrs) => /\b(?:id|class|data-glyph)="([\w-]+)/.exec(attrs)?.[1])).toEqual(['course-art', 'bm', 'phone']);
-    // Chrome's ⋮ menu in the Android steps is Tabler's dots-vertical: the bundled font has no ⋮.
+    // Chrome's ⋮ menu in the Android steps is the set's dots: the bundled font has no ⋮.
     expect(html).not.toContain('⋮');
-    expect(named).toContain('dots-vertical');
+    expect(named).toContain('dots');
   });
 });
 
@@ -92,6 +100,18 @@ describe('the icon tokens (v54)', () => {
     }
     expect(css).toContain('svg[data-icon] { stroke-width: var(--ic-line); }');
     for (const role of ['chip', 'badge']) expect(css, role).toMatch(new RegExp(`svg\\[data-size='${role}'\\] \\{[^}]*stroke-width: var\\(--ic-line-sm\\);`));
+    // The golf set's detail at its own line, hidden below 16px; its solids in the icon's colour.
+    expect(once('detail')).toBe(1);
+    expect(css).toContain('--ic-detail: 1.2;');
+    expect(css).toContain('svg[data-icon] .ic-d { stroke-width: var(--ic-detail); }');
+    expect(css).toContain("svg:is([data-size='chip'], [data-size='badge']) .ic-d { display: none; }");
+    expect(css).toContain('svg[data-icon] .ic-s { fill: currentColor; stroke: none; }');
+    // No rule gives an icon a line of its own number (the tab bar's 1.5 of v39–v53 is the family's line now): the tokens,
+    // or the capsules' --mark-line.
+    const lined = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, selector, body]) => /\bsvg\b/.test(selector) && /stroke-width:\s*[\d.]+\s*(;|$)/.test(body))
+      .map(([, selector]) => selector.trim());
+    expect(lined).toEqual([]);
     // No rule gives an icon a size in px of its own: a context takes a token (the capsules' --mark, the kebab's em and
     // the first-visit badge's calc are sizes of their own kind).
     const sized = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -127,23 +147,34 @@ describe('the golf icons, golf objects in the family (v31)', () => {
   });
 
   // The critique of v31's first pass: OB's white post was 1.1:1 on its button, an empty outline beside two filled icons.
+  // v54: the post is a stake, its top pointed; the shaded side follows the slope inside the line.
   it('builds each post as a solid: a lit face and, inside its line, a shaded side, so the white post is not an empty outline', () => {
+    const half = 0.875; // half the family's 1.75 line
     for (const cls of ['stake-ob', 'stake-hazard']) {
       const svg = cls === 'stake-ob' ? PEN_ICONS.ob : PEN_ICONS.hazard;
-      const m = new RegExp(`<path class="${cls}" d="M([\\d.]+) ([\\d.]+)h([\\d.]+)v([\\d.]+)H[\\d.]+z"/><path class="${cls}-side" d="M([\\d.]+) ([\\d.]+)h([\\d.]+)v([\\d.]+)H[\\d.]+z"/>`).exec(svg);
+      const n = String.raw`([\d.]+)`;
+      const m = new RegExp(`<path class="${cls}" d="M${n} ${n} ${n} ${n}l${n} ${n}V${n}H[\\d.]+z"/><path class="${cls}-side" d="M${n} ${n}l${n} ${n}v${n}H[\\d.]+z"/>`).exec(svg);
       expect(m, cls).not.toBeNull();
-      const [x, y, w, h, sx, sy, sw, sh] = m!.slice(1).map(Number);
+      const [x, shoulder, apexX, apexY, dx, dy, bottom, sx, sy, sdx, sdy, sh] = m!.slice(1).map(Number);
+      const w = 2 * (apexX - x);
+      // A symmetric point: down to the right shoulder as far as from the left.
+      expect(dx, cls).toBeCloseTo(apexX - x);
+      expect(dy, cls).toBeCloseTo(shoulder - apexY);
       // Wide enough for its fill to show inside the 1.75 line at 20px.
       expect(w, cls).toBeGreaterThanOrEqual(6);
-      // The side: from the post's middle to the inside of its line, top to bottom, so the line stays whole.
-      expect(sx, cls).toBeCloseTo(x + w / 2);
-      expect(sx + sw, cls).toBeCloseTo(x + w - 0.875);
-      expect(sy, cls).toBeCloseTo(y + 0.875);
-      expect(sh, cls).toBeCloseTo(h - 1.75);
+      // The side: from the post's middle to the inside of its line, top to bottom, so the line stays whole. At the top it
+      // follows the slope, the line's inside standing half the line's width off the slope, measured square to it.
+      const slope = dy / dx;
+      expect(sx, cls).toBeCloseTo(apexX);
+      expect(sx + sdx, cls).toBeCloseTo(x + w - half);
+      expect(sy, cls).toBeCloseTo(apexY + half * Math.hypot(1, slope), 1);
+      expect(sdy, cls).toBeCloseTo(slope * sdx, 1);
+      expect(sy + sdy + sh, cls).toBeCloseTo(bottom - half);
     }
   });
 
-  it('draws the bunker as sand seen from above: one bean of sand, nothing on it (grains read as a cookie, a ball as an eye)', () => {
-    expect(PEN_ICONS.bunker).toMatch(/^<svg[^>]*><path class="ic-sand" d="[^"]+"\/><\/svg>$/);
+  // v54: with its lip on the far side, a detail line in the sand's darker edge; still nothing on it.
+  it('draws the bunker as sand seen from above: one bean of sand and its lip, nothing on it (grains read as a cookie, a ball as an eye)', () => {
+    expect(PEN_ICONS.bunker).toMatch(/^<svg[^>]*><path class="ic-sand" d="[^"]+"\/><path class="ic-lip ic-d" d="[^"]+"\/><\/svg>$/);
   });
 });

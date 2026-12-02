@@ -120,6 +120,7 @@
      set its line, and a context overrides only where it must (the capsules' --mark, the tab bar, 큰 글씨). */
   --ic-line: 1.75;                 /* the outline, in the 24-unit grid */
   --ic-line-sm: 2.6;               /* below 16px, so it still draws about 1.3px */
+  --ic-detail: 1.2;                /* a drawing's detail (.ic-d): a groove, a facet, a fold, a lip; hidden below 16px */
   --ic-chip: 12px;                 /* arrows in a chip: 길게, 짧게, the club panel's */
   --ic-badge: 14px;                /* a badge's glyph, the link's ↗ */
   --ic-pill: 16px;                 /* 되돌리기, ⋮ among words, the coach's touch point */
@@ -163,6 +164,10 @@ svg[data-size='ctl'] { width: var(--ic-ctl); height: var(--ic-ctl); }
 svg[data-size='nav'] { width: var(--ic-nav); height: var(--ic-nav); }
 svg[data-size='card'] { width: var(--ic-card); height: var(--ic-card); }
 svg[data-size='home'] { width: var(--ic-home); height: var(--ic-home); }
+/* The golf set's detail at the thinner line, its small solids in the icon's colour; below 16px the outline alone. */
+svg[data-icon] .ic-d { stroke-width: var(--ic-detail); }
+svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
+svg:is([data-size='chip'], [data-size='badge']) .ic-d { display: none; }
 .sr-only { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Our own drawn hole fills the screen behind everything. On 기록 it ends at the sheet's top edge (v31, --art-bottom from
@@ -370,7 +375,6 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .club-lbl svg { flex: none; width: var(--ic-row); height: var(--ic-row); color: var(--turf); }
 .club-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lbl-chev { flex: none; display: grid; color: var(--turf); }
-.lbl-chev svg { width: var(--ic-chip); height: var(--ic-chip); }
 .lbl-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--turf); outline: 2px solid var(--white); opacity: 0; transition: opacity .16s ease-out; }
 .club-lbl.tagged .lbl-dot { opacity: 1; }
 /* A column narrower than the capsule keeps the name whole: the icon steps aside and the name is 13px; the chevron stays. */
@@ -1327,6 +1331,7 @@ button.ct-col:focus-visible { outline-offset: -3px; }
 .ic-grass { stroke: var(--turf); }
 .ic-water { stroke: var(--water); }
 .ic-sand { fill: var(--sand); }
+.ic-lip { stroke: var(--sand-line); }   /* v54: the bunker's lip, a detail line in the sand's darker edge */
 body.big .pen-icon svg { width: var(--ic-card-big); height: var(--ic-card-big); }
 
 /* ---------- 홀 목록: every hole at a glance, opened from the hole number ---------- */
@@ -1816,7 +1821,7 @@ body.big .mode-tabs { --tab-pad: min(8px, var(--card-pad)); }
 .tab, .bar-menu { height: var(--island); color: var(--on-glass-soft); }
 .tab .ti, .bar-menu .ti { width: auto; height: 24px; background: none; }
 .tab[aria-selected='true'] .ti { background: none; }
-.tab svg, .bar-menu svg { width: var(--ic-nav); height: var(--ic-nav); stroke-width: 1.5; }
+.tab svg, .bar-menu svg { width: var(--ic-nav); height: var(--ic-nav); }   /* v54: the family's line (1.5 since v39) */
 .tab-label { font-size: var(--t-s); }   /* 13px, the v39 floor for text (the mock-up's 11px was under it) */
 .tab[aria-selected='true'] { position: relative; color: var(--on-glass); }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }

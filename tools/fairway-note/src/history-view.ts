@@ -20,6 +20,7 @@ import {
   type Trends,
 } from './history';
 import { h, setText } from './dom';
+import { icon } from './icons';
 import { createRoundShare, dressRoundButtons, type RoundShare } from './share-round';
 
 /** What the page lends the past rounds and backup views. */
@@ -60,8 +61,8 @@ let removed: { entry: Entry; at: number } | null = null;
 /** No kept rounds yet: a quiet line icon on a small glass circle (v39; the flag drawing read as tacky) and two calm lines. */
 function emptyState(): HTMLElement {
   const box = h('div', { id: 'history-empty', class: 'hist-empty' });
-  // Static markup: the tab bar's own history icon (Tabler's line), numbers only.
-  box.innerHTML = '<span class="he-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg></span>';
+  // Static markup: the tab bar's own 지난 라운드 drawing from the set (v54), at 홈's size.
+  box.innerHTML = `<span class="he-icon" aria-hidden="true">${icon('history', 'home')}</span>`;
   box.append(h('p', { class: 'he-1' }, '아직 보관한 라운드가 없어요'), h('p', { class: 'he-2' }, '라운드를 마치고 "지난 라운드에 보관"을 누르면 여기에 쌓여요.'));
   return box;
 }
