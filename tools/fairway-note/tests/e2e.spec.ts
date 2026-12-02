@@ -411,13 +411,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v51');
+  await expect(page.locator('#menu-version')).toHaveText('v52');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v51');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v52');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -1871,7 +1871,7 @@ test('once a round is kept, 지난 라운드 suggests the home screen in one lin
   await expect(card).toBeHidden();
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#hist-view')).toBeVisible();
@@ -1968,7 +1968,7 @@ test('a 9-hole round from the picker: one nine on every screen, saved and kept a
   await expect(page.locator('#scorecard .nt-h b')).toHaveText('레이크');
   await expect(page.locator('#scorecard .ct-sum .c-hole')).toHaveText(['9홀']);
   // Every hole recorded and putted: the summary opens at once.
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#summary')).toBeVisible();
   await expect(page.locator('#sum-title')).toHaveText('9홀 라운드 요약');
   await expect(page.locator('#sum-sub')).toContainText('에버리스 골프리조트 레이크 9홀');
@@ -2047,11 +2047,11 @@ test('names every control and value for screen readers, keeps focus in each popo
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '메뉴' })).toBeFocused();
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.getByRole('dialog', { name: '라운드를 마칠까요?' })).toBeVisible();
   await focusStaysIn(page, 'check');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '라운드 마치기' })).toBeFocused();
+  await expect(page.locator('#finish-round')).toBeFocused();
 });
 
 test('큰 글씨 keeps every target on 기록 at least 48px in both modes', async ({ page }) => {
@@ -2096,7 +2096,7 @@ test('finishing with one whole nine offers a 9-hole round, and its summary leave
   await showCard(page);
   await expect(page.locator('#legend li')).toHaveCount(7);
   await expect(page.locator('#legend')).toContainText('트리플 이상');
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
   await expect(page.locator('#check-sub')).toHaveText('새별 9홀을 모두 기록했어요. 레이크는 기록이 없어요.');
   await expect(page.locator('#check-list')).toBeHidden();
@@ -2107,7 +2107,7 @@ test('finishing with one whole nine offers a 9-hole round, and its summary leave
   await expect(page.locator('#sum-stats')).not.toContainText('후반');
   await page.getByRole('button', { name: '요약 닫기' }).click();
   // Or go on with the other nine.
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '레이크 이어서 기록' }).click();
   await expect(page.locator('#entry')).toBeVisible();
   await expect(page.locator('#hole-title')).toHaveText('10번 홀');
@@ -2132,7 +2132,7 @@ test('sums up the round on 라운드 마치기 and keeps it among past rounds, t
   await tap(page, 'approach', 3);
   await tap(page, 'putts', 2);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   // 15 holes are blank: the quick check names them, and 그대로 마치기 goes on to the summary.
   await expect(page.locator('#check-list li')).toHaveText(['기록 안 한 홀 15개4–18번 홀. 그대로 마치면 기록한 홀만 계산해요.']);
   await page.getByRole('button', { name: '그대로 마치기' }).click();
@@ -2333,6 +2333,34 @@ const pressArea = (page: Page, selector: string) => page.locator(selector).first
   return { width: right - left + 1, height: bottom - top + 1 };
 });
 
+/** The box a press is meant to land in: the element's own, grown by its ::after where that reaches past it (v52). */
+const touchBox = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  const a = getComputedStyle(el, '::after');
+  const past = (v: string) => (a.content === 'none' || a.position !== 'absolute' ? 0 : Math.max(0, -(parseFloat(v) || 0)));
+  return { left: r.left - past(a.left), right: r.right + past(a.right), top: r.top - past(a.top), bottom: r.bottom + past(a.bottom) };
+});
+
+/**
+ * One rule for a card's tab row with an action at its right end (v51's 기록 card row with 되돌리기, v52's 스코어카드 |
+ * 분석 row with 라운드 마치기): the first tab's word on the left content edge, the action on the right one and on the
+ * tabs' midline, each within 1px, and the action's press box off every tab's.
+ */
+async function expectTabRow(page: Page, row: { tabs: string; first: string; action: string; edge: { left: number; right: number } }, what: string) {
+  const tabs = await spansOf(page, row.tabs);
+  const box = await spanOf(page, row.action);
+  within1px(midY(box), midY(tabs[0]), `${what}: on the tabs' midline`);
+  within1px(endOf(box), row.edge.right, `${what}: on the right content edge`);
+  within1px(await wordLeft(page, row.first), row.edge.left, `${what}: the first word on the left content edge`);
+  const go = await touchBox(page, row.action);
+  for (let i = 0; i < tabs.length; i++) {
+    const t = await touchBox(page, `${row.tabs} >> nth=${i}`);
+    const over = Math.min(go.right, t.right) - Math.max(go.left, t.left);
+    const down = Math.min(go.bottom, t.bottom) - Math.max(go.top, t.top);
+    expect(over > 0.5 && down > 0.5 ? `${Math.round(over)}×${Math.round(down)}` : 'clear', `${what}: its press box on tab ${i + 1}'s`).toBe('clear');
+  }
+}
+
 /**
  * v51 (the user's call): 되돌리기 at the right end of the card's tab row, the tabs as wide as their words at its left.
  * The first word and the button stand on the card's content edges, on the tabs' midline; a press lands on it over 44×44
@@ -2368,9 +2396,8 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] a
         const area = await pressArea(page, '#undo');
         expect(area.width, `${mode}: wide enough to press`).toBeGreaterThanOrEqual(44);
         expect(area.height, `${mode}: tall enough to press`).toBeGreaterThanOrEqual(44);
-        within1px(midY(box), midY(tabs[0]), `${mode}: on the tabs' midline`);
-        within1px(endOf(box), edge.right, `${mode}: on the card's right content edge`);
-        within1px(await wordLeft(page, '.sheet .mode[data-mode="basic"]'), edge.left, `${mode}: 기본 on the card's left content edge`);
+        // v52: one rule for this row and 스코어카드 | 분석's (the midline, both content edges, a press box off the tabs).
+        await expectTabRow(page, { tabs: '.sheet .mode', first: '.sheet .mode[data-mode="basic"]', action: '#undo', edge }, mode);
         expect(box.x, `${mode}: clear of 음성`).toBeGreaterThanOrEqual(endOf(tabs[2]) - 0.5);
         // The tab row's own faults: nothing in it on another, spilling out of its box, cut short or off the screen.
         expect(await layoutFaults(page, '.sheet .modes')).toEqual([]);
@@ -2522,11 +2549,115 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
         const unders = await underCard(page);
         found.push(...(await contrastOf(page, names(unders))).map((r) => ({ ...r, state: 'lit' })));
         found.push(...(await contrastOf(page, keys.map((key) => ({ sel: `#stake-${key} .pen-count`, min: 4.5, unders })))).map((r) => ({ ...r, state: 'count' })));
-        // Read on something each time: a check with nothing read under it comes back Infinity.
-        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`)).toEqual([]);
+        // Read on something each time: a check with nothing read under it gives no ratio (v52; Infinity before).
+        expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.state} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')}`)).toEqual([]);
         expect(await layoutFaults(page, '#pens')).toEqual([]);
       });
     }
+  }
+}
+
+/** Each line a penalty's drawing is read by: the post's outline and the grass or water under it, the bunker's edge. */
+const PEN_LINES = { ob: ['.stake-ob', '.ic-grass'], hazard: ['.stake-hazard', '.ic-water'], bunker: ['.ic-sand'] } as const;
+
+/**
+ * v52: a lit penalty's drawing reads on its sand as its name does. The card's light ink and lime drew the OB post's
+ * outline, its grass and the bunker's edge at about 1.1:1 on the lit sand. Every line of a lit drawing stands 3:1 or
+ * more off the sand under it (a graphic's minimum), on a round stake (taller phones) and on a tile (a short one); an
+ * unlit drawing keeps the card's paints. On the short phone and the 360, 375 and 390 ones, in 큰 글씨 or not and in
+ * 대비 높게 or not.
+ */
+for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    for (const more of [false, true]) {
+      test(`상세's lit penalty drawings stand 3:1 off their sand, and the unlit ones keep the card's paints, on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}${more ? ' in 대비 높게' : ''} (v52)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        if (more) await page.emulateMedia({ contrast: 'more' });
+        await open(page);
+        if (big) await bigText(page);
+        await modeTab(page, '상세').click();
+        if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+        await settled(page);
+        const strokes = () => page.evaluate((lines) => Object.fromEntries(Object.entries(lines).flatMap(([key, parts]) => parts.map((p) => [`${key} ${p}`, getComputedStyle(document.querySelector(`#stake-${key} ${p}`)!).stroke]))), PEN_LINES);
+        // The card's own paints, read inside the card (it redefines the ink and the turf).
+        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--red-ink', '--water'].map((name) => {
+          const probe = document.createElement('i');
+          probe.style.color = `var(${name})`;
+          document.getElementById('sheet')!.append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return [name, colour];
+        })));
+        expect(await strokes(), 'unlit').toEqual({
+          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--red-ink'], 'hazard .ic-water': card['--water'], 'bunker .ic-sand': card['--ink'],
+        });
+        for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
+        await settled(page);
+        await expect(page.locator('#stake-bunker')).toHaveClass(/\bon\b/);
+        // Each line against the sand under it: the nearest painted ground from the drawing up (the round stake's own
+        // disc, or the tile), opaque here; a see-through one is laid over what is under it.
+        const lit = await page.evaluate((lines) => {
+          const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+          const rgba = (css: string) => {
+            cv.clearRect(0, 0, 1, 1);
+            cv.fillStyle = 'rgba(0,0,0,0)';
+            cv.fillStyle = css;
+            cv.fillRect(0, 0, 1, 1);
+            const d = cv.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3] / 255];
+          };
+          const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+          const lum = (c: number[]) => {
+            const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+          };
+          return Object.entries(lines).flatMap(([key, parts]) => parts.map((part) => {
+            const line = document.querySelector(`#stake-${key} ${part}`)!;
+            const layers: number[][] = [];
+            for (let e: Element | null = line.closest('svg')!.parentElement; e; e = e.parentElement) {
+              const c = rgba(getComputedStyle(e).backgroundColor);
+              if (c[3] === 0) continue;
+              layers.push(c);
+              if (c[3] === 1) break;
+            }
+            const ground = layers.reverse().reduce((under, top) => over(top, under), [0, 0, 0, 1]);
+            const ink = over(rgba(getComputedStyle(line).stroke), ground);
+            const [x, y] = [lum(ink), lum(ground)].sort((p, q) => q - p);
+            return { line: `${key} ${part}`, ratio: Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100, opaque: layers[0]?.[3] === 1 };
+          }));
+        }, PEN_LINES);
+        expect(lit.filter((r) => !r.opaque).map((r) => r.line), 'lit on an opaque sand').toEqual([]);
+        expect(lit.filter((r) => r.ratio < 3).map((r) => `${r.line}: ${r.ratio.toFixed(2)}`)).toEqual([]);
+      });
+    }
+  }
+}
+
+/**
+ * v52: a lit penalty wears one sand ring, its own. On a short screen 상세's tile drew its ring and the stake inside it
+ * kept the round stake's ring too, a second one inside the first; on a taller phone the round stake's ring is the only
+ * one.
+ */
+for (const [width, height] of [[375, 553], [390, 844]] as const) {
+  for (const big of [false, true]) {
+    test(`a lit penalty draws one sand ring on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v52)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await modeTab(page, '상세').click();
+      if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+      for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
+      await settled(page);
+      const rings = await page.evaluate(() => [...document.querySelectorAll('#pens .pen.on')].map((pen) => ({
+        pen: pen.id,
+        rings: [pen, pen.querySelector('.pen-icon')!].filter((el) => {
+          const s = getComputedStyle(el);
+          return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
+        }).map((el) => el.className),
+      })));
+      expect(rings.map((r) => r.pen)).toEqual(['stake-ob', 'stake-bunker', 'stake-hazard']);
+      for (const r of rings) expect(r.rings, r.pen).toHaveLength(1);
+    });
   }
 }
 
@@ -3211,7 +3342,7 @@ type Contrast = { sel: string; min: number; unders?: string[]; also?: string[] }
  * In the page: WCAG contrast of each text on what is really under it (v19). Colours are normalised by a one-pixel
  * canvas (any CSS colour, palette mixes too) and translucent layers are painted from the outside in. With `unders`
  * (colours or palette tokens) the text sits on the drawn course: the page's own ground is left out and the worst of
- * those colours counts.
+ * those colours counts. 'paint' that reads nothing under the text (v52) gives no ratio (`nothing`), a failure.
  */
 function contrastIn(checks: Contrast[]) {
   const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -3293,7 +3424,12 @@ function contrastIn(checks: Contrast[]) {
   };
   return checks.map(({ sel, min, unders, also }) => {
     const el = document.querySelector(sel);
-    if (!el) return { sel, min, size: 0, ratio: null as number | null };
+    if (!el) return { sel, min, size: 0, ratio: null as number | null, nothing: false };
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    // v52: 'paint' that reads nothing under the text (no ground painted there, or the text off the screen) is a failure,
+    // `nothing`: it came back Infinity and passed on nothing (v39–v51).
+    const painted = unders?.includes('paint') ? paintUnder(el) : [];
+    if (unders?.includes('paint') && !painted.length) return { sel, min, size, ratio: null, nothing: true };
     // Each layer is its colours to try: the background colour, or (v39's deep glass) each stop of a gradient over it,
     // so the worst place on the gradient counts.
     const layers: number[][][] = [];
@@ -3304,7 +3440,7 @@ function contrastIn(checks: Contrast[]) {
       const stops = s.backgroundImage.includes('gradient(') ? (s.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []).map(rgba) : [];
       if (stops.length) layers.push(stops);
     }
-    const bases = unders ? unders.flatMap((u) => (u === 'paint' ? paintUnder(el) : [rgba(u.startsWith('--') ? tokenColour(u) : u)])) : [[255, 255, 255, 1]];
+    const bases = unders ? unders.flatMap((u) => (u === 'paint' ? painted : [rgba(u.startsWith('--') ? tokenColour(u) : u)])) : [[255, 255, 255, 1]];
     const grounds = (under: number[][], rest: number[][][]): number[][] => rest.length
       ? grounds(rest[0].flatMap((layer) => under.map((bg) => over(layer, bg))), rest.slice(1))
       : under;
@@ -3319,7 +3455,7 @@ function contrastIn(checks: Contrast[]) {
         worst = Math.min(worst, ratio(over(rgba(getComputedStyle(el).color), bg), bg));
       }
     }
-    return { sel, min, size: parseFloat(getComputedStyle(el).fontSize), ratio: worst };
+    return { sel, min, size, ratio: worst, nothing: false };
   });
 }
 const contrastOf = (page: Page, checks: Contrast[]) => page.evaluate(contrastIn, checks);
@@ -3386,11 +3522,23 @@ test('labels are large and dark enough to read in sunlight, and a disabled minus
   const icons = await contrastOf(page, KEYS.기본.map((k) => ({ sel: `#lbl-${k} .lbl-in > svg`, min: 3, unders: ['paint'] })));
   await modeTab(page, '상세').click();
   await settled(page);
-  checks.push(...await contrastOf(page, ['#name-second', '#name-short', '#stake-ob .pen-lbl', '.tee-t'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));
+  // v52: 상세 paints no ground on this phone (v39), so its words are read on the page's own, where 'paint' read nothing.
+  const card = await underCard(page);
+  checks.push(...await contrastOf(page, ['#name-second', '#name-short', '#stake-ob .pen-lbl', '.tee-t'].map((sel) => ({ sel, min: 4.5, unders: card }))));
   await modeTab(page, '기본').click();
   await showCard(page);
-  checks.push(...await contrastOf(page, ['.sh-stats dt', '.ct-lbl .c-par', '.ct-col .c-par', '.nt-h small', '#par-source', '.metrics dt'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));   // v39: deep glass over the painted course
-  for (const { sel, size, ratio } of checks) {
+  checks.push(...await contrastOf(page, ['.sh-stats dt', '.ct-lbl .c-par', '.ct-col .c-par', '.nt-h small'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] }))));   // v39: deep glass over the painted course
+  // v52: the par's source at the tables' foot and 분석's figures, each read where it shows (off the screen, or in the
+  // other pane, they read nothing and passed).
+  await page.locator('#par-source').scrollIntoViewIfNeeded();
+  await settled(page);
+  checks.push(...await contrastOf(page, [{ sel: '#par-source', min: 4.5, unders: ['paint'] }]));
+  await page.getByRole('radio', { name: '분석', exact: true }).click();
+  await settled(page);
+  checks.push(...await contrastOf(page, [{ sel: '.metrics dt', min: 4.5, unders: ['paint'] }]));
+  await page.getByRole('radio', { name: '스코어카드', exact: true }).click();
+  for (const { sel, size, ratio, nothing } of checks) {
+    expect(ratio, `${sel}: ${nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
     expect(size, sel).toBeGreaterThanOrEqual(13);
     expect(ratio, sel).toBeGreaterThanOrEqual(4.5);
   }
@@ -3448,23 +3596,30 @@ for (const [width, height] of [[390, 844], [375, 553]]) {
       await page.getByRole('button', { name: '상세', exact: true }).tap();
       await page.getByRole('button', { name: '페어웨이' }).tap();
       await atRest(page);
-      await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: P })));
+      // v52: where 상세 paints no ground (the short phone, v39), its words are read on the page's own: 'paint' read
+      // nothing there and passed.
+      const card = await underCard(page);
+      await check('기록 상세', ['.tee-t', '.tee-t .val', '.tchip', ".dir[aria-pressed='true']", '.pen-lbl', '#name-second', '#name-short'].map((sel) => ({ sel, min: 4.5, unders: card })));
       await page.getByRole('button', { name: '기본', exact: true }).tap();
       await tab(page, '스코어카드').tap();
       await settled(page);
       await check('스코어카드', [
         { sel: '.sh-stats dt', min: 4.5, unders: P }, { sel: '.ct-lbl .c-par', min: 4.5, unders: P }, { sel: '.ct-col .c-par', min: 4.5, unders: P }, { sel: '.nt-h small', min: 4.5, unders: P },
-        { sel: '#par-source', min: 4.5, unders: P }, { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
+        { sel: ".m[data-tone='under'] b", min: 3, unders: P }, { sel: ".m[data-tone='par'] b", min: 3, unders: P }, { sel: '#sh-ring b', min: 3, unders: P },
         { sel: '#scorecard .ct-col.cur .c-hole', min: 4.5, unders: P },
         // 스코어카드 | 분석 (v39): underline tabs, the chosen one white, the other soft white.
         { sel: "#sc-switch [aria-checked='true']", min: 4.5, unders: P }, { sel: "#sc-switch [aria-checked='false']", min: 4.5, unders: P },
       ]);
+      // v52: the line under the tables is below the fold, read where it shows (off the screen it read nothing and passed).
+      await page.locator('#par-source').scrollIntoViewIfNeeded();
+      await settled(page);
+      await check('스코어카드', [{ sel: '#par-source', min: 4.5, unders: P }]);
       await page.locator('#finish-round').tap();
       await page.getByRole('button', { name: '그대로 마치기' }).tap();
       await expect(page.locator('#sum-card')).toHaveAttribute('data-state', 'ready');
       await check('요약', [{ sel: '.sum-actions .primary', min: 4.5 }, { sel: '.sum-ring b', min: 3 }, { sel: '.sum-stats dt', min: 4.5 }]);
       // Every shortfall at once, each with its ratio.
-      expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+      expect(found.filter((r) => r.ratio === null || r.ratio < r.min).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')} < ${r.min}`)).toEqual([]);
     });
   });
 }
@@ -3575,7 +3730,7 @@ test.describe('when the phone asks for more contrast (v51)', () => {
     await menu(page);
     await check('메뉴', [{ sel: '#mi-big .mi-t b', min: 4.5 }, { sel: '#mi-big .mi-t small', min: 4.5 }, { sel: '#mi-contrast .mi-t b', min: 4.5 }, { sel: '#mi-contrast .mi-t small', min: 4.5 }]);
     // Every shortfall at once, each with its ratio; a check that read nothing under it (Infinity) is one.
-    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'} < ${r.min}`)).toEqual([]);
+    expect(found.filter((r) => !(Number.isFinite(r.ratio) && r.ratio! >= r.min)).map((r) => `${r.where} ${r.sel}: ${r.ratio?.toFixed(2) ?? (r.nothing ? 'nothing read under it' : 'not found')} < ${r.min}`)).toEqual([]);
   });
 });
 
@@ -3804,7 +3959,7 @@ async function finishRound(page: Page) {
   await open(page);
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
 }
@@ -3912,7 +4067,7 @@ test('a summary with no finished hole has no image to preview or save', async ({
   await useShare(page, 'none');
   await open(page);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await expect(page.locator('#sum-vs')).toHaveText('기록한 홀이 없어요');
@@ -4644,12 +4799,15 @@ test.describe('saved records gone or unreadable', () => {
     await expect(page.locator('#prog-n')).toHaveText('1홀까지');
   });
 
-  test('a home-screen app that opens with nothing stored says records may have been cleared, and takes back past rounds', async ({ page }) => {
+  test('a home-screen app that opens with nothing stored says it has no records yet and how to bring them, and takes back past rounds', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
     await page.goto('/');
     const card = page.locator('#picker-missing');
     await expect(card).toBeVisible();
-    await expect(page.locator('#pm-title')).toHaveText('저장된 기록을 찾지 못했어요');
+    // v52 (the user's call): an app just added to the home screen has nothing stored either (an iPhone's keeps its own
+    // records apart from Safari), so the card says what is true both ways, and how records come over.
+    await expect(page.locator('#pm-title')).toHaveText('이 앱에는 아직 기록이 없어요');
+    await expect(page.locator('#pm-text')).toHaveText('홈 화면 앱은 브라우저와 기록을 따로 둘 수 있어요. 브라우저에서 남긴 기록은 그 브라우저에서 백업 파일을 저장해 여기서 복원하면 옮겨져요. 처음이면 닫고 시작하세요.');
     // A backup with past rounds only: the card says what came back, and the course is still to choose.
     const file = pickable('past.json', { app: 'fairway-note', format: 1, exportedAt: new Date().toISOString(), current: null, history: [{ id: 'r1', endedAt: Date.now(), round: savedRound('2026-11-01', { driver: 1, approach: 1, putts: 2 }) }] });
     const chooser = page.waitForEvent('filechooser');
@@ -4663,6 +4821,41 @@ test.describe('saved records gone or unreadable', () => {
     await page.getByRole('button', { name: '이 코스로 시작' }).click();
     await showPast(page);
     await expect(pastItems(page)).toHaveCount(1);
+  });
+
+  // v52 (the user's call): the card's title and both buttons in the sand's ink, as its words are. The dark theme's light
+  // ink drew them on the sand at 1.11:1 (the title), 1.09:1 (백업 파일에서 복원) and 1.25:1 (닫기). Both cards, on every
+  // phone, in 큰 글씨 and not.
+  test('its title, words and both buttons read at 4.5:1 on the sand on every phone, in 큰 글씨 and not (v52)', async ({ page }) => {
+    const found: string[] = [];
+    const read = async (where: string) => {
+      await expect(page.locator('#picker-missing')).toBeVisible();
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        for (const r of await contrastOf(page, ['#pm-title', '#pm-text', '#pm-restore', '#pm-close'].map((sel) => ({ sel, min: 4.5 })))) {
+          if (!(r.ratio! >= r.min)) found.push(`${where} ${width}×${height} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`);
+        }
+        // Its words run a line longer since v52: 이 코스로 시작 still ends on the screen under it.
+        const start = await rect(page, '#picker-start');
+        if (start.y + start.height > height + 0.5) found.push(`${where} ${width}×${height} 이 코스로 시작 ends ${Math.round(start.y + start.height - height)}px below the screen`);
+      }
+    };
+    // Opened from the home screen with nothing stored.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
+    await page.goto('/');
+    await read('nothing stored');
+    // A saved round that cannot be read, in 큰 글씨 and not.
+    for (const big of [false, true]) {
+      await page.evaluate(([round, prefs, on]) => {
+        localStorage.setItem(round as string, '{broken');
+        if (on) localStorage.setItem(prefs as string, JSON.stringify({ big: true }));
+      }, [STORAGE_KEY, PREFS_KEY, big] as const);
+      await page.reload();
+      if (big) await expect(page.locator('body')).toHaveClass(/big/);
+      await read(`unreadable${big ? ', 큰 글씨' : ''}`);
+    }
+    expect(found).toEqual([]);
   });
 });
 
@@ -5982,7 +6175,7 @@ const SUMMARY_HOLES = (tee: boolean) => ({
 async function summarise(page: Page, holes: Record<number, Record<string, unknown>>) {
   await seed(page, holes as Record<number, Record<string, number>>, 3);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await page.locator('#summary').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -6498,7 +6691,7 @@ test('outside 기록 every text takes one of three weights: values 800, labels 6
   await check('클럽 상세');
   await page.keyboard.press('Escape');
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
   await check('요약');
@@ -6581,7 +6774,7 @@ test('라운드 마치기, the summary and 지난 라운드 answer a press with 
   await open(page);
   await seed(page, SEVEN_HOLES, 5);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#check')).toBeVisible();
   await settled(page);
   await press(page, '#check-go', '#check-go', '#check-title');
@@ -6615,7 +6808,7 @@ test('지난 라운드 says each thing once: the header counts, the backup card 
   expect(await page.locator('#hist-sub').textContent()).not.toBe(await page.locator('#history-empty .he-1').textContent());
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#backup-card')).toBeVisible();
@@ -6655,7 +6848,7 @@ for (const [width, height] of [[360, 640], [375, 553]]) {
       const spill = await page.locator('#scorecard button[data-hole] .c-hole').evaluateAll((list) => list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
       expect(spill).toEqual([]);
       expect(await sideScroll(page)).toBe(0);
-      await page.getByRole('button', { name: '라운드 마치기' }).click();
+      await page.locator('#finish-round').click();
       await page.getByRole('button', { name: '그대로 마치기' }).click();
       await expect(page.locator('#summary')).toBeVisible();
       await page.locator('#summary').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -6824,7 +7017,7 @@ test('draws the share image in the bundled Pretendard, its weights loaded before
   await open(page);
   await seed(page, SEVEN_HOLES, 5);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.locator('#sum-card[data-state="ready"]').waitFor();
   const log = await page.evaluate(() => (window as unknown as { fontLog: string[] }).fontLog);
@@ -6850,36 +7043,33 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
   test.describe(`스코어카드 | 분석 on a ${width}×${height} phone (v26)`, () => {
     test.use({ viewport: { width, height }, isMobile: true, hasTouch: true });
 
-    test('shows the switch on the cards’ edges without scrolling, and 분석 opens the analysis at its top', async ({ page }) => {
+    // v52 (the user's call): the switch's row holds 라운드 마치기 at its right end, its tabs as wide as their words.
+    test('shows the switch’s row on the cards’ edges without scrolling, its tabs as wide as their words and 라운드 마치기 at its right end, and 분석 opens the analysis at its top', async ({ page }) => {
       await open(page);
       await seed(page, SEVEN_HOLES, 5);
       await tab(page, '스코어카드').tap();
       await settled(page);
-      const sw = await spanOf(page, '#sc-switch');
+      const sw = await spanOf(page, '#sc-row');
       const sheet = await spanOf(page, '#sc-sheet');
       const bar = await spanOf(page, '#views');
       // On screen before any scrolling, above the tab bar, on the cards' edges (the 16px grid).
       expect(await page.locator('#card-view').evaluate((el) => el.scrollTop)).toBe(0);
       expect(sw.y).toBeGreaterThanOrEqual(0);
       expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y);
-      within1px(sw.x, 16, 'switch, left');
-      within1px(sw.x, sheet.x, 'switch on the card, left');
-      within1px(endOf(sw), endOf(sheet), 'switch on the card, right');
-      // Two equal halves with their words in the middle, each a 48px target.
+      within1px(sw.x, 16, 'switch row, left');
+      within1px(sw.x, sheet.x, 'switch row on the card, left');
+      within1px(endOf(sw), endOf(sheet), 'switch row on the card, right');
+      // The two tabs as wide as their words, 스코어카드 on the card's content edge and 라운드 마치기 on the other, on one
+      // midline and pressed off the tabs: the rule of 기록's card row (v51). Each tab a 48px target.
       const halves = await spansOf(page, '#sc-switch [role="radio"]');
       expect(halves).toHaveLength(2);
-      within1px(halves[0].width, halves[1].width, 'halves');
-      for (const h of await page.locator('#sc-switch [role="radio"]').evaluateAll((list) => list.map((el) => {
+      await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, '#sc-sheet') }, '스코어카드 | 분석');
+      for (const touch of await page.locator('#sc-switch [role="radio"]').evaluateAll((list) => list.map((el) => {
         const r = el.getBoundingClientRect();
         const after = getComputedStyle(el, '::after');
-        const touch = r.height + (parseFloat(after.top) < 0 ? -parseFloat(after.top) : 0) + (parseFloat(after.bottom) < 0 ? -parseFloat(after.bottom) : 0);
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const words = range.getBoundingClientRect();
-        return { touch, off: words.x + words.width / 2 - (r.x + r.width / 2) };
+        return r.height + (parseFloat(after.top) < 0 ? -parseFloat(after.top) : 0) + (parseFloat(after.bottom) < 0 ? -parseFloat(after.bottom) : 0);
       }))) {
-        expect(h.touch).toBeGreaterThanOrEqual(48);
-        expect(Math.abs(h.off)).toBeLessThanOrEqual(1);
+        expect(touch).toBeGreaterThanOrEqual(48);
       }
       await expect(pane(page, '스코어카드')).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('#sc-sheet')).toBeVisible();
@@ -6892,7 +7082,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       await expect(page.locator('#sc-analysis')).toBeVisible();
       await settled(page);
       const head = await spanOf(page, '#lost-title');
-      expect(head.y).toBeGreaterThanOrEqual((await spanOf(page, '#sc-switch')).y + sw.height);
+      expect(head.y).toBeGreaterThanOrEqual((await spanOf(page, '#sc-row')).y + sw.height);
       expect(head.y + head.height).toBeLessThanOrEqual(bar.y);
       await expect(page.locator('#analysis .headline')).toContainText('7홀');
       // 라운드 마치기 is still at the end, on the cards' edges.
@@ -6904,6 +7094,112 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
     });
   });
 }
+
+/* ---------- v52: 라운드 마치기 at the right end of 스코어카드 | 분석 ---------- */
+
+const NINE_PLAYED = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, { driver: 1, approach: 1, putts: 2 }]));
+
+/**
+ * v52 (the user's call): 라운드 마치기 at the right end of the 스코어카드 | 분석 row, so a round ends without scrolling
+ * to the tables' foot (where the button stays), as 기록's card row holds 되돌리기 (v51). The tabs as wide as their words
+ * at its left, the first word on the panel's content edge; the pill on the other content edge, on the tabs' midline,
+ * clear of 분석; pressed over 44×48 or more; its words 4.5:1. In both panes, on the 360, 375 and 390 phones and a short
+ * one, in 큰 글씨 and not.
+ */
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+  for (const big of [false, true]) {
+    test(`라운드 마치기 stands at the right end of 스코어카드 | 분석 on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''} (v52)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await seed(page, NINE_PLAYED, 8);
+      await showCard(page);
+      await settled(page);
+      for (const [name, panel] of [['스코어카드', '#sc-sheet'], ['분석', '#sc-analysis .box >> nth=0']] as const) {
+        if (name === '분석') {
+          await pane(page, '분석').click();
+          await settled(page);
+        }
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}, ${name}`;
+        const box = await spanOf(page, panel);
+        const [row, tabs, pill] = [await spanOf(page, '#sc-row'), await spansOf(page, '#sc-switch [role="radio"]'), await spanOf(page, '#finish-top .fin-pill')];
+        within1px(row.x, box.x, `${where}: the row on the panel's left edge`);
+        within1px(endOf(row), endOf(box), `${where}: the row on the panel's right edge`);
+        // The rule of 기록's card row (v51): the first word and the pill on the panel's content edges, one midline.
+        await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, panel) }, where);
+        expect(pill.x, `${where}: clear of 분석`).toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
+        expect(pill.height, `${where}: a 32px pill`).toBe(32);
+        const area = await pressArea(page, '#finish-top');
+        expect(area.width, `${where}: wide enough to press`).toBeGreaterThanOrEqual(44);
+        expect(area.height, `${where}: tall enough to press`).toBeGreaterThanOrEqual(48);
+        expect(await page.locator('#finish-top .fin-pill').evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: words whole`).toBeLessThanOrEqual(0);
+        const [words] = await contrastOf(page, [{ sel: '#finish-top .fin-pill', min: 4.5, unders: await underCard(page) }]);
+        expect(words.ratio, `${where}: ${words.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
+        expect(words.ratio!, `${where}: its words`).toBeGreaterThanOrEqual(4.5);
+        expect(await layoutFaults(page, '#sc-row'), where).toEqual([]);
+      }
+    });
+  }
+}
+
+test('라운드 마치기 at the row\'s end asks the same quick check as the one at the foot, and takes its focus back (v52)', async ({ page }) => {
+  await open(page);
+  await seed(page, NINE_PLAYED, 8);
+  await showCard(page);
+  const top = page.locator('#finish-top');
+  await expect(top).toHaveRole('button');
+  await expect(top).toHaveAccessibleName('라운드 마치기');
+  // The foot's button keeps its role and its exact name too: two buttons share it now, so the checks find that one by
+  // its id (#finish-round) and this keeps the name they used to check for free.
+  await expect(page.locator('#finish-round')).toHaveRole('button');
+  await expect(page.locator('#finish-round')).toHaveAccessibleName('라운드 마치기');
+  // The panel stays at its top: no scrolling to reach it.
+  expect(await page.locator('#card-view').evaluate((el) => el.scrollTop)).toBe(0);
+  await top.click();
+  await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
+  await expect(page.locator('#check-sub')).toHaveText('새별 9홀을 모두 기록했어요. 레이크는 기록이 없어요.');
+  // Closed with no choice, focus is back on it.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#check')).toBeHidden();
+  await expect(top).toBeFocused();
+  await top.click();
+  await page.getByRole('button', { name: '9홀 라운드로 마치기' }).click();
+  await expect(page.locator('#summary')).toBeVisible();
+  await expect(page.locator('#sum-title')).toHaveText('9홀 라운드 요약');
+  await page.getByRole('button', { name: '요약 닫기' }).click();
+  await expect(top).toBeFocused();
+  // On 분석 too.
+  await pane(page, '분석').click();
+  await expect(top).toBeVisible();
+  await top.click();
+  await expect(page.locator('#check-title')).toHaveText('9홀 라운드로 마칠까요?');
+});
+
+// At 200% (a 390px phone's 195px) the row cannot hold the tabs and the pill: the pill goes to a second line under the
+// tabs, at the row's right end, whole and pressed over 44 ÷ 2 (v48's measure). In a wider type, whole wherever it goes.
+test.describe('라운드 마치기 on a screen zoomed to 200% and in a wider type (v52)', () => {
+  test.use({ bypassCSP: true });
+  for (const [width, height, big, wider] of [[195, 422, false, false], [195, 422, true, false], [360, 740, false, true]] as const) {
+    test(`at ${width}×${height}${big ? ' in 큰 글씨' : ''}${wider ? ' in a wider type' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      if (big) await bigText(page);
+      await seed(page, NINE_PLAYED, 8);
+      if (wider) await page.addStyleTag({ content: WIDER });
+      await showCard(page);
+      await settled(page);
+      const tabs = await spansOf(page, '#sc-switch [role="radio"]');
+      const pill = await spanOf(page, '#finish-top .fin-pill');
+      if (width < 300) expect(pill.y, 'on a second line under the tabs').toBeGreaterThanOrEqual(Math.max(...tabs.map((t) => t.y + t.height)) - 0.5);
+      else expect(pill.x, 'clear of 분석').toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
+      expect(await page.locator('#finish-top .fin-pill').evaluate((el) => el.scrollWidth - el.clientWidth), 'words whole').toBeLessThanOrEqual(0);
+      const area = await pressArea(page, '#finish-top');
+      expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(width < 300 ? 22 : 44);
+      expect(await layoutFaults(page, '#sc-row')).toEqual([]);
+      expect(await page.locator('#card-view').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    });
+  }
+});
 
 test('the 스코어카드 | 분석 switch is a radio group: arrows choose, the choice stays across tabs, and 파 수정 steps aside on 분석 (v26)', async ({ page }) => {
   await open(page);
@@ -7232,19 +7528,22 @@ for (const [width, height] of [[390, 844], [375, 553], [360, 640]]) {
       await atRest(page);
       await settled(page);
       // v39: the card is glass over the painted course ('paint', as in the sunlight checks); 드라이버 and 퍼터 are icons,
-      // read as graphics (3:1), 세컨 and 어프로치 by name.
+      // read as graphics (3:1), 세컨 and 어프로치 by name. v52: where 상세 paints no ground (the short phones), on the
+      // page's own: 'paint' read nothing there and passed.
+      const card = await underCard(page);
       const found = await contrastOf(page, [
-        { sel: '#split-tip dt', min: 4.5, unders: ['paint'] }, { sel: '#split-tip dd', min: 4.5, unders: ['paint'] },
-        ...['#lbl-second .lbl-in', '#lbl-short .lbl-in'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] })),
-        { sel: '.club-short .from-basic', min: 4.5, unders: ['paint'], also: ['.club-short .plus'] },
-        { sel: '.club-short .from-basic', min: 4.5, unders: ['paint'], also: ['.club-short .minus'] },
+        { sel: '#split-tip dt', min: 4.5, unders: card }, { sel: '#split-tip dd', min: 4.5, unders: card },
+        ...['#lbl-second .lbl-in', '#lbl-short .lbl-in'].map((sel) => ({ sel, min: 4.5, unders: card })),
+        { sel: '.club-short .from-basic', min: 4.5, unders: card, also: ['.club-short .plus'] },
+        { sel: '.club-short .from-basic', min: 4.5, unders: card, also: ['.club-short .minus'] },
       ]);
       for (const r of found) {
-        expect(r.ratio, `${r.sel}: not found`).not.toBeNull();
+        expect(r.ratio, `${r.sel}: ${r.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
         expect(r.size, r.sel).toBeGreaterThanOrEqual(13);
         expect(r.ratio!, r.sel).toBeGreaterThanOrEqual(r.min);
       }
-      for (const r of await contrastOf(page, ['#lbl-driver .lbl-in > svg', '#lbl-putts .lbl-in > svg'].map((sel) => ({ sel, min: 3, unders: ['paint'] })))) {
+      for (const r of await contrastOf(page, ['#lbl-driver .lbl-in > svg', '#lbl-putts .lbl-in > svg'].map((sel) => ({ sel, min: 3, unders: card })))) {
+        expect(r.ratio, `${r.sel}: ${r.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
         expect(r.ratio!, r.sel).toBeGreaterThanOrEqual(3);
       }
       // 기본에서 기록 keeps clear of the + and − it sits between.
@@ -7300,7 +7599,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v51');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v52');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -8850,9 +9149,54 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
         expect(text.x, 'title clear of 홈').toBeGreaterThanOrEqual(home.x + home.width);
         await expect(page.locator('#picker .pk-brand')).toBeHidden();
       }
-      // The list keeps a row and a half, and the chosen course's sheet shows its nines whole.
+      // v52 (the user's call): a first visit shows the home screen's line over the list, and on a short phone the chosen
+      // course's nines may scroll in their sheet while it is there (23–71px). The list keeps its row and a half, the two
+      // buttons stay whole on the screen and uncovered, and the sheet scrolled to its end shows 후반 and the course's line
+      // whole, so nothing is cut for good.
+      const nines = () => page.locator('.pk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight);
+      await expect(page.locator('#pk-home')).toBeVisible();
+      expect((await rect(page, '#picker-list')).height, 'the list, with the line').toBeGreaterThanOrEqual(96);
+      for (const button of ['#picker-enter', '#picker-start']) {
+        const whole = await page.locator(button).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const inside = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+          // Its middle and the middles of its four sides, just in (its rounded corners are not its own to a press).
+          const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+          const points = [[cx, cy], [r.left + 3, cy], [r.right - 3, cy], [cx, r.top + 3], [cx, r.bottom - 3]];
+          const covered = points.filter(([x, y]) => {
+            const at = document.elementFromPoint(x, y);
+            return !(at && (at === el || el.contains(at)));
+          }).length;
+          return { inside, covered };
+        });
+        expect(whole, `${button} whole and uncovered, with the line`).toEqual({ inside: true, covered: 0 });
+      }
+      if ((await nines()) > 1) {
+        await page.locator('.pk-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+        for (const part of ['#picker-chosen .nine-row:has(#picker-back-label)', '#picker-chosen .small']) {
+          const shown = await page.locator(part).evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const s = el.closest('.pk-scroll')!.getBoundingClientRect();
+            return r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5;
+          });
+          expect(shown, `${part} whole at the sheet's end`).toBe(true);
+        }
+        await page.locator('.pk-scroll').evaluate((el) => { el.scrollTop = 0; });
+      }
+      // Without the line (put away with 알겠어요, with no reload, and on any later visit) the list keeps a row and a half,
+      // and the chosen course's sheet shows its nines whole, as since v35.
+      await page.locator('#pk-home').click();
+      await page.locator('#hs-ok').click();
+      await expect(page.locator('#pk-home')).toBeHidden();
+      await settled(page);
       expect((await rect(page, '#picker-list')).height, 'the list').toBeGreaterThanOrEqual(96);
-      expect(await page.locator('.pk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), 'the nines whole').toBeLessThanOrEqual(1);
+      expect(await nines(), 'the nines whole').toBeLessThanOrEqual(1);
+      await page.reload();
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(page.locator('#pk-home')).toBeHidden();
+      await settled(page);
+      expect((await rect(page, '#picker-list')).height, 'the list').toBeGreaterThanOrEqual(96);
+      expect(await nines(), 'the nines whole').toBeLessThanOrEqual(1);
       // The question and 이 코스로 시작 lead: the title is the largest text on the screen.
       const largest = await page.locator('#picker').evaluate((d) => Math.max(...[...d.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && el.getBoundingClientRect().width).map((el) => parseFloat(getComputedStyle(el).fontSize))));
       expect(largest).toBe(size);
@@ -9186,7 +9530,7 @@ test('only the hole ring glows; main actions, chosen tabs, modes and panes are l
 async function keepOneHole(page: Page) {
   await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#hist-view')).toBeVisible();
@@ -9394,7 +9738,7 @@ async function finishTypedRound(page: Page, pars = MY_PARS) {
   await expect(page.locator('#picker')).toBeHidden();
   await seed(page, Object.fromEntries(pars.map((par, i) => [i, { par, driver: 1, approach: par - 3, putts: 2 }])), 17);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   const anyway = page.getByRole('button', { name: '그대로 마치기' });
   if (await anyway.isVisible()) await anyway.click();
   await expect(page.locator('#summary')).toBeVisible();
@@ -9627,7 +9971,7 @@ test('nothing is a pill any more: controls 12px, cards 16px, and only what is as
   // The summary's main action is wide: a 12px control beside the round icon buttons (the screen check found it a pill).
   await seed(page, Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i, { driver: 1, approach: 1, putts: 2 }])), 17);
   await showCard(page);
-  await page.getByRole('button', { name: '라운드 마치기' }).click();
+  await page.locator('#finish-round').click();
   await expect(page.locator('#summary')).toBeVisible();
   await settled(page);
   expect(await pills(page), '라운드 요약').toEqual([]);
@@ -9767,6 +10111,222 @@ test('says nothing about KakaoTalk in this browser either (v47)', async ({ page 
   await expect(page.locator('#kakao')).toBeHidden();
 });
 
+/* ---------- v52: the first visit's line about the home screen ---------- */
+
+const SAFARI_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+/**
+ * v52 (the user's call): a new player hears about the home screen before the first round, on the first visit's course
+ * picker: one line above the list, its steps in a sheet, put away for good with 알겠어요 (the prefs key's `home`, which
+ * 지난 라운드's card shares). An iPhone's home-screen app keeps its own records apart from Safari, so the line comes
+ * before anything is recorded. Not in KakaoTalk's browser (its notice says where to go) nor in the app opened from the
+ * home screen.
+ */
+test.describe('the first visit suggests the home screen above the course list (v52)', () => {
+  test('one line, its steps in a sheet, kept by Escape and put away for good by 알겠어요, for 지난 라운드 too', async ({ page }) => {
+    const requests = outgoing(page);
+    await page.goto('/');
+    const row = page.locator('#pk-home');
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAccessibleName('홈 화면에 추가하면 기록이 더 오래 남아요 방법 보기');
+    await expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+    const sheet = page.locator('#home-steps');
+    await row.click();
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#hs-title')).toHaveText('홈 화면에 추가해 두세요');
+    await expect(page.locator('#hs-why')).toHaveText('브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요(iPhone Safari는 7일). 홈 화면에서 열면 기록이 더 오래 남아요.');
+    // A computer's browser is neither phone: both phones' steps, and the iPhone's note.
+    await expect(page.locator('#hs-ios')).toHaveText('iPhoneSafari 아래의 공유 버튼을 누르고 홈 화면에 추가를 고르세요.');
+    await expect(page.locator('#hs-android')).toHaveText('AndroidChrome의 메뉴에서 홈 화면에 추가를 고르세요.');
+    await expect(page.locator('#hs-android svg[data-icon="dots-vertical"]')).toHaveCount(1);
+    await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.');
+    // The sheet, named: it comes before the picker in the page, so the last open modal would be the picker under it.
+    expect(await layoutFaults(page, '#home-steps')).toEqual([]);
+    // Escape leaves the line where it was, with its focus back.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    // 알겠어요 puts it away for good, in the prefs key; the picker keeps the focus.
+    await row.click();
+    await page.locator('#hs-ok').click();
+    await expect(sheet).toBeHidden();
+    await expect(row).toBeHidden();
+    await expect(page.locator('#picker')).toBeFocused();
+    expect(JSON.parse((await page.evaluate((key) => localStorage.getItem(key), PREFS_KEY))!).home).toBe(true);
+    await page.reload();
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(row).toBeHidden();
+    // 지난 라운드's card shares it: after a kept round, the backup card as before, and then no home card.
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
+    await showCard(page);
+    await page.locator('#finish-round').click();
+    await page.getByRole('button', { name: '그대로 마치기' }).click();
+    await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
+    await expect(page.locator('#backup-card')).toBeVisible();
+    await expect(page.locator('#home-card')).toBeHidden();
+    await page.getByRole('button', { name: '나중에' }).click();
+    await expect(page.locator('#backup-card')).toBeHidden();
+    await expect(page.locator('#home-card')).toBeHidden();
+    expect(requests).toEqual([]);
+  });
+
+  test('is not there while the first screen says the saved records cannot be read, and comes once that is put away', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate((key) => localStorage.setItem(key, '{broken'), STORAGE_KEY);
+    await page.reload();
+    await expect(page.locator('#picker-missing')).toBeVisible();
+    await expect(page.locator('#pk-home')).toBeHidden();
+    await page.locator('#pm-close').click();
+    await expect(page.locator('#pk-home')).toBeVisible();
+  });
+
+  test('is not in the app opened from the home screen', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(page.locator('#pk-home')).toBeHidden();
+  });
+
+  for (const [phone, ua, shown, other, note] of [['iPhone', SAFARI_IPHONE, '#hs-ios', '#hs-android', true], ['Android', CHROME_ANDROID, '#hs-android', '#hs-ios', false]] as const) {
+    test.describe(`in the phone's own browser on ${phone}`, () => {
+      test.use({ userAgent: ua });
+      test(`shows the ${phone}'s steps alone${note ? ', and the note that its home-screen app keeps its own records' : ''}`, async ({ page }) => {
+        await page.goto('/');
+        await page.locator('#pk-home').click();
+        await expect(page.locator(shown)).toBeVisible();
+        await expect(page.locator(other)).toBeHidden();
+        await expect(page.locator('#hs-then')).toBeVisible({ visible: note });
+      });
+    });
+  }
+
+  test.describe("in KakaoTalk's in-app browser", () => {
+    test.use({ userAgent: KAKAO_IPHONE });
+    test('is not there: KakaoTalk\'s own notice says to open the phone\'s browser and add it there', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('#kakao')).toBeVisible();
+      await page.locator('#kakao-ok').click();
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(page.locator('#pk-home')).toBeHidden();
+    });
+  });
+
+  test('sits on the list\'s edges, whole and readable, on 360, 375 and 390 phones and a short one, in 큰 글씨 and not', async ({ page }) => {
+    await page.goto('/');
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+        const [row, list, areas] = [await rect(page, '#pk-home'), await rect(page, '#picker-list'), await rect(page, '#picker-areas')];
+        within1px(row.x, list.x, `${where}: on the list's left edge`);
+        within1px(row.x + row.width, list.x + list.width, `${where}: on the list's right edge`);
+        expect(row.y + row.height, `${where}: above the list`).toBeLessThanOrEqual(list.y + 0.5);
+        expect(row.y, `${where}: under the areas`).toBeGreaterThanOrEqual(areas.y + areas.height - 0.5);
+        // The icon's tile on the course rows' left edge, as the menu's rows have theirs.
+        within1px((await rect(page, '#pk-home .nc-ico')).x, (await rect(page, '#picker-list .course')).x, `${where}: the icon on the rows' edge`);
+        const area = await pressArea(page, '#pk-home');
+        expect(Math.min(area.width, area.height), `${where}: big enough to press`).toBeGreaterThanOrEqual(48);
+        // The row's own words whole (the list's course lines end in … by design, v23).
+        expect(await layoutFaults(page, '#pk-home'), where).toEqual([]);
+        const words = await contrastOf(page, ['#pk-home .pk-home-t', '#pk-home .pk-home-go'].map((sel) => ({ sel, min: 4.5, unders: ['--rough'] })));
+        expect(words.filter((r) => !(r.ratio! >= r.min)).map((r) => `${where} ${r.sel}: ${r.ratio?.toFixed(2)}`)).toEqual([]);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+  });
+
+  // v52 (the user's pick of three concepts): the row's icon is the app's own on a phone, a lime + on the phone's corner, so
+  // it reads as "this app, on your home screen" and follows the app's icon (the tab's icon file itself). 44px, and 48 in
+  // 큰 글씨 as the golf glyphs grow with the words. The + is ringed in the deep rough, so the lime never meets the phone's
+  // light edge.
+  test('shows the app\'s own icon on a phone with a lime + on its corner: loaded, 44px (48 in 큰 글씨) on the row\'s midline, the + readable', async ({ page }) => {
+    await page.goto('/');
+    const img = page.locator('#pk-home .pk-phone img');
+    await expect(img).toHaveAttribute('alt', '');
+    expect(await img.getAttribute('src'), 'the tab\'s icon file').toBe(await page.locator('link[rel="icon"]').getAttribute('href'));
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)), 'loaded').toBeGreaterThan(0);
+    await expect(page.locator('#pk-home .pk-plus svg[data-icon="plus"]')).toHaveCount(1);
+    /** The badge's lime as a mark in the icon's place, so contrastOf reads it on the row's glass over the rough. */
+    const limeOnGlass = async () => {
+      await page.locator('#pk-home .nc-ico').evaluate((el) => {
+        const probe = el.appendChild(document.createElement('i'));
+        probe.id = 'lime-probe';
+        probe.textContent = '+';
+        probe.style.color = getComputedStyle(el.querySelector('.pk-plus')!).backgroundColor;
+      });
+      const [lime] = await contrastOf(page, [{ sel: '#lime-probe', min: 3, unders: ['--rough'] }]);
+      await page.locator('#lime-probe').evaluate((el) => el.remove());
+      return lime.ratio;
+    };
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      const [size, phone, app, plus] = big ? [48, [30, 48], 20, 20] : [44, [28, 44], 18, 18];
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+        const [row, area, frame, icon, badge, words] = await Promise.all(['#pk-home', '#pk-home .nc-ico', '#pk-home .pk-phone', '#pk-home .pk-phone img', '#pk-home .pk-plus', '#pk-home .pk-home-t'].map((sel) => rect(page, sel)));
+        expect([area.width, area.height].map(Math.round), `${where}: the icon's area`).toEqual([size, size]);
+        expect([frame.width, frame.height].map(Math.round), `${where}: the phone`).toEqual(phone);
+        within1px(midY(frame), midY(row), `${where}: the phone on the row's midline`);
+        within1px(midX(frame), midX(area), `${where}: the phone in the middle of its area`);
+        expect(Math.round(icon.width), `${where}: the app's icon`).toBe(app);
+        within1px(midX(icon), midX(frame), `${where}: the app's icon in the phone's middle`);
+        within1px(midY(icon), midY(frame), `${where}: the app's icon in the phone's middle`);
+        expect([badge.width, badge.height].map(Math.round), `${where}: the +`).toEqual([plus, plus]);
+        // On the phone's lower right corner, inside the row and clear of its words.
+        const [right, bottom] = [frame.x + frame.width, frame.y + frame.height];
+        expect(badge.x < right && right < badge.x + badge.width && badge.y < bottom && bottom < badge.y + badge.height, `${where}: the + on the phone's corner`).toBe(true);
+        expect(badge.x + badge.width, `${where}: the + clear of the words`).toBeLessThanOrEqual(words.x - 8);
+        expect(badge.y + badge.height, `${where}: the + inside the row`).toBeLessThanOrEqual(row.y + row.height - 4);
+        // The row as tall as before in 큰 글씨, its words setting it; 60px in the plain size, the icon's 44 and 8px round.
+        if (big) expect(row.height, `${where}: the row, as tall as its words`).toBeCloseTo(words.height + 16, 0);
+        else expect(row.height, `${where}: the row`).toBeCloseTo(60, 0);
+      }
+      // What lies under the + and what is on it: its ring all round, the row's glass past it, and the + on its lime.
+      const ring = await page.locator('#pk-home .pk-plus').evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { fill: s.backgroundColor, ring: s.outlineColor, width: parseFloat(s.outlineWidth), style: s.outlineStyle };
+      });
+      expect(ring.fill, 'an opaque lime').toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+      expect(ring.ring, 'an opaque ring').toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+      expect([ring.style, ring.width >= 2], 'a ring all round, 2px or more').toEqual(['solid', true]);
+      expect(await contrastBetween(page, ring.fill, ring.ring), 'the + on its ring').toBeGreaterThanOrEqual(3);
+      expect(await limeOnGlass(), 'the + on the row\'s glass').toBeGreaterThanOrEqual(3);
+      const [on] = await contrastOf(page, [{ sel: '#pk-home .pk-plus', min: 3, unders: ['--rough'] }]);
+      expect(on.ratio, 'the + on its lime').toBeGreaterThanOrEqual(3);
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+  });
+
+  test.describe('zoomed to 200% and in a wider type', () => {
+    test.use({ bypassCSP: true });
+    for (const [width, height, big, wider] of [[195, 422, false, false], [195, 422, true, false], [360, 740, false, true]] as const) {
+      test(`at ${width}×${height}${big ? ' in 큰 글씨' : ''}${wider ? ' in a wider type' : ''}: whole, nothing cut or on anything`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        if (big) await bigText(page);
+        if (wider) await page.addStyleTag({ content: WIDER });
+        await settled(page);
+        await expect(page.locator('#pk-home')).toBeVisible();
+        expect(await page.locator('#pk-home').evaluate((el) => [...el.querySelectorAll(':scope > span')].filter((s) => s.scrollWidth > s.clientWidth + 0.5).map((s) => s.className))).toEqual([]);
+        const area = await pressArea(page, '#pk-home');
+        expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(width < 300 ? 24 : 48);
+        // Between the areas and the list, its own words whole (the list's course lines end in … by design, v23).
+        const [row, list, areas] = [await rect(page, '#pk-home'), await rect(page, '#picker-list'), await rect(page, '#picker-areas')];
+        expect(row.y + row.height, 'above the list').toBeLessThanOrEqual(list.y + 0.5);
+        expect(row.y, 'under the areas').toBeGreaterThanOrEqual(areas.y + areas.height - 0.5);
+        expect(await layoutFaults(page, '#pk-home')).toEqual([]);
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
+  });
+});
+
 /* ---------- v48: 큰 글씨 on every screen, the sizes in rem, and the narrow and zoomed screens ---------- */
 
 /** Turns 큰 글씨 on as the menu's switch keeps it, and reloads. */
@@ -9893,7 +10453,7 @@ test.describe('큰 글씨 on every screen, measured word by word (v48)', () => {
       if (big) await bigText(page);
       await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
       await showCard(page);
-      await page.getByRole('button', { name: '라운드 마치기' }).click();
+      await page.locator('#finish-round').click();
       await page.getByRole('button', { name: '그대로 마치기' }).click();
       await expect(page.locator('#summary')).toBeVisible();
       await settled(page);
@@ -10528,7 +11088,7 @@ for (const [width, height] of [[360, 640], [320, 568], [277, 569], [195, 422]] a
         await expect(page.locator('#picker')).toBeHidden();
         await seed(page, { 0: { driver: 1, approach: 1, putts: 2 }, 1: { driver: 1, approach: 1, putts: 1 }, 2: { driver: 1, ob: 1, approach: 3, putts: 2 } }, 3);
         await showCard(page);
-        await page.getByRole('button', { name: '라운드 마치기' }).click();
+        await page.locator('#finish-round').click();
         await page.getByRole('button', { name: '그대로 마치기' }).click();
         await expect(page.locator('#summary')).toBeVisible();
         await settled(page);

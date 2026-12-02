@@ -56,6 +56,7 @@ import { $, h, setText } from './dom';
 import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, type Page } from './history-view';
 import { openQuickEntry } from './quick-entry';
 import { kakaoInApp, openKakaoNotice } from './kakao';
+import { homePhone, openHomeSteps } from './home-steps';
 import { HISTORY_KEY, courseName, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
 import { openFixHole } from './fix-hole';
 import { renderBackup } from './backup-view';
@@ -1876,7 +1877,8 @@ function missingKind(): Missing | null {
   const past = raw(HISTORY_KEY);
   const read = readHistory(past);
   if (past !== null && read.lossy && read.entries.length === 0) return 'unreadable';
-  // Opened from the home screen with nothing stored at all: the browser may have cleared this site's data.
+  // Opened from the home screen with nothing stored at all: an app just added there (an iPhone's keeps its own storage,
+  // apart from Safari), or the browser cleared this site's data.
   if (standalone() && raw(STORAGE_KEY) === null && raw(PREFS_KEY) === null && past === null) return 'gone';
   return null;
 }
@@ -1884,9 +1886,13 @@ function missingKind(): Missing | null {
 function showMissing(kind: Missing | null): void {
   $('picker-missing').hidden = kind === null;
   if (!kind) return;
-  setText($('pm-title'), kind === 'gone' ? '저장된 기록을 찾지 못했어요' : '저장된 기록을 읽지 못했어요');
+  // The first visit's home-screen line waits while this card speaks (v52); 닫기 brings it.
+  $('pk-home').hidden = true;
+  // v52 (the user's call): an app just added to the home screen has nothing stored either, so 'gone' says what is true
+  // both ways, and how records come over from the browser.
+  setText($('pm-title'), kind === 'gone' ? '이 앱에는 아직 기록이 없어요' : '저장된 기록을 읽지 못했어요');
   setText($('pm-text'), kind === 'gone'
-    ? '홈 화면에서 열었는데 이 기기에 기록이 없어요. 브라우저가 오래 쓰지 않은 사이트의 기록을 정리했을 수 있어요. 백업 파일이 있으면 되살릴 수 있어요.'
+    ? '홈 화면 앱은 브라우저와 기록을 따로 둘 수 있어요. 브라우저에서 남긴 기록은 그 브라우저에서 백업 파일을 저장해 여기서 복원하면 옮겨져요. 처음이면 닫고 시작하세요.'
     : '이 기기에 저장된 기록을 읽을 수 없어 원래 값은 따로 보관했어요. 백업 파일이 있으면 되살릴 수 있어요.');
   setText($('pm-status'), '');
 }
@@ -1896,6 +1902,7 @@ function bindMissing(): void {
   $('pm-restore').addEventListener('click', () => $('backup-import').click());
   $('pm-close').addEventListener('click', () => {
     $('picker-missing').hidden = true;
+    $('pk-home').hidden = !(pickerOpen() === 'first' && homeLineDue());
     $('picker-start').focus();
   });
   // The import says how it went in the backup view (in the menu); the card says it here too.
@@ -1936,6 +1943,8 @@ function bindSummary(): void {
   for (const el of [$('sum-body'), ...$('sum-body').children]) fit.observe(el);
   $('sum-archive').addEventListener('click', keepFinishedRound);
   $('finish-round').addEventListener('click', () => requestFinish($('finish-round')));
+  // v52: the same, from the right end of 스코어카드 | 분석, with no scrolling to the foot.
+  $('finish-top').addEventListener('click', () => requestFinish($('finish-top')));
   bindCheck();
   bindStrip();
   bindHoleInfo();
@@ -2260,6 +2269,24 @@ function bindBackupCard(): void {
 let homeSeen = loadDisplay().home;
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/**
+ * v52 (the user's call): whether the first visit's line about the home screen is due on the course picker. Not once put
+ * away (the same `home` as 지난 라운드's card), not in the app opened from the home screen, and not in KakaoTalk's
+ * browser, whose own notice says to open the phone's browser and add it there.
+ */
+const homeLineDue = () => !homeSeen && !standalone() && kakaoInApp(navigator.userAgent) === null;
+
+/** The line opens this phone's steps; 알겠어요 there puts it and 지난 라운드's card away for good, the picker keeping focus. */
+function bindHomeLine(): void {
+  $('pk-home').addEventListener('click', () => openHomeSteps($<HTMLDialogElement>('home-steps'), homePhone(navigator.userAgent, navigator.maxTouchPoints), $('pk-home'), () => {
+    homeSeen = true;
+    saveDisplay({ home: true });
+    $('pk-home').hidden = true;
+    renderNow();
+    $('picker').focus();
+  }));
+}
+
 function bindHomeCard(): void {
   const more = $('home-more');
   more.addEventListener('click', () => {
@@ -2442,6 +2469,7 @@ function bind(): void {
   $('now-continue').addEventListener('click', () => show('entry'));
   $('sh-go').addEventListener('click', () => show('entry', true));
   bindHomeCard();
+  bindHomeLine();
   bindBackupCard();
   bindSummary();
   bindSwipe();
@@ -2519,7 +2547,7 @@ bind();
 render();
 // The course picker comes first: with no round, with an untouched one, or with one from an earlier day.
 if (loaded === null || untouched) {
-  openPicker({ mode: 'first', initial: loadPrefs(), onStart: startRound, onEnter: enterFromFirst });
+  openPicker({ mode: 'first', initial: loadPrefs(), onStart: startRound, onEnter: enterFromFirst, home: homeLineDue() });
   showMissing(missingKind());
 }
 else if (stale) {

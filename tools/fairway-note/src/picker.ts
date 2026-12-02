@@ -36,6 +36,11 @@ export interface PickerOptions {
    * (넣기 opens over it; the caller closes the picker once the round is kept). Given on the first screen only.
    */
   onEnter?: (choice: CourseChoice) => void;
+  /**
+   * v52: shows the first screen's line about the home screen over the list. The caller decides (not put away yet, not
+   * opened from the home screen, not in KakaoTalk's browser); never in 'new' mode.
+   */
+  home?: boolean;
 }
 
 let choice: CourseChoice = resolveChoice(null);
@@ -81,6 +86,7 @@ export function openPicker(options: PickerOptions): void {
   $('picker-title').textContent = options.title ?? '어디서 치세요?';
   // The first visit says what the app is not: no sign-up, records only on this phone.
   $('picker-first').hidden = mode !== 'first';
+  $('pk-home').hidden = mode !== 'first' || !options.home;
   $('picker-start').textContent = options.startLabel ?? '이 코스로 시작';
   $('picker-enter').hidden = onEnter === undefined;
   renderAreas();

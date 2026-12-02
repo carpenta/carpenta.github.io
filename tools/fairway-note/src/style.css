@@ -479,6 +479,11 @@ body.big .badge.hio .badge-name { font-size: var(--t-l); bottom: calc(50% - 8px)
 .pen-icon { position: relative; width: var(--pen); height: var(--pen); border-radius: var(--r-round); display: grid; place-items: center; background: var(--fill); }
 .pen:active:not(:disabled) .pen-icon { background: var(--fill-2); }
 .pen.on .pen-icon { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
+/* A lit penalty's drawing on its sand, as its name (v52): the lines in the sand's ink, the grass in the darker turf. The
+   card's light ink and lime drew the OB post, its grass and the bunker's edge there at 1.1:1 and 1.2:1. The white and
+   red posts, the water and the sand keep their paints. */
+.pen.on .pen-icon svg { color: var(--sand-ink); }
+.pen.on .ic-grass { stroke: var(--turf-on-chip); }
 .pen-lbl { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); line-height: 16px; text-align: center; white-space: nowrap; }
 /* On the stake's top-right corner, inside its button with its outline (v51: it stood 6px above the button, and in 큰
    글씨 its number out of it). The stake starts at the button's top, 12px in from each side. Its number in the sand's
@@ -873,7 +878,9 @@ button.mi:active { background: var(--fill-2); }
   #entry[data-mode='detail'] .pen.on { background: var(--sand-tint); outline: 2px solid var(--sand); outline-offset: -2px; }
   /* A lit tile's name in the sand's ink, as on the sand notes (v51: the card's muted white on the tint was 1.07:1). */
   #entry[data-mode='detail'] .pen.on .pen-lbl { color: var(--sand-ink); }
-  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; }
+  /* The stake inside a tile draws no disc or ring of its own: the tile is the button (v52: a lit one drew its ring inside
+     the tile's). */
+  #entry[data-mode='detail'] .pen-icon, #entry[data-mode='detail'] .pen.on .pen-icon { width: 100%; height: 24px; background: transparent; box-shadow: none; outline: none; }
   /* About 20px, 24px in 큰 글씨 (v31): the posts and the sand stay readable and grow with the names. */
   #entry[data-mode='detail'] .pen-icon svg { width: 24px; height: 24px; transform: scale(.84); }
   body.big #entry[data-mode='detail'] .pen-icon svg { transform: none; }
@@ -1456,12 +1463,24 @@ body.big .prog { height: 24px; }
 .pk-missing { flex: none; margin: 16px var(--m) 0; padding: 14px 16px; border-radius: var(--r-card); background: var(--sand-tint); box-shadow: var(--sh-raise); outline: 1px solid var(--sand); outline-offset: -1px; color: var(--sand-ink); }
 .pk-missing[hidden] { display: none; }
 .pk-missing .nc-head { display: flex; align-items: center; gap: 10px; }
-.pk-missing h3 { margin: 0; font-size: var(--t-l); font-weight: var(--w-label); color: var(--ink); }
+.pk-missing h3 { margin: 0; font-size: var(--t-l); font-weight: var(--w-label); color: var(--sand-ink); }
 .pk-missing .nc-ico { background: var(--white); color: var(--sand-ink); }
 .pk-missing > p { margin-top: 8px; font-size: var(--t-m); line-height: 1.45; }
 .pk-missing .pm-status:empty { display: none; }
 .pk-missing .pm-status { font-weight: var(--w-label); }
 .pk-missing .btn:not(.primary) { background: var(--white); }
+/* v52 (the user's call): the title and both buttons in the sand's ink, as the card's words are; the dark theme's light ink
+   drew them on the sand at 1.1–1.25:1. 복원 outlined in the sand's line, 닫기 more quietly. */
+/* A short screen (under 600px tall) keeps 이 코스로 시작 on it under the card, whose words ran a line longer in v52 (and
+   two in 큰 글씨): tighter round the words and the buttons. */
+@media (max-height: 599px) {
+  .pk-missing { margin-top: 8px; padding-block: 10px; }
+  .pk-missing > p { margin-top: 6px; line-height: 1.35; }
+  .pk-missing .nc-row { margin-top: 8px; }
+}
+/* html and .picker lift it over the picker's glass primary button and its lime edge (below), so it wins. */
+html body .picker .pk-missing .btn.primary { background: transparent; color: var(--sand-ink); box-shadow: none; outline: 2px solid var(--sand-line); outline-offset: -2px; }
+body .pk-missing .btn:not(.primary) { color: var(--sand-ink); outline: 1px solid var(--sand-line); outline-offset: -1px; }
 
 /* ---------- the home-screen card on 지난 라운드 ---------- */
 .home-card .nc-head { display: flex; align-items: center; gap: 10px; }
@@ -1471,6 +1490,7 @@ body.big .prog { height: 24px; }
 .steps { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .steps li { padding: 10px 12px; border-radius: var(--r-tile); background: var(--paper); font-size: var(--t-m); line-height: 1.5; }
 .steps b { display: block; font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
+.steps strong { font-weight: var(--w-label); }   /* v52: the names of the buttons to press, in the sentence */
 /* Chrome's ⋮ menu, drawn in the sentence (v25: the font has no ⋮): 1.1em with its middle 0.35em over the baseline,
    the middle of the Hangul beside it, so it scales with 큰 글씨. Its dots are 0.17em wide in that box, so -0.2em each
    side leaves about the air a ⋮ glyph would have between the words. */
@@ -2031,6 +2051,24 @@ body.scrolled .home-link { opacity: 0; pointer-events: none; }
 }
 /* 스코어카드 | 분석 on the card's deep glass: over the open course their words fell to 2.6–4.3:1 (the test's finding). */
 .sc-switch { margin-inline: var(--m); border-radius: var(--r-tile); background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--glass-drop); }
+/* v52 (the user's call): the switch's row holds 라운드 마치기 at its right end, as 기록's card row holds 되돌리기 (v51).
+   The row is the glass bar on the panels' edges; the tabs as wide as their words at its left, the first word on the
+   panels' content edge; the button on the other content edge, the row's height and 44px wide at least, pressed over
+   48px as the tabs are, its pill 32px in the card's fill with lime words. Where the row cannot hold them all (a phone
+   at 200%), the button goes to a second line under the tabs, at the right end. */
+.sc-row {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; margin: 0 var(--m) 12px; padding-right: var(--card-pad);
+  border-radius: var(--r-tile); background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--glass-drop);
+}
+.sc-row .sc-switch {
+  --tab-pad: min(12px, var(--card-pad)); display: flex; margin: 0 0 0 calc(var(--card-pad) - var(--tab-pad));
+  border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.sc-row .sc-switch button { flex: none; padding: 0 var(--tab-pad); }
+.fin-go { position: relative; flex: none; margin-left: auto; min-width: 44px; height: 44px; display: flex; align-items: center; justify-content: flex-end; color: var(--lime); }
+.fin-go::after { content: ''; position: absolute; inset: -2px 0; }   /* a 48px touch area, as the tabs' */
+.fin-pill { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
+.fin-go:active .fin-pill { background: var(--fill-2); }
 /* Under the open menu, 메뉴 on the island is marked as every chosen tab is (a lime dot), not v36's filled pill. */
 body:has(#menu[open]) .bar-menu .ti { background: none; }
 
@@ -2065,6 +2103,47 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
 .pk-search { padding-inline: 24px 16px; }
 .picker-areas { margin-top: 8px; padding-block: 8px; }
 .picker-list { margin-top: 10px; padding: 8px; scroll-padding-block: 8px; }
+/* v52 (the user's call): the first visit's line about the home screen, over the list on its edges and in its glass: the
+   app's icon on a phone, its area on the course rows' edge (the list's 8px in), the line, and 방법 보기 in lime; a press
+   opens the steps. Under 340px (a 320px phone, a zoomed one) the icon steps aside and 방법 보기 goes under the line. */
+.pk-home {
+  --ico: 44px; --ico-w: 28px; --ico-app: 18px; --ico-plus: 18px;
+  flex: none; margin: 10px var(--m) 0; min-height: 56px; display: grid; grid-template-columns: var(--ico) minmax(0, 1fr) auto;
+  column-gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: var(--r-card); text-align: left;
+  background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur);
+  box-shadow: var(--panel-line), var(--glass-drop); color: var(--on-glass);
+}
+.pk-home[hidden] { display: none; }
+.pk-home:active { background: rgb(255 255 255 / .18); }   /* pressed as the picker's other glass controls are */
+/* The icon (the user's pick of three concepts): the app's own (the tab's icon file, so it follows the app's icon) on a
+   phone's dark screen under a small island, and a lime + on the phone's corner, ringed in the deep rough so the lime never
+   meets the phone's light edge. 44px, and 48 in 큰 글씨 as the golf glyphs grow with the words. */
+body.big .pk-home { --ico: 48px; --ico-w: 30px; --ico-app: 20px; --ico-plus: 20px; }
+.pk-home .nc-ico { position: relative; width: var(--ico); height: var(--ico); background: none; }
+.pk-phone {
+  position: relative; width: var(--ico-w); height: var(--ico); display: grid; place-items: center; padding: 2px;
+  border: 1px solid var(--on-glass); border-radius: var(--r-tile);
+  background: linear-gradient(180deg, var(--rough), var(--deep)) content-box;
+}
+.pk-phone::before {
+  content: ''; position: absolute; top: 3px; left: 0; right: 0; margin-inline: auto; width: 8px; height: 2px;
+  border-radius: var(--r-tile); background: var(--on-dark-quiet);
+}
+.pk-phone img { width: var(--ico-app); height: var(--ico-app); }
+.pk-plus {
+  position: absolute; right: 0; bottom: -2px; width: var(--ico-plus); height: var(--ico-plus); display: grid;
+  place-items: center; border-radius: var(--r-round); background: var(--lime); color: var(--on-action);
+  outline: 2px solid var(--deep);
+}
+.pk-plus svg { width: calc(var(--ico-plus) - 4px); height: calc(var(--ico-plus) - 4px); }
+.pk-home-t { min-width: 0; font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.35; text-wrap: pretty; }
+.pk-home-go { font-size: var(--t-s); font-weight: var(--w-label); color: var(--lime); white-space: nowrap; }
+@media (max-width: 339px) {
+  .pk-home { grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding: 10px 12px; }
+  .pk-home .nc-ico { display: none; }
+}
+/* A short screen's tighter picker (its list sits right under the areas there): 6px round the line. */
+@media (max-height: 599px) { .pk-home { margin-top: 6px; } .pk-home:not([hidden]) + .picker-list { margin-top: 6px; } }
 .picker-list .course { border-radius: var(--r-tile); }
 /* No line runs into the chosen tile's round corners: the lines above and below it go. */
 .picker-list > li:has(.course[aria-pressed='true']), .picker-list > li:has(+ li .course[aria-pressed='true']) { border-bottom-color: transparent; }
