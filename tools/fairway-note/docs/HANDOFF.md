@@ -7,7 +7,7 @@
 | `../README.md` | 실행, 기능과 제한, 코스 데이터, 오프라인, 개인정보 경계, 검증, 배포 |
 | `DESIGN.md` | 약속(Contract), 구조, 데이터, 화면 규칙, 검증 방법 (영어) |
 | `IMPROVEMENTS.md` | 버전마다 바뀐 것, 결정, 남긴 것. 맨 위 항목이 최신 |
-| `DEPENDENCIES.md` | 런타임 의존성(글꼴 Pretendard, Tabler 아이콘, OpenStreetMap 데이터)의 버전·라이선스 |
+| `DEPENDENCIES.md` | 런타임 의존성(글꼴 Pretendard, OpenStreetMap 데이터)의 버전·라이선스. 아이콘은 v54부터 모두 직접 그린 것(`src/icon-set.ts`) |
 | `WEBKIT-QA.md` | iPhone Safari(WebKit) 확인 방법 |
 
 ## 지금 상태 (2026-11-22)
