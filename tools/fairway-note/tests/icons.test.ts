@@ -1,11 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHAPES, type ShapeName } from '../src/icon-set';
 import { icon, PEN_ICONS, type IconName } from '../src/icons';
-import { tablerInner } from '../src/tabler';
 
-const vendor = (name: string) => readFileSync(new URL(`../vendor/tabler/${name}.svg`, import.meta.url), 'utf8');
-const FILES = readdirSync(new URL('../vendor/tabler/', import.meta.url)).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4));
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const iconsSource = readFileSync(new URL('../src/icons.ts', import.meta.url), 'utf8');
 
@@ -18,19 +15,15 @@ const SCRIPT_ICONS: IconName[] = [
 /** The classes a drawing may carry: a detail line, a small solid, and the penalty glyphs' paints (style.css). */
 const CLASSES = ['ic-d', 'ic-s', 'ic-grass', 'ic-water', 'ic-sand', 'ic-lip', 'stake-ob', 'stake-ob-side', 'stake-hazard', 'stake-hazard-side'];
 
-describe('the vendored Tabler files (v25)', () => {
-  it('takes a Tabler file’s shapes and drops its invisible bounding box', () => {
-    expect(tablerInner(vendor('menu-2'))).toBe('<path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/>');
-    for (const name of FILES) {
-      const inner = tablerInner(vendor(name));
-      expect(inner, name).not.toContain('stroke="none"');
-      expect(inner, name).toMatch(/^(<(path|circle|rect|line|polyline|polygon|ellipse)\b[^<>]*\/>)+$/);
-    }
-  });
-});
-
 // v54 (the user's pick of three concepts, B+): every icon is the app's own drawing, the golf set in src/icon-set.ts.
 describe('the golf set, the app’s own icons (v54)', () => {
+  // v25–v53 vendored Tabler Icons 3.52.0 (MIT) for the UI icons; with every drawing ours, the set and its notice went.
+  it('vendors no icon set: no vendor folder, no Tabler file or notice the build could ship', () => {
+    expect(existsSync(new URL('../vendor/', import.meta.url))).toBe(false);
+    expect(readdirSync(new URL('../src/', import.meta.url)).filter((f) => /tabler/i.test(f))).toEqual([]);
+    expect(readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')).not.toMatch(/tabler|LICENSE\.txt'[^)]*vendor/i);
+  });
+
   it('draws every icon in the family’s terms: shapes on the 24 grid, no colour and no line in the markup, detail and solids by class', () => {
     for (const [name, inner] of Object.entries(SHAPES)) {
       expect(inner, name).toMatch(/^(<(path|circle|rect|ellipse)\b[^<>]*\/>)+$/);

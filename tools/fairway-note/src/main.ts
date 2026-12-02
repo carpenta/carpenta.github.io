@@ -85,7 +85,7 @@ type Club = ClubKey;
 const valueOf = (h: Hole, key: Counter | Part): number => (isPart(key) ? partOf(h, key) : h[key]);
 /** The two capsules 상세 has and 기본 does not, and the one 기본 has instead. */
 const MODE_OF: Partial<Record<Club, 'basic' | 'detail'>> = { approach: 'basic', second: 'detail', short: 'detail' };
-// The capsules' + and − (Tabler since v25), a little bolder than the family's line so the halves read at a glance.
+// The capsules' + and − (the set's since v54, Tabler's v25–v53), a little bolder than the family's line so the halves read at a glance.
 const PLUS = icon('plus', 'card');
 const MINUS = icon('minus', 'card');
 /** 되돌리기's arrow (v51; the penalty row's 빼기 had it from v32): turning back, not the capsule's −. */

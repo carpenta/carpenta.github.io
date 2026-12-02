@@ -39,14 +39,11 @@ function fontLicence(): Plugin {
 
 // The UI icons in index.html from the app's own golf set (v54, src/icon-set.ts): each `<svg data-icon="name"
 // data-size="role">` gets that drawing, so no script draws them. Its size and line come from the stylesheet's icon tokens
-// by its role, so a placeholder without one, or naming no drawing of the set, is refused.
+// by its role, so a placeholder without one, or naming no drawing of the set, is refused. All the drawings are ours, so
+// no other notice ships beside the built files.
 function iconSet(): Plugin {
-  let root = '';
   return {
     name: 'fairway-note-icons',
-    configResolved(config) {
-      root = config.root;
-    },
     transformIndexHtml(html) {
       return html.replace(/<svg\b([^>]*)><\/svg>/g, (whole, attrs: string) => {
         const name = /\bdata-icon="([\w-]+)"/.exec(attrs)?.[1];
@@ -55,9 +52,6 @@ function iconSet(): Plugin {
         if (!Object.hasOwn(SHAPES, name)) throw new Error(`index.html: no icon "${name}" in src/icon-set.ts`);
         return `<svg${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SHAPES[name as ShapeName]}</svg>`;
       });
-    },
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'assets/Tabler-LICENSE.txt', source: readFileSync(join(root, 'vendor/tabler/LICENSE')) });
     },
   };
 }

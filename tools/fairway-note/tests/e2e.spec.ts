@@ -4235,8 +4235,8 @@ test('precaches every built file under the tool path', async ({ request }) => {
   // The bundled font's three faces and its licence (v24).
   for (const face of ['Regular', 'SemiBold', 'ExtraBold']) expect(source).toMatch(new RegExp(`"assets/Pretendard-${face}\\.subset-[^"/]+\\.woff2"`));
   expect(source).toContain('"assets/Pretendard-LICENSE.txt"');
-  // And the icons' notice (v25).
-  expect(source).toContain('"assets/Tabler-LICENSE.txt"');
+  // No icon set's notice (v25–v53 shipped Tabler's): every icon is the app's own drawing (v54).
+  expect(source).not.toMatch(/tabler/i);
   expect(source).not.toMatch(/"\//);
   expect(source).not.toContain('design/');
 });
@@ -7019,12 +7019,20 @@ test('draws its UI icons from its own golf set at the family’s line, each cent
   expect(off(summary)).toEqual([]);
 });
 
-test('ships Tabler’s MIT notice beside the built files (v25)', async ({ page }) => {
+// v25–v53 shipped Tabler's MIT notice beside the built files; v54's icons are all the app's own, so no Tabler file is
+// built, requested or kept for offline use.
+test('requests and precaches no Tabler file: every icon is the app’s own drawing (v54)', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
   await open(page);
-  // Read from outside the page: its CSP allows no fetch.
-  const notice = await (await page.request.get('assets/Tabler-LICENSE.txt')).text();
-  expect(notice).toContain('MIT License');
-  expect(notice).toContain('Paweł Kuna');
+  await menu(page);
+  await closeMenu(page);
+  expect(asked.filter((url) => /tabler/i.test(url))).toEqual([]);
+  // The worker's list of files to keep (read from outside the page: its CSP allows no fetch).
+  const worker = await (await page.request.get('sw.js')).text();
+  expect(worker).not.toMatch(/tabler/i);
+  // Nor built: the old notice's path answers with no notice (the preview server falls back to the page for a missing file).
+  expect(await (await page.request.get('assets/Tabler-LICENSE.txt')).text()).not.toMatch(/MIT License|Paweł Kuna/);
 });
 
 for (const [width, height] of [[360, 640], [375, 667]]) {
