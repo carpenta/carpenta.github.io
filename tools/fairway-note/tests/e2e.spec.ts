@@ -4799,12 +4799,15 @@ test.describe('saved records gone or unreadable', () => {
     await expect(page.locator('#prog-n')).toHaveText('1홀까지');
   });
 
-  test('a home-screen app that opens with nothing stored says records may have been cleared, and takes back past rounds', async ({ page }) => {
+  test('a home-screen app that opens with nothing stored says it has no records yet and how to bring them, and takes back past rounds', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
     await page.goto('/');
     const card = page.locator('#picker-missing');
     await expect(card).toBeVisible();
-    await expect(page.locator('#pm-title')).toHaveText('저장된 기록을 찾지 못했어요');
+    // v52 (the user's call): an app just added to the home screen has nothing stored either (an iPhone's keeps its own
+    // records apart from Safari), so the card says what is true both ways, and how records come over.
+    await expect(page.locator('#pm-title')).toHaveText('이 앱에는 아직 기록이 없어요');
+    await expect(page.locator('#pm-text')).toHaveText('홈 화면 앱은 브라우저와 기록을 따로 둘 수 있어요. 브라우저에서 남긴 기록은 그 브라우저에서 백업 파일을 저장해 여기서 복원하면 옮겨져요. 처음이면 닫고 시작하세요.');
     // A backup with past rounds only: the card says what came back, and the course is still to choose.
     const file = pickable('past.json', { app: 'fairway-note', format: 1, exportedAt: new Date().toISOString(), current: null, history: [{ id: 'r1', endedAt: Date.now(), round: savedRound('2026-11-01', { driver: 1, approach: 1, putts: 2 }) }] });
     const chooser = page.waitForEvent('filechooser');
@@ -4818,6 +4821,41 @@ test.describe('saved records gone or unreadable', () => {
     await page.getByRole('button', { name: '이 코스로 시작' }).click();
     await showPast(page);
     await expect(pastItems(page)).toHaveCount(1);
+  });
+
+  // v52 (the user's call): the card's title and both buttons in the sand's ink, as its words are. The dark theme's light
+  // ink drew them on the sand at 1.11:1 (the title), 1.09:1 (백업 파일에서 복원) and 1.25:1 (닫기). Both cards, on every
+  // phone, in 큰 글씨 and not.
+  test('its title, words and both buttons read at 4.5:1 on the sand on every phone, in 큰 글씨 and not (v52)', async ({ page }) => {
+    const found: string[] = [];
+    const read = async (where: string) => {
+      await expect(page.locator('#picker-missing')).toBeVisible();
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        for (const r of await contrastOf(page, ['#pm-title', '#pm-text', '#pm-restore', '#pm-close'].map((sel) => ({ sel, min: 4.5 })))) {
+          if (!(r.ratio! >= r.min)) found.push(`${where} ${width}×${height} ${r.sel}: ${r.ratio?.toFixed(2) ?? 'not found'}`);
+        }
+        // Its words run a line longer since v52: 이 코스로 시작 still ends on the screen under it.
+        const start = await rect(page, '#picker-start');
+        if (start.y + start.height > height + 0.5) found.push(`${where} ${width}×${height} 이 코스로 시작 ends ${Math.round(start.y + start.height - height)}px below the screen`);
+      }
+    };
+    // Opened from the home screen with nothing stored.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
+    await page.goto('/');
+    await read('nothing stored');
+    // A saved round that cannot be read, in 큰 글씨 and not.
+    for (const big of [false, true]) {
+      await page.evaluate(([round, prefs, on]) => {
+        localStorage.setItem(round as string, '{broken');
+        if (on) localStorage.setItem(prefs as string, JSON.stringify({ big: true }));
+      }, [STORAGE_KEY, PREFS_KEY, big] as const);
+      await page.reload();
+      if (big) await expect(page.locator('body')).toHaveClass(/big/);
+      await read(`unreadable${big ? ', 큰 글씨' : ''}`);
+    }
+    expect(found).toEqual([]);
   });
 });
 
@@ -7057,44 +7095,6 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
   });
 }
 
-test('the 스코어카드 | 분석 switch is a radio group: arrows choose, the choice stays across tabs, and 파 수정 steps aside on 분석 (v26)', async ({ page }) => {
-  await open(page);
-  await seed(page, SEVEN_HOLES, 5);
-  await showCard(page);
-  const card = pane(page, '스코어카드');
-  const analysis = pane(page, '분석');
-  await expect(card).toHaveAttribute('tabindex', '0');
-  await expect(analysis).toHaveAttribute('tabindex', '-1');
-  await card.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(analysis).toBeFocused();
-  await expect(analysis).toHaveAttribute('aria-checked', 'true');
-  await expect(card).toHaveAttribute('aria-checked', 'false');
-  await expect(analysis).toHaveAttribute('tabindex', '0');
-  await expect(page.locator('#sc-analysis')).toBeVisible();
-  await expect(page.locator('#sc-sheet')).toBeHidden();
-  // 파 수정 belongs to the tables: it steps aside on 분석.
-  await expect(page.locator('#edit-par')).toBeHidden();
-  await page.keyboard.press('ArrowRight');
-  await expect(card).toBeFocused();
-  await expect(card).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#edit-par')).toBeVisible();
-  // 파 수정 on, then 분석: it ends there, and the tables come back as they were.
-  await page.locator('#edit-par').click();
-  await expect(page.locator('#edit-par')).toHaveText('완료');
-  await analysis.click();
-  await card.click();
-  await expect(page.locator('#edit-par')).toHaveText('파 수정');
-  await expect(page.locator('#edit-hint')).toBeHidden();
-  // The choice stays while the other tabs are used, as the view does.
-  await analysis.click();
-  await tab(page, '기록').click();
-  await tab(page, '스코어카드').click();
-  await expect(analysis).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#sc-analysis')).toBeVisible();
-  // A hole opened from the analysis' tables is still a tap away: 스코어카드 shows them again.
-  await card.click();
-  await expect(page.locator('#scorecard button[data-hole="4"]')).toBeVisible();
 /* ---------- v52: 라운드 마치기 at the right end of 스코어카드 | 분석 ---------- */
 
 const NINE_PLAYED = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, { driver: 1, approach: 1, putts: 2 }]));
@@ -7201,6 +7201,44 @@ test.describe('라운드 마치기 on a screen zoomed to 200% and in a wider typ
   }
 });
 
+test('the 스코어카드 | 분석 switch is a radio group: arrows choose, the choice stays across tabs, and 파 수정 steps aside on 분석 (v26)', async ({ page }) => {
+  await open(page);
+  await seed(page, SEVEN_HOLES, 5);
+  await showCard(page);
+  const card = pane(page, '스코어카드');
+  const analysis = pane(page, '분석');
+  await expect(card).toHaveAttribute('tabindex', '0');
+  await expect(analysis).toHaveAttribute('tabindex', '-1');
+  await card.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(analysis).toBeFocused();
+  await expect(analysis).toHaveAttribute('aria-checked', 'true');
+  await expect(card).toHaveAttribute('aria-checked', 'false');
+  await expect(analysis).toHaveAttribute('tabindex', '0');
+  await expect(page.locator('#sc-analysis')).toBeVisible();
+  await expect(page.locator('#sc-sheet')).toBeHidden();
+  // 파 수정 belongs to the tables: it steps aside on 분석.
+  await expect(page.locator('#edit-par')).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(card).toBeFocused();
+  await expect(card).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#edit-par')).toBeVisible();
+  // 파 수정 on, then 분석: it ends there, and the tables come back as they were.
+  await page.locator('#edit-par').click();
+  await expect(page.locator('#edit-par')).toHaveText('완료');
+  await analysis.click();
+  await card.click();
+  await expect(page.locator('#edit-par')).toHaveText('파 수정');
+  await expect(page.locator('#edit-hint')).toBeHidden();
+  // The choice stays while the other tabs are used, as the view does.
+  await analysis.click();
+  await tab(page, '기록').click();
+  await tab(page, '스코어카드').click();
+  await expect(analysis).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#sc-analysis')).toBeVisible();
+  // A hole opened from the analysis' tables is still a tap away: 스코어카드 shows them again.
+  await card.click();
+  await expect(page.locator('#scorecard button[data-hole="4"]')).toBeVisible();
 });
 
 test('a soft fade at the bottom says 스코어카드 and 지난 라운드 have more below, only while they do (v26)', async ({ page }) => {
@@ -9111,9 +9149,54 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
         expect(text.x, 'title clear of 홈').toBeGreaterThanOrEqual(home.x + home.width);
         await expect(page.locator('#picker .pk-brand')).toBeHidden();
       }
-      // The list keeps a row and a half, and the chosen course's sheet shows its nines whole.
+      // v52 (the user's call): a first visit shows the home screen's line over the list, and on a short phone the chosen
+      // course's nines may scroll in their sheet while it is there (19–67px). The list keeps its row and a half, the two
+      // buttons stay whole on the screen and uncovered, and the sheet scrolled to its end shows 후반 and the course's line
+      // whole, so nothing is cut for good.
+      const nines = () => page.locator('.pk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight);
+      await expect(page.locator('#pk-home')).toBeVisible();
+      expect((await rect(page, '#picker-list')).height, 'the list, with the line').toBeGreaterThanOrEqual(96);
+      for (const button of ['#picker-enter', '#picker-start']) {
+        const whole = await page.locator(button).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const inside = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+          // Its middle and the middles of its four sides, just in (its rounded corners are not its own to a press).
+          const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+          const points = [[cx, cy], [r.left + 3, cy], [r.right - 3, cy], [cx, r.top + 3], [cx, r.bottom - 3]];
+          const covered = points.filter(([x, y]) => {
+            const at = document.elementFromPoint(x, y);
+            return !(at && (at === el || el.contains(at)));
+          }).length;
+          return { inside, covered };
+        });
+        expect(whole, `${button} whole and uncovered, with the line`).toEqual({ inside: true, covered: 0 });
+      }
+      if ((await nines()) > 1) {
+        await page.locator('.pk-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+        for (const part of ['#picker-chosen .nine-row:has(#picker-back-label)', '#picker-chosen .small']) {
+          const shown = await page.locator(part).evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const s = el.closest('.pk-scroll')!.getBoundingClientRect();
+            return r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5;
+          });
+          expect(shown, `${part} whole at the sheet's end`).toBe(true);
+        }
+        await page.locator('.pk-scroll').evaluate((el) => { el.scrollTop = 0; });
+      }
+      // Without the line (put away with 알겠어요, with no reload, and on any later visit) the list keeps a row and a half,
+      // and the chosen course's sheet shows its nines whole, as since v35.
+      await page.locator('#pk-home').click();
+      await page.locator('#hs-ok').click();
+      await expect(page.locator('#pk-home')).toBeHidden();
+      await settled(page);
       expect((await rect(page, '#picker-list')).height, 'the list').toBeGreaterThanOrEqual(96);
-      expect(await page.locator('.pk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), 'the nines whole').toBeLessThanOrEqual(1);
+      expect(await nines(), 'the nines whole').toBeLessThanOrEqual(1);
+      await page.reload();
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(page.locator('#pk-home')).toBeHidden();
+      await settled(page);
+      expect((await rect(page, '#picker-list')).height, 'the list').toBeGreaterThanOrEqual(96);
+      expect(await nines(), 'the nines whole').toBeLessThanOrEqual(1);
       // The question and 이 코스로 시작 lead: the title is the largest text on the screen.
       const largest = await page.locator('#picker').evaluate((d) => Math.max(...[...d.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && el.getBoundingClientRect().width).map((el) => parseFloat(getComputedStyle(el).fontSize))));
       expect(largest).toBe(size);
@@ -10026,6 +10109,157 @@ test('says nothing about KakaoTalk in this browser either (v47)', async ({ page 
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
   await expect(page.locator('#kakao')).toBeHidden();
+});
+
+/* ---------- v52: the first visit's line about the home screen ---------- */
+
+const SAFARI_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+/**
+ * v52 (the user's call): a new player hears about the home screen before the first round, on the first visit's course
+ * picker: one line above the list, its steps in a sheet, put away for good with 알겠어요 (the prefs key's `home`, which
+ * 지난 라운드's card shares). An iPhone's home-screen app keeps its own records apart from Safari, so the line comes
+ * before anything is recorded. Not in KakaoTalk's browser (its notice says where to go) nor in the app opened from the
+ * home screen.
+ */
+test.describe('the first visit suggests the home screen above the course list (v52)', () => {
+  test('one line, its steps in a sheet, kept by Escape and put away for good by 알겠어요, for 지난 라운드 too', async ({ page }) => {
+    const requests = outgoing(page);
+    await page.goto('/');
+    const row = page.locator('#pk-home');
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAccessibleName('홈 화면에 추가하면 기록이 더 오래 남아요 방법 보기');
+    await expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+    const sheet = page.locator('#home-steps');
+    await row.click();
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#hs-title')).toHaveText('홈 화면에 추가해 두세요');
+    await expect(page.locator('#hs-why')).toHaveText('브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요(iPhone Safari는 7일). 홈 화면에서 열면 기록이 더 오래 남아요.');
+    // A computer's browser is neither phone: both phones' steps, and the iPhone's note.
+    await expect(page.locator('#hs-ios')).toHaveText('iPhoneSafari 아래의 공유 버튼을 누르고 홈 화면에 추가를 고르세요.');
+    await expect(page.locator('#hs-android')).toHaveText('AndroidChrome의 메뉴에서 홈 화면에 추가를 고르세요.');
+    await expect(page.locator('#hs-android svg[data-icon="dots-vertical"]')).toHaveCount(1);
+    await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.');
+    expect(await layoutFaults(page)).toEqual([]);
+    // Escape leaves the line where it was, with its focus back.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    // 알겠어요 puts it away for good, in the prefs key; the picker keeps the focus.
+    await row.click();
+    await page.locator('#hs-ok').click();
+    await expect(sheet).toBeHidden();
+    await expect(row).toBeHidden();
+    await expect(page.locator('#picker')).toBeFocused();
+    expect(JSON.parse((await page.evaluate((key) => localStorage.getItem(key), PREFS_KEY))!).home).toBe(true);
+    await page.reload();
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(row).toBeHidden();
+    // 지난 라운드's card shares it: after a kept round, the backup card as before, and then no home card.
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await seed(page, { 0: { driver: 1, approach: 1, putts: 2 } }, 1);
+    await showCard(page);
+    await page.locator('#finish-round').click();
+    await page.getByRole('button', { name: '그대로 마치기' }).click();
+    await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
+    await expect(page.locator('#backup-card')).toBeVisible();
+    await expect(page.locator('#home-card')).toBeHidden();
+    await page.getByRole('button', { name: '나중에' }).click();
+    await expect(page.locator('#backup-card')).toBeHidden();
+    await expect(page.locator('#home-card')).toBeHidden();
+    expect(requests).toEqual([]);
+  });
+
+  test('is not there while the first screen says the saved records cannot be read, and comes once that is put away', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate((key) => localStorage.setItem(key, '{broken'), STORAGE_KEY);
+    await page.reload();
+    await expect(page.locator('#picker-missing')).toBeVisible();
+    await expect(page.locator('#pk-home')).toBeHidden();
+    await page.locator('#pm-close').click();
+    await expect(page.locator('#pk-home')).toBeVisible();
+  });
+
+  test('is not in the app opened from the home screen', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(page.locator('#pk-home')).toBeHidden();
+  });
+
+  for (const [phone, ua, shown, other, note] of [['iPhone', SAFARI_IPHONE, '#hs-ios', '#hs-android', true], ['Android', CHROME_ANDROID, '#hs-android', '#hs-ios', false]] as const) {
+    test.describe(`in the phone's own browser on ${phone}`, () => {
+      test.use({ userAgent: ua });
+      test(`shows the ${phone}'s steps alone${note ? ', and the note that its home-screen app keeps its own records' : ''}`, async ({ page }) => {
+        await page.goto('/');
+        await page.locator('#pk-home').click();
+        await expect(page.locator(shown)).toBeVisible();
+        await expect(page.locator(other)).toBeHidden();
+        await expect(page.locator('#hs-then')).toBeVisible({ visible: note });
+      });
+    });
+  }
+
+  test.describe("in KakaoTalk's in-app browser", () => {
+    test.use({ userAgent: KAKAO_IPHONE });
+    test('is not there: KakaoTalk\'s own notice says to open the phone\'s browser and add it there', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('#kakao')).toBeVisible();
+      await page.locator('#kakao-ok').click();
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(page.locator('#pk-home')).toBeHidden();
+    });
+  });
+
+  test('sits on the list\'s edges, whole and readable, on 360, 375 and 390 phones and a short one, in 큰 글씨 and not', async ({ page }) => {
+    await page.goto('/');
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+        const [row, list, areas] = [await rect(page, '#pk-home'), await rect(page, '#picker-list'), await rect(page, '#picker-areas')];
+        within1px(row.x, list.x, `${where}: on the list's left edge`);
+        within1px(row.x + row.width, list.x + list.width, `${where}: on the list's right edge`);
+        expect(row.y + row.height, `${where}: above the list`).toBeLessThanOrEqual(list.y + 0.5);
+        expect(row.y, `${where}: under the areas`).toBeGreaterThanOrEqual(areas.y + areas.height - 0.5);
+        // The icon's tile on the course rows' left edge, as the menu's rows have theirs.
+        within1px((await rect(page, '#pk-home .nc-ico')).x, (await rect(page, '#picker-list .course')).x, `${where}: the icon on the rows' edge`);
+        const area = await pressArea(page, '#pk-home');
+        expect(Math.min(area.width, area.height), `${where}: big enough to press`).toBeGreaterThanOrEqual(48);
+        // The row's own words whole (the list's course lines end in … by design, v23).
+        expect(await layoutFaults(page, '#pk-home'), where).toEqual([]);
+        const words = await contrastOf(page, ['#pk-home .pk-home-t', '#pk-home .pk-home-go'].map((sel) => ({ sel, min: 4.5, unders: ['--rough'] })));
+        expect(words.filter((r) => !(r.ratio! >= r.min)).map((r) => `${where} ${r.sel}: ${r.ratio?.toFixed(2)}`)).toEqual([]);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+  });
+
+  test.describe('zoomed to 200% and in a wider type', () => {
+    test.use({ bypassCSP: true });
+    for (const [width, height, big, wider] of [[195, 422, false, false], [195, 422, true, false], [360, 740, false, true]] as const) {
+      test(`at ${width}×${height}${big ? ' in 큰 글씨' : ''}${wider ? ' in a wider type' : ''}: whole, nothing cut or on anything`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        if (big) await bigText(page);
+        if (wider) await page.addStyleTag({ content: WIDER });
+        await settled(page);
+        await expect(page.locator('#pk-home')).toBeVisible();
+        expect(await page.locator('#pk-home').evaluate((el) => [...el.querySelectorAll(':scope > span')].filter((s) => s.scrollWidth > s.clientWidth + 0.5).map((s) => s.className))).toEqual([]);
+        const area = await pressArea(page, '#pk-home');
+        expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(width < 300 ? 24 : 48);
+        // Between the areas and the list, its own words whole (the list's course lines end in … by design, v23).
+        const [row, list, areas] = [await rect(page, '#pk-home'), await rect(page, '#picker-list'), await rect(page, '#picker-areas')];
+        expect(row.y + row.height, 'above the list').toBeLessThanOrEqual(list.y + 0.5);
+        expect(row.y, 'under the areas').toBeGreaterThanOrEqual(areas.y + areas.height - 0.5);
+        expect(await layoutFaults(page, '#pk-home')).toEqual([]);
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
+  });
 });
 
 /* ---------- v48: 큰 글씨 on every screen, the sizes in rem, and the narrow and zoomed screens ---------- */

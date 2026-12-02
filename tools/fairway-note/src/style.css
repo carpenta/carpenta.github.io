@@ -1463,12 +1463,24 @@ body.big .prog { height: 24px; }
 .pk-missing { flex: none; margin: 16px var(--m) 0; padding: 14px 16px; border-radius: var(--r-card); background: var(--sand-tint); box-shadow: var(--sh-raise); outline: 1px solid var(--sand); outline-offset: -1px; color: var(--sand-ink); }
 .pk-missing[hidden] { display: none; }
 .pk-missing .nc-head { display: flex; align-items: center; gap: 10px; }
-.pk-missing h3 { margin: 0; font-size: var(--t-l); font-weight: var(--w-label); color: var(--ink); }
+.pk-missing h3 { margin: 0; font-size: var(--t-l); font-weight: var(--w-label); color: var(--sand-ink); }
 .pk-missing .nc-ico { background: var(--white); color: var(--sand-ink); }
 .pk-missing > p { margin-top: 8px; font-size: var(--t-m); line-height: 1.45; }
 .pk-missing .pm-status:empty { display: none; }
 .pk-missing .pm-status { font-weight: var(--w-label); }
 .pk-missing .btn:not(.primary) { background: var(--white); }
+/* v52 (the user's call): the title and both buttons in the sand's ink, as the card's words are; the dark theme's light ink
+   drew them on the sand at 1.1–1.25:1. 복원 outlined in the sand's line, 닫기 more quietly. */
+/* A short screen (under 600px tall) keeps 이 코스로 시작 on it under the card, whose words ran a line longer in v52 (and
+   two in 큰 글씨): tighter round the words and the buttons. */
+@media (max-height: 599px) {
+  .pk-missing { margin-top: 8px; padding-block: 10px; }
+  .pk-missing > p { margin-top: 6px; line-height: 1.35; }
+  .pk-missing .nc-row { margin-top: 8px; }
+}
+/* html and .picker lift it over the picker's glass primary button and its lime edge (below), so it wins. */
+html body .picker .pk-missing .btn.primary { background: transparent; color: var(--sand-ink); box-shadow: none; outline: 2px solid var(--sand-line); outline-offset: -2px; }
+body .pk-missing .btn:not(.primary) { color: var(--sand-ink); outline: 1px solid var(--sand-line); outline-offset: -1px; }
 
 /* ---------- the home-screen card on 지난 라운드 ---------- */
 .home-card .nc-head { display: flex; align-items: center; gap: 10px; }
@@ -1478,6 +1490,7 @@ body.big .prog { height: 24px; }
 .steps { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .steps li { padding: 10px 12px; border-radius: var(--r-tile); background: var(--paper); font-size: var(--t-m); line-height: 1.5; }
 .steps b { display: block; font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
+.steps strong { font-weight: var(--w-label); }   /* v52: the names of the buttons to press, in the sentence */
 /* Chrome's ⋮ menu, drawn in the sentence (v25: the font has no ⋮): 1.1em with its middle 0.35em over the baseline,
    the middle of the Hangul beside it, so it scales with 큰 글씨. Its dots are 0.17em wide in that box, so -0.2em each
    side leaves about the air a ⋮ glyph would have between the words. */
@@ -2038,19 +2051,6 @@ body.scrolled .home-link { opacity: 0; pointer-events: none; }
 }
 /* 스코어카드 | 분석 on the card's deep glass: over the open course their words fell to 2.6–4.3:1 (the test's finding). */
 .sc-switch { margin-inline: var(--m); border-radius: var(--r-tile); background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--glass-drop); }
-/* Under the open menu, 메뉴 on the island is marked as every chosen tab is (a lime dot), not v36's filled pill. */
-body:has(#menu[open]) .bar-menu .ti { background: none; }
-
-/* The course picker on the glass (v39; the user: 새 라운드's screen had none of the design): the course behind a dark
-   veil, white type, the list and the foot in deep glass with no outline, the search and chips in light glass, and what is
-   chosen (a course, 18홀/9홀, a nine, 이 코스로 시작) in light glass with the lime edge and glow, as everywhere else.
-   Its tokens retinted, as on the other screens; this replaces the paper stopgap above. */
-.picker {
-  --white: rgb(255 255 255 / .07); --paper: rgb(255 255 255 / .04);
-  --ink: #f4f7f0; --muted: color-mix(in srgb, #f4f7f0 66%, transparent); --off-ink: rgb(255 255 255 / .35);
-  --line: rgb(255 255 255 / .1); --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --fill-press: rgb(255 255 255 / .2);
-  --turf: var(--lime);
-  background: linear-gradient(180deg, rgb(10 22 15 / .55), rgb(10 22 15 / .72)); color: var(--on-glass);
 /* v52 (the user's call): the switch's row holds 라운드 마치기 at its right end, as 기록's card row holds 되돌리기 (v51).
    The row is the glass bar on the panels' edges; the tabs as wide as their words at its left, the first word on the
    panels' content edge; the button on the other content edge, the row's height and 44px wide at least, pressed over
@@ -2069,6 +2069,19 @@ body:has(#menu[open]) .bar-menu .ti { background: none; }
 .fin-go::after { content: ''; position: absolute; inset: -2px 0; }   /* a 48px touch area, as the tabs' */
 .fin-pill { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--fill); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
 .fin-go:active .fin-pill { background: var(--fill-2); }
+/* Under the open menu, 메뉴 on the island is marked as every chosen tab is (a lime dot), not v36's filled pill. */
+body:has(#menu[open]) .bar-menu .ti { background: none; }
+
+/* The course picker on the glass (v39; the user: 새 라운드's screen had none of the design): the course behind a dark
+   veil, white type, the list and the foot in deep glass with no outline, the search and chips in light glass, and what is
+   chosen (a course, 18홀/9홀, a nine, 이 코스로 시작) in light glass with the lime edge and glow, as everywhere else.
+   Its tokens retinted, as on the other screens; this replaces the paper stopgap above. */
+.picker {
+  --white: rgb(255 255 255 / .07); --paper: rgb(255 255 255 / .04);
+  --ink: #f4f7f0; --muted: color-mix(in srgb, #f4f7f0 66%, transparent); --off-ink: rgb(255 255 255 / .35);
+  --line: rgb(255 255 255 / .1); --fill: rgb(255 255 255 / .08); --fill-2: rgb(255 255 255 / .14); --fill-press: rgb(255 255 255 / .2);
+  --turf: var(--lime);
+  background: linear-gradient(180deg, rgb(10 22 15 / .55), rgb(10 22 15 / .72)); color: var(--on-glass);
 }
 .picker::backdrop { background: rgb(15 33 24 / .35); }
 .picker-list, .picker-foot { background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur); box-shadow: var(--panel-line), var(--glass-drop); }
@@ -2090,6 +2103,26 @@ body .picker .course[aria-pressed='true'] span { color: var(--on-glass-soft); }
 .pk-search { padding-inline: 24px 16px; }
 .picker-areas { margin-top: 8px; padding-block: 8px; }
 .picker-list { margin-top: 10px; padding: 8px; scroll-padding-block: 8px; }
+/* v52 (the user's call): the first visit's line about the home screen, over the list on its edges and in its glass: the
+   phone in a tile on the course rows' edge (the list's 8px in), the line, and 방법 보기 in lime; a press opens the steps.
+   Under 340px (a 320px phone, a zoomed one) the tile steps aside and 방법 보기 goes under the line. */
+.pk-home {
+  flex: none; margin: 10px var(--m) 0; min-height: 56px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: var(--r-card); text-align: left;
+  background: var(--deep-glass); -webkit-backdrop-filter: var(--deep-blur); backdrop-filter: var(--deep-blur);
+  box-shadow: var(--panel-line), var(--glass-drop); color: var(--on-glass);
+}
+.pk-home[hidden] { display: none; }
+.pk-home:active { background: rgb(255 255 255 / .18); }   /* pressed as the picker's other glass controls are */
+.pk-home .nc-ico { width: 40px; height: 40px; background: var(--fill); color: var(--lime); }
+.pk-home-t { min-width: 0; font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.35; text-wrap: pretty; }
+.pk-home-go { font-size: var(--t-s); font-weight: var(--w-label); color: var(--lime); white-space: nowrap; }
+@media (max-width: 339px) {
+  .pk-home { grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding: 10px 12px; }
+  .pk-home .nc-ico { display: none; }
+}
+/* A short screen's tighter picker (its list sits right under the areas there): 6px round the line. */
+@media (max-height: 599px) { .pk-home { margin-top: 6px; } .pk-home:not([hidden]) + .picker-list { margin-top: 6px; } }
 .picker-list .course { border-radius: var(--r-tile); }
 /* No line runs into the chosen tile's round corners: the lines above and below it go. */
 .picker-list > li:has(.course[aria-pressed='true']), .picker-list > li:has(+ li .course[aria-pressed='true']) { border-bottom-color: transparent; }

@@ -555,6 +555,24 @@
       </div>
     </dialog>
 
+    <!-- v52: the home screen's steps, from the first visit's line: this phone's (src/home-steps.ts shows one or both), and
+         for an iPhone the note that its home-screen app keeps its own records. 알겠어요 puts the line away for good. -->
+    <dialog id="home-steps" class="sheet-dialog sum-sheet check-sheet kakao-sheet home-sheet" aria-labelledby="hs-title" aria-describedby="hs-why">
+      <div class="grab" aria-hidden="true"></div>
+      <header class="sum-head">
+        <div><h2 id="hs-title">홈 화면에 추가해 두세요</h2></div>
+      </header>
+      <p id="hs-why" class="kakao-why">브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요(iPhone Safari는 7일). 홈 화면에서 열면 기록이 더 오래 남아요.</p>
+      <ol class="steps">
+        <li id="hs-ios"><b>iPhone</b>Safari 아래의 <strong>공유</strong> 버튼을 누르고 <strong>홈 화면에 추가</strong>를 고르세요.</li>
+        <li id="hs-android"><b>Android</b>Chrome의 <svg data-icon="dots-vertical" class="kebab" width="16" height="16"></svg> 메뉴에서 <strong>홈 화면에 추가</strong>를 고르세요.</li>
+      </ol>
+      <p id="hs-then" class="kakao-then">iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.</p>
+      <div class="check-actions">
+        <button type="button" class="primary" id="hs-ok">알겠어요</button>
+      </div>
+    </dialog>
+
     <!-- Long-press a count: set it straight to 0 … 5+ -->
     <dialog id="numpick" class="numpick" aria-labelledby="np-title">
       <p class="np-h" id="np-title"></p>
@@ -601,7 +619,7 @@
       <section class="pk-missing" id="picker-missing" aria-labelledby="pm-title" hidden>
         <div class="nc-head">
           <span class="nc-ico"><svg data-icon="history" width="20" height="20"></svg></span>
-          <h3 id="pm-title">저장된 기록을 찾지 못했어요</h3>
+          <h3 id="pm-title">이 앱에는 아직 기록이 없어요</h3>
         </div>
         <p id="pm-text"></p>
         <p id="pm-status" class="pm-status" role="status"></p>
@@ -610,6 +628,14 @@
           <button type="button" class="btn" id="pm-close">닫기</button>
         </div>
       </section>
+      <!-- v52: the first visit, in the phone's own browser: one line about the home screen above the list, before anything
+           is recorded (an iPhone's home-screen app keeps its own records apart from Safari); its steps in a sheet. -->
+      <button type="button" class="pk-home" id="pk-home" aria-haspopup="dialog" aria-controls="home-steps" hidden>
+        <!-- 지난 라운드's card's phone glyph, cloned in by main.ts: the page draws it once -->
+        <span class="nc-ico" aria-hidden="true"></span>
+        <span class="pk-home-t">홈 화면에 추가하면 기록이 더 오래 남아요</span>
+        <span class="pk-home-go">방법 보기</span>
+      </button>
       <ul id="picker-list" class="picker-list" aria-label="골프장"></ul>
       <div class="picker-foot">
         <!-- The chosen course, 18 or 9 holes and its nines; they scroll above the start button when they can't all fit -->
