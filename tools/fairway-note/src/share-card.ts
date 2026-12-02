@@ -463,24 +463,27 @@ function stats(o: Ops, c: ShareCardContent, top: number): void {
   });
 }
 
-/** The app icon (public/favicon.svg): an iron head on a turf tile, drawn from its own paths. */
+/**
+ * The app icon (public/favicon.svg, v53): a dogleg hole seen from above, drawn from the tab icon's own shapes in its own
+ * colours, a picture rather than the palette's tokens. tests/share-card.test.ts holds the two together.
+ */
 function appIcon(x: number, y: number, size: number): GroupOp {
+  const white = '#fbfcf8';
+  const fairway = 'M7.2 27.2C6.8 22.6 8.8 19 12.8 16.6C15.8 14.8 18.8 13.8 22.2 13.2';
   return {
     kind: 'group',
     id: 'wordmark-icon',
     transform: [size / 32, 0, 0, size / 32, x, y],
     clip: { x: 0, y: 0, w: 32, h: 32, r: 7 },
     ops: [
-      { kind: 'rect', x: 0, y: 0, w: 32, h: 32, fill: C.turf },
-      {
-        kind: 'group',
-        transform: [0.0648, 0, 0, 0.0648, -2.57, -0.27],
-        ops: [
-          { kind: 'path', d: 'M421.6 193.3L390.7 183.8L500.5 -177.9L535.6 -167Z', fill: C.mark },
-          { kind: 'path', d: 'M171.8 240.9C124.2 225.8 87.5 246.3 88.6 294.9C89.7 327.3 100.5 353.2 126.4 362.9C195.5 377 303.5 378 357.5 369.4C376.7 366.4 385.2 348.3 389.9 327.3L422.8 182.3L396 174.1L366.6 269C362.2 283.4 337.3 296.2 323 291.6Z', fill: C.white },
-          { kind: 'path', d: 'M141.5 303.5H303.5M137.2 338.1H327.3', stroke: C.turf, lineWidth: 24 },
-        ],
-      },
+      { kind: 'rect', x: 0, y: 0, w: 32, h: 32, fill: '#213f2c' },
+      { kind: 'path', d: 'M21.6 23.2a3.6 2.6 0 1 0 7.2 0a3.6 2.6 0 1 0-7.2 0Z', fill: '#3d86a3' },
+      { kind: 'path', d: fairway, stroke: alpha(white, 0.5), lineWidth: 7.6 },
+      { kind: 'path', d: fairway, stroke: '#5f9e45', lineWidth: 6.2 },
+      { kind: 'circle', cx: 22.2, cy: 13.2, r: 5.2, fill: '#8fd172', stroke: alpha(white, 0.5), lineWidth: 0.8 },
+      { kind: 'path', d: 'M22.2 13.2V3.8', stroke: white, lineWidth: 2 },
+      { kind: 'path', d: 'M23 3.6C24.8 3 26.6 4.2 28.6 3.6V8.2C26.6 8.8 24.8 7.6 23 8.2Z', fill: '#dc4a3c' },
+      { kind: 'rect', x: 0.5, y: 0.5, w: 31, h: 31, r: 6.5, stroke: alpha(white, 0.16), lineWidth: 1 },
     ],
   };
 }
