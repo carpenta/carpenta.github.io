@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readPng } from './png';
+import { SHAPES, type ShapeName } from '../src/icon-set';
 
 const STORAGE_KEY = 'fairway-note:round:v1';
 const PREFS_KEY = 'fairway-note:prefs:v1';
@@ -412,13 +413,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v53');
+  await expect(page.locator('#menu-version')).toHaveText('v54');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v53');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v54');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -757,7 +758,8 @@ test('draws the penalties as golf objects in the icon family: a white post on gr
     for (const [id, part, paint] of [['stake-ob', '.stake-ob', white], ['stake-hazard', '.stake-hazard', red], ['stake-bunker', '.ic-sand', sand]] as const) {
       const svg = page.locator(`#${id} .pen-icon svg`);
       await expect(svg, id).toHaveAttribute('viewBox', '0 0 24 24');
-      await expect(svg, id).toHaveAttribute('stroke-width', '1.75');
+      // v54: the line from the tokens (no attribute in the markup), as drawn.
+      await expect(svg, id).toHaveCSS('stroke-width', '1.75px');
       const box = (await svg.boundingBox())!;
       // The glyphs grow with the text (v31 critique: 큰 글씨 grew the labels and left the glyphs).
       expect(Math.min(box.width, box.height), `${id}${big ? ' 큰 글씨' : ''}`).toBeGreaterThanOrEqual(big ? 28 : 24);
@@ -1892,11 +1894,11 @@ test('once a round is kept, 지난 라운드 suggests the home screen in one lin
   await expect(page.locator('#hc-more')).toBeHidden();
   await page.getByRole('button', { name: '방법 보기' }).click();
   await expect(page.locator('#hc-more .steps li')).toHaveCount(2);
-  // Chrome's ⋮ menu (v25): Tabler's dots-vertical, since the bundled font has no ⋮, centred on the words beside it.
+  // Chrome's ⋮ menu (v25): the set's dots (v54; Tabler's dots-vertical before), since the bundled font has no ⋮, centred on the words beside it.
   const android = page.locator('#hc-more .steps li').nth(1);
   await expect(android).not.toContainText('⋮');
   const kebab = await android.evaluate((li) => {
-    const svg = li.querySelector('svg[data-icon="dots-vertical"]')!;
+    const svg = li.querySelector('svg[data-icon="dots"]')!;
     const text = [...li.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes('메뉴'))!;
     const range = document.createRange();
     const at = text.textContent!.indexOf('메뉴');
@@ -2581,7 +2583,7 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
         await settled(page);
         const strokes = () => page.evaluate((lines) => Object.fromEntries(Object.entries(lines).flatMap(([key, parts]) => parts.map((p) => [`${key} ${p}`, getComputedStyle(document.querySelector(`#stake-${key} ${p}`)!).stroke]))), PEN_LINES);
         // The card's own paints, read inside the card (it redefines the ink and the turf).
-        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--red-ink', '--water'].map((name) => {
+        const card = await page.evaluate(() => Object.fromEntries(['--ink', '--turf', '--water-on-glass'].map((name) => {
           const probe = document.createElement('i');
           probe.style.color = `var(${name})`;
           document.getElementById('sheet')!.append(probe);
@@ -2590,7 +2592,8 @@ for (const [width, height] of [[375, 553], [360, 740], [375, 667], [390, 844]] a
           return [name, colour];
         })));
         expect(await strokes(), 'unlit').toEqual({
-          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--red-ink'], 'hazard .ic-water': card['--water'], 'bunker .ic-sand': card['--ink'],
+          // v54: the hazard post outlined in the glyph's own colour, its water lighter on the glass (--red-ink and --water before).
+          'ob .stake-ob': card['--ink'], 'ob .ic-grass': card['--turf'], 'hazard .stake-hazard': card['--ink'], 'hazard .ic-water': card['--water-on-glass'], 'bunker .ic-sand': card['--ink'],
         });
         for (const key of Object.keys(PEN_LINES)) await page.locator(`#stake-${key}`).click();
         await settled(page);
@@ -4232,8 +4235,8 @@ test('precaches every built file under the tool path', async ({ request }) => {
   // The bundled font's three faces and its licence (v24).
   for (const face of ['Regular', 'SemiBold', 'ExtraBold']) expect(source).toMatch(new RegExp(`"assets/Pretendard-${face}\\.subset-[^"/]+\\.woff2"`));
   expect(source).toContain('"assets/Pretendard-LICENSE.txt"');
-  // And the icons' notice (v25).
-  expect(source).toContain('"assets/Tabler-LICENSE.txt"');
+  // No icon set's notice (v25–v53 shipped Tabler's): every icon is the app's own drawing (v54).
+  expect(source).not.toMatch(/tabler/i);
   expect(source).not.toMatch(/"\//);
   expect(source).not.toContain('design/');
 });
@@ -6622,7 +6625,7 @@ test('공유 in the summary wears the copy icon where it can only copy, the shar
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('1번 Par4: 4타 (E) 드1 그1 퍼2');
   for (const svg of await page.locator('#summary .sum-actions svg').all()) {
     await expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
-    await expect(svg).toHaveAttribute('stroke-width', '1.75');
+    await expect(svg).toHaveCSS('stroke-width', '1.75px');
   }
 });
 
@@ -6676,7 +6679,7 @@ for (const mode of ['files', 'text', 'none'] as const) {
     }
     for (const svg of await dialog.locator('.round-actions svg').all()) {
       await expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
-      await expect(svg).toHaveAttribute('stroke-width', '1.75');
+      await expect(svg).toHaveCSS('stroke-width', '1.75px');
     }
     await expect(dialog.getByRole('button', { name: '이 라운드 지우기' })).toBeVisible();
     expect(requests).toEqual([]);
@@ -6926,40 +6929,40 @@ for (const [width, height] of [[360, 640], [375, 553]]) {
   });
 }
 
-/* ---------- v25: Tabler icons, the share image in Pretendard, the hole number whole at 360 ---------- */
+/* ---------- v25: the icon family (the golf set since v54), the share image in Pretendard, the hole number whole at 360 ---------- */
 
-/** A Tabler file's shapes without its invisible bounding box, as src/icons.ts and the build take them. */
-const tablerShapes = (name: string) => readFileSync(fileURLToPath(new URL(`../vendor/tabler/${name}.svg`, import.meta.url)), 'utf8')
-  .replace(/<path stroke="none"[^>]*\/>/, '')
-  .match(/<(?:path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*\/>/g)!
-  .map((el) => el.replace(/\s+/g, ' ').replace(/ \/>$/, '/>'));
-
-test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ships Tabler’s MIT notice (v25)', async ({ page }) => {
+test('draws its UI icons from its own golf set at the family’s line, each centred within 1px in its button, tab or tile (v25, v54)', async ({ page }) => {
   await open(page);
   // What an icon draws, shape by shape (the browser's own serialization, so attribute order and spacing do not matter).
   const shapes = (selector: string) => page.locator(selector).first().evaluate((svg) => [...svg.children].map((el) => el.outerHTML.replace(/\s+/g, ' ')));
-  const same = async (selector: string, name: string) => {
-    const want = await page.evaluate((markup) => markup.map((m) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = m; return t.firstElementChild!.outerHTML.replace(/\s+/g, ' '); }), tablerShapes(name));
+  const same = async (selector: string, name: ShapeName) => {
+    const want = await page.evaluate((markup) => {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      t.innerHTML = markup;
+      return [...t.children].map((el) => el.outerHTML.replace(/\s+/g, ' '));
+    }, SHAPES[name]);
     expect(await shapes(selector), `${selector} draws ${name}`).toEqual(want);
   };
-  await same('#bar-menu svg', 'menu-2');
+  await same('#bar-menu svg', 'menu');
   await same('#prev-hole svg', 'chevron-left');
   await same('#next-hole svg', 'chevron-right');
-  for (const [tab, name] of [['.home-link', 'home'], ['#tab-card', 'table'], ['#tab-entry', 'pencil'], ['#tab-hist', 'history']]) await same(`${tab} svg`, name);
+  for (const [tab, name] of [['.home-link', 'home'], ['#tab-card', 'scorecard'], ['#tab-entry', 'pencil'], ['#tab-hist', 'history']] as const) await same(`${tab} svg`, name);
   await same('.club-driver .plus svg', 'plus');
   await same('.club-driver .minus svg', 'minus');
-  // Our own golf glyphs stay: the clubs and the bunker are not Tabler's.
-  expect((await shapes('.club-driver .club-lbl svg')).join('')).not.toBe('');
-  // Every icon on the page has its shapes (no placeholder left empty), each at our line.
+  await same('.club-driver .club-lbl svg', 'driver');
+  // Every icon on the page has its shapes (no placeholder left empty).
   const empty = await page.evaluate(() => [...document.querySelectorAll('svg[data-icon]')].filter((svg) => !svg.children.length).map((svg) => svg.getAttribute('data-icon')));
   expect(empty).toEqual([]);
-  // v39: the floating island's icons at the mock-up's lighter 1.5 line; every other at 1.75 (2.4 and 2.6 the capsules' marks).
+  // v54: every icon at the family's line, the floating island's too (1.5 in v39–v53); 2.6 below 16px and 2.4 the
+  // capsules' marks. A drawing's detail lines at 1.2.
   const lines = await page.evaluate(() => [...new Set([...document.querySelectorAll('svg[data-icon]')].filter((svg) => !svg.closest('#views')).map((svg) => getComputedStyle(svg).strokeWidth))]);
   expect(lines.every((w) => ['1.75px', '2.6px', '2.4px'].includes(w)), lines.join(', ')).toBe(true);
   const island = await page.evaluate(() => [...new Set([...document.querySelectorAll('#views svg[data-icon]')].map((svg) => getComputedStyle(svg).strokeWidth))]);
-  expect(island).toEqual(['1.5px']);
-  // Each sits centred in its round button, tab or menu tile: its drawn shapes within 1px of the box's centre (measured:
-  // flag-3 0.92px low, its pole hanging under the flag; every other within 0.5px).
+  expect(island).toEqual(['1.75px']);
+  const details = await page.evaluate(() => [...new Set([...document.querySelectorAll('svg[data-icon] .ic-d')].map((el) => getComputedStyle(el).strokeWidth))]);
+  expect(details).toEqual(['1.2px']);
+  // Each drawing that stands alone in a round button, tab, tile or circle sits centred: its drawn shapes within 1px of the
+  // box's centre. v54 measures every drawing so placed (v25–v53: the bar, the tabs and the menu's tiles).
   const offCentre = (selector: string) => page.evaluate((selector) => [...document.querySelectorAll<SVGSVGElement>(selector)]
     .filter((svg) => svg.getClientRects().length)
     .map((svg) => {
@@ -6971,20 +6974,69 @@ test('draws its UI icons from the vendored Tabler set at the 1.75 line, and ship
       const dy = r.top + (shapes.y + shapes.height / 2) * scale - (box.top + box.height / 2);
       return { icon: svg.dataset.icon, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 };
     }), selector);
+  const off = (list: { dx: number; dy: number }[]) => list.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1);
+  const names = (list: { icon?: string }[]) => list.map(({ icon }) => icon).sort();
   const onBars = await offCentre('#entry .round svg[data-icon], .tabbar .ti svg');
   // 메뉴 at the bar's right end since v32, after the three views; 홈 left the bar for the top left.
-  expect(onBars.map(({ icon }) => icon)).toEqual(['chevron-left', 'chevron-right', 'table', 'pencil', 'history', 'menu-2']);
-  expect(onBars.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
+  expect(onBars.map(({ icon }) => icon)).toEqual(['chevron-left', 'chevron-right', 'scorecard', 'pencil', 'history', 'menu']);
+  expect(off(onBars)).toEqual([]);
   await menu(page);
   const tiles = await offCentre('.mi .ic svg');
-  // Nine since v51: 대비 높게's half-dark circle (ours, drawn by the script) under 큰 글씨.
-  expect(tiles.length).toBe(9);
-  expect(tiles.filter(({ dx, dy }) => Math.abs(dx) > 1 || Math.abs(dy) > 1)).toEqual([]);
+  // Nine since v51 (대비 높게's half-dark circle, drawn by the script, under 큰 글씨); the flag stands on its green.
+  expect(tiles.map(({ icon }) => icon)).toEqual(['mulligan', 'new-round', 'flag', 'send', 'download', 'text-size', 'contrast', 'microphone', 'info']);
+  expect(off(tiles)).toEqual([]);
+  const menuButtons = await offCentre('#menu-close svg, #mulligan-minus svg, #mulligan-plus svg');
+  expect(names(menuButtons)).toEqual(['close', 'minus', 'plus']);
+  expect(off(menuButtons)).toEqual([]);
   await closeMenu(page);
-  // The MIT notice ships beside the built files (read from outside the page: its CSP allows no fetch).
-  const notice = await (await page.request.get('assets/Tabler-LICENSE.txt')).text();
-  expect(notice).toContain('MIT License');
-  expect(notice).toContain('Paweł Kuna');
+  // 상세: the penalties in their round buttons and the tee shot's arrows.
+  await page.getByRole('button', { name: '상세', exact: true }).click();
+  if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+  await settled(page);
+  const detail = await offCentre('.pen-icon svg, .dir svg');
+  expect(names(detail)).toEqual(['bunker', 'chevron-left', 'chevron-right', 'chevrons-left', 'chevrons-right', 'hazard', 'ob']);
+  expect(off(detail)).toEqual([]);
+  await page.getByRole('button', { name: '기본', exact: true }).click();
+  // 지난 라운드 before a round is kept: its clock on a glass circle.
+  await tab(page, '지난 라운드').click();
+  const kept = await offCentre('.he-icon svg');
+  expect(names(kept)).toEqual(['history']);
+  expect(off(kept)).toEqual([]);
+  // 라운드 마치기's check (a hole played without a putt, the rest blank): the empty cell and the putter in their tiles, 닫기.
+  await showEntry(page);
+  await tap(page, 'driver');
+  await showCard(page);
+  await page.locator('#finish-round').click();
+  await expect(page.locator('#check')).toBeVisible();
+  const check = await offCentre('#check-list .ci svg, #check-close svg');
+  expect(names(check)).toEqual(['blank', 'close', 'putter']);
+  expect(off(check)).toEqual([]);
+  // The summary's round buttons and 닫기.
+  await page.locator('#check-finish').click();
+  await expect(page.locator('#summary')).toBeVisible();
+  const summary = await offCentre('#summary .ra-ico svg, #sum-close svg');
+  // Every round button shown (공유 or 결과 복사 and 메일, with 이미지 저장 where the image cannot be shared as a file:
+  // an iPhone shares it, so two there) and 닫기.
+  const shown = await page.locator('#summary .ra-ico').evaluateAll((list) => list.filter((el) => el.getClientRects().length).length);
+  expect(shown).toBeGreaterThanOrEqual(2);
+  expect(summary.length).toBe(shown + 1);
+  expect(off(summary)).toEqual([]);
+});
+
+// v25–v53 shipped Tabler's MIT notice beside the built files; v54's icons are all the app's own, so no Tabler file is
+// built, requested or kept for offline use.
+test('requests and precaches no Tabler file: every icon is the app’s own drawing (v54)', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
+  await open(page);
+  await menu(page);
+  await closeMenu(page);
+  expect(asked.filter((url) => /tabler/i.test(url))).toEqual([]);
+  // The worker's list of files to keep (read from outside the page: its CSP allows no fetch).
+  const worker = await (await page.request.get('sw.js')).text();
+  expect(worker).not.toMatch(/tabler/i);
+  // Nor built: the old notice's path answers with no notice (the preview server falls back to the page for a missing file).
+  expect(await (await page.request.get('assets/Tabler-LICENSE.txt')).text()).not.toMatch(/MIT License|Paweł Kuna/);
 });
 
 for (const [width, height] of [[360, 640], [375, 667]]) {
@@ -7632,7 +7684,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v53');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v54');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -10171,7 +10223,7 @@ test.describe('the first visit suggests the home screen above the course list (v
     // A computer's browser is neither phone: both phones' steps, and the iPhone's note.
     await expect(page.locator('#hs-ios')).toHaveText('iPhoneSafari 아래의 공유 버튼을 누르고 홈 화면에 추가를 고르세요.');
     await expect(page.locator('#hs-android')).toHaveText('AndroidChrome의 메뉴에서 홈 화면에 추가를 고르세요.');
-    await expect(page.locator('#hs-android svg[data-icon="dots-vertical"]')).toHaveCount(1);
+    await expect(page.locator('#hs-android svg[data-icon="dots"]')).toHaveCount(1);
     await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. 기록하기 전에 추가하고, 홈 화면에서 열어 시작하세요.');
     // The sheet, named: it comes before the picker in the page, so the last open modal would be the picker under it.
     expect(await layoutFaults(page, '#home-steps')).toEqual([]);
@@ -11805,3 +11857,158 @@ for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.
     }
   });
 }
+
+/* ---------- v54: the golf set (the user's pick of three concepts, B+) ---------- */
+
+test('draws the chosen view’s icon in lime lines, its colour changing over 150ms (at once with less motion); with the menu open, 메뉴’s (v54)', async ({ page }) => {
+  await open(page);
+  const lime = await token(page, '--lime');
+  /** Each place on the island and whether its icon is drawn in lime: the icon's own colour, and its lines' paint. */
+  const limeOn = () => page.evaluate((lime) => ['#tab-card', '#tab-entry', '#tab-hist', '#bar-menu'].filter((id) => {
+    const ti = document.querySelector(`${id} .ti`)!;
+    const svg = ti.querySelector('svg')!;
+    return getComputedStyle(ti).color === lime && getComputedStyle(svg).stroke === lime;
+  }), lime);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-entry']);
+  // The pencil's lead, a small solid, takes the icon's colour too.
+  expect(await page.locator('#tab-entry .ti svg .ic-s').evaluate((el) => getComputedStyle(el).fill)).toBe(lime);
+  // 3:1 or more on the island's glass over the painted hole (9.7:1 measured), as every chosen edge.
+  const [chosen] = await contrastOf(page, [{ sel: '#tab-entry .ti', min: 3, unders: ['paint'] }]);
+  expect(chosen.ratio!, 'the chosen icon on the island').toBeGreaterThanOrEqual(3);
+  // The colour moves with the view, over 150ms.
+  const motion = await page.locator('#tab-card .ti').evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, duration: getComputedStyle(el).transitionDuration }));
+  expect(motion).toEqual({ property: 'color', duration: '0.15s' });
+  await tab(page, '스코어카드').click();
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-card']);
+  // With the menu open, 메뉴 is the chosen one; closed, the view's again.
+  await menu(page);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#bar-menu']);
+  await closeMenu(page);
+  await settled(page);
+  expect(await limeOn()).toEqual(['#tab-card']);
+  // With less motion it changes at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.locator('#tab-card .ti').evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+});
+
+// 큰 글씨 grew the bar's words and left its icons at 22px (v48); the user's call: the icons grow to 24px with them.
+for (const [width, height] of [[375, 553], [360, 640], [360, 740], [390, 844]] as const) {
+  test(`draws the tab bar's icons at 24px in 큰 글씨 and 22px without, pushing nothing off a ${width}×${height} screen (v54)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const bar = () => page.evaluate(() => {
+      const island = document.querySelector('.tabbar')!.getBoundingClientRect();
+      const icons = [...document.querySelectorAll<SVGSVGElement>('.tabbar .ti svg')].map((svg) => {
+        const r = svg.getBoundingClientRect();
+        const row = svg.parentElement!.getBoundingClientRect();
+        const tab = svg.closest('button')!.getBoundingClientRect();
+        return {
+          size: [r.width, r.height],
+          row: row.height,
+          inRow: r.top >= row.top - 0.5 && r.bottom <= row.bottom + 0.5,
+          inTab: r.left >= tab.left - 0.5 && r.right <= tab.right + 0.5 && r.top >= tab.top - 0.5 && r.bottom <= tab.bottom + 0.5,
+        };
+      });
+      const minus = [...document.querySelectorAll('#entry .step.minus')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().bottom);
+      return { top: island.top, bottom: island.bottom, view: innerHeight, icons, lowest: Math.max(...minus) };
+    });
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      await settled(page);
+      const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+      const b = await bar();
+      const size = big ? 24 : 22;
+      expect(b.icons.map(({ size }) => size), where).toEqual(Array(4).fill([size, size]));
+      // Each in its tab's 24px row, which keeps its height: the bar does not grow.
+      expect(b.icons.filter(({ inRow, inTab, row }) => !inRow || !inTab || row !== 24), where).toEqual([]);
+      // The bar on the screen, and every capsule's − whole above it.
+      expect(b.bottom, where).toBeLessThanOrEqual(b.view + 0.5);
+      expect(b.lowest, `${where}: the capsules' − above the bar`).toBeLessThanOrEqual(b.top + 0.5);
+      expect(await layoutFaults(page), where).toEqual([]);
+    }
+  });
+}
+
+// v53 measured the unlit hazard post at 2.24:1 on the glass, its --red-ink outline 1.80:1 and its water 2.85:1: the shape
+// carried no 3:1 there. v54 outlines the post in the glyph's own colour and lightens the water on the glass.
+test('outlines the hazard post in the glyph’s own colour and lightens its water on the glass: 3:1 or more, lit or not, in 큰 글씨 and 대비 높게 (v54)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const [red, water, waterOnGlass, sandInk] = [await token(page, '--red'), await token(page, '--water'), await token(page, '--water-on-glass'), await token(page, '--sand-ink')];
+  /** A paint of the hazard glyph as a mark in the glyph's place, so contrastOf reads it on the button's fill over the
+   * card's glass and the painted hole. */
+  const onButton = async (paint: string) => {
+    await page.locator('#stake-hazard .pen-icon').evaluate((el, colour) => {
+      const probe = el.appendChild(document.createElement('i'));
+      probe.id = 'paint-probe';
+      probe.textContent = '+';
+      probe.style.color = colour;
+    }, paint);
+    const [read] = await contrastOf(page, [{ sel: '#paint-probe', min: 3, unders: ['paint'] }]);
+    await page.locator('#paint-probe').evaluate((el) => el.remove());
+    return read.ratio!;
+  };
+  const post = page.locator('#stake-hazard .stake-hazard');
+  const water1 = page.locator('#stake-hazard .ic-water').first();
+  for (const mode of ['보통', '큰 글씨', '대비 높게'] as const) {
+    if (mode === '큰 글씨') await bigText(page);
+    if (mode === '대비 높게') await page.emulateMedia({ contrast: 'more' });
+    await page.getByRole('button', { name: '상세', exact: true }).click();
+    if (await page.locator('#split-tip').isVisible()) await page.locator('#split-tip').click();
+    await settled(page);
+    // The post keeps its red face; its outline is the glyph's own colour (the card's light ink), the water lighter.
+    const ink = await page.locator('#stake-hazard .pen-icon svg').evaluate((el) => getComputedStyle(el).color);
+    expect(await post.evaluate((el) => getComputedStyle(el).fill), mode).toBe(red);
+    expect(await post.evaluate((el) => getComputedStyle(el).stroke), mode).toBe(ink);
+    expect(await water1.evaluate((el) => getComputedStyle(el).stroke), mode).toBe(waterOnGlass);
+    expect(await onButton(ink), `${mode}: the post's outline`).toBeGreaterThanOrEqual(3);
+    expect(await onButton(waterOnGlass), `${mode}: the water`).toBeGreaterThanOrEqual(3);
+    // Lit, a penalty taken: the outline in the sand's ink and the water its own colour, on the sand (opaque).
+    await page.getByRole('button', { name: '해저드 하나 더하기' }).click();
+    await settled(page);
+    expect(await post.evaluate((el) => getComputedStyle(el).stroke), `${mode} lit`).toBe(sandInk);
+    expect(await water1.evaluate((el) => getComputedStyle(el).stroke), `${mode} lit`).toBe(water);
+    expect(await edgeOf(page, ['#stake-hazard .stake-hazard', 'stroke'], ['#stake-hazard .pen-icon', 'backgroundColor']), `${mode} lit: the post's outline`).toBeGreaterThanOrEqual(3);
+    expect(await edgeOf(page, ['#stake-hazard .ic-water', 'stroke'], ['#stake-hazard .pen-icon', 'backgroundColor']), `${mode} lit: the water`).toBeGreaterThanOrEqual(3);
+    await page.locator('#undo').click();
+    await expect(page.locator('#stake-hazard')).not.toHaveClass(/\bon\b/);
+    await page.getByRole('button', { name: '기본', exact: true }).click();
+  }
+});
+
+// 지난 라운드's home-screen card said the first visit's words beside a phone drawn in lines (v52's critique: two pictures
+// for one sentence). v54: the same picture as the first visit's line.
+test('shows 지난 라운드’s home-screen card with the first visit’s picture: the app’s icon on a phone, a lime + on its corner (v54)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await seedHistory(page, [3]);
+  await tab(page, '지난 라운드').click();
+  const card = page.locator('#home-card');
+  await expect(card).toBeVisible();
+  const img = card.locator('.pk-phone img');
+  await expect(img).toHaveAttribute('alt', '');
+  expect(await img.getAttribute('src'), 'the tab\'s icon file').toBe(await page.locator('link[rel="icon"]').getAttribute('href'));
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0)), 'loaded').toBeGreaterThan(0);
+  await expect(card.locator('.pk-plus svg[data-icon="plus"]')).toHaveCount(1);
+  await expect(card.locator('.nc-ico')).toHaveAttribute('aria-hidden', 'true');
+  await expect(card.locator('svg[data-glyph]')).toHaveCount(0);
+  for (const big of [false, true]) {
+    if (big) {
+      await bigText(page);
+      await tab(page, '지난 라운드').click();
+      await expect(card).toBeVisible();
+    }
+    await settled(page);
+    const [area, phone, words, plus] = await Promise.all(['#home-card .nc-ico', '#home-card .pk-phone', '#home-h', '#home-card .pk-plus'].map((s) => rect(page, s)));
+    // The first visit's sizes: a 44px area with a 28×44 phone, 48 and 30×48 in 큰 글씨.
+    expect([area.width, area.height, phone.width, phone.height], big ? '큰 글씨' : '').toEqual(big ? [48, 48, 30, 48] : [44, 44, 28, 44]);
+    // The phone on the heading's line, the + on its corner and clear of the words.
+    within1px(midY(phone), midY(area), 'the phone in its area');
+    within1px(midY(area), midY(words), 'the picture on the heading\'s midline');
+    expect(plus.x + plus.width, 'the + clear of the words').toBeLessThanOrEqual(words.x);
+    expect(await layoutFaults(page)).toEqual([]);
+  }
+});

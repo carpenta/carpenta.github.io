@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { buildId, precacheFiles, serviceWorkerSource } from './scripts/service-worker.ts';
-import { tablerInner } from './src/tabler.ts';
+import { SHAPES, type ShapeName } from './src/icon-set.ts';
 
 // After the build (public files included), writes dist/sw.js with every built file and a content hash.
 function offlineServiceWorker(): Plugin {
@@ -37,26 +37,21 @@ function fontLicence(): Plugin {
   };
 }
 
-// The UI icons in index.html from the vendored Tabler files (v25): each `<svg data-icon="name" …></svg>` gets that file's
-// shapes at the family's line (1.75, 2.6 below 16px), and Tabler's MIT notice ships beside the built files.
-function tablerIcons(): Plugin {
-  let root = '';
+// The UI icons in index.html from the app's own golf set (v54, src/icon-set.ts): each `<svg data-icon="name"
+// data-size="role">` gets that drawing, so no script draws them. Its size and line come from the stylesheet's icon tokens
+// by its role, so a placeholder without one, or naming no drawing of the set, is refused. All the drawings are ours, so
+// no other notice ships beside the built files.
+function iconSet(): Plugin {
   return {
-    name: 'fairway-note-tabler-icons',
-    configResolved(config) {
-      root = config.root;
-    },
+    name: 'fairway-note-icons',
     transformIndexHtml(html) {
       return html.replace(/<svg\b([^>]*)><\/svg>/g, (whole, attrs: string) => {
         const name = /\bdata-icon="([\w-]+)"/.exec(attrs)?.[1];
         if (!name) return whole;
-        const width = Number(/\bwidth="(\d+)"/.exec(attrs)?.[1] ?? 24);
-        const shapes = tablerInner(readFileSync(join(root, `vendor/tabler/${name}.svg`), 'utf8'));
-        return `<svg${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width < 16 ? 2.6 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+        if (!/\bdata-size="[a-z]+"/.test(attrs)) throw new Error(`index.html: the icon "${name}" names no size role (data-size)`);
+        if (!Object.hasOwn(SHAPES, name)) throw new Error(`index.html: no icon "${name}" in src/icon-set.ts`);
+        return `<svg${attrs} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SHAPES[name as ShapeName]}</svg>`;
       });
-    },
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'assets/Tabler-LICENSE.txt', source: readFileSync(join(root, 'vendor/tabler/LICENSE')) });
     },
   };
 }
@@ -76,5 +71,5 @@ function devServerCsp(): Plugin {
 export default defineConfig({
   base: './',
   build: { target: 'es2022' },
-  plugins: [tablerIcons(), fontLicence(), offlineServiceWorker(), devServerCsp()],
+  plugins: [iconSet(), fontLicence(), offlineServiceWorker(), devServerCsp()],
 });
