@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHAPES, type ShapeName } from '../src/icon-set';
@@ -15,6 +16,35 @@ const SCRIPT_ICONS: IconName[] = [
 /** The classes a drawing may carry: a detail line, a small solid, and the penalty glyphs' paints (style.css). */
 const CLASSES = ['ic-d', 'ic-s', 'ic-grass', 'ic-water', 'ic-sand', 'ic-lip', 'stake-ob', 'stake-ob-side', 'stake-hazard', 'stake-hazard-side'];
 
+/**
+ * The subpaths of the 30 Tabler Icons files v25–v53 shipped (MIT; vendor/tabler/, deleted in v54), each as the first 16 hex
+ * digits of its sha256: the shapes stay out of the repo now that their notice is gone. A subpath is a `d` cut before each
+ * M or m with its spaces and commas dropped; the invisible 24 box (M0 0h24v24H0z) is left out. Made in tools/fairway-note:
+ *   git ls-tree --name-only --full-name ca4bd63 vendor/tabler/ | rg '\.svg$' | while read -r f; do git show "ca4bd63:$f"; done
+ *   | rg -o -r '$1' '\sd="([^"]+)"' | sd '[\s,]' '' | sd '([Mm])' '\n$1' | rg -v '^$' | rg -v -x -F 'M00h24v24H0z' | sort -u
+ *   | while read -r s; do printf '%s' "$s" | shasum -a 256 | cut -c1-16; done | sort -u
+ */
+const TABLER_SUBPATHS = new Set([
+  '0358d9f31b14be66', '03a1c9f6547b0119', '052022a1e6a156a2', '09bf82006b1eba26', '10cb1060ee281470',
+  '18f935bb6ba0700a', '2049130de1e46501', '22f093cd4cc53ddf', '294a86d26198a4b0', '2abaa2ed23bbe5e0',
+  '2ad86777d33011d5', '2ba6ff2485074e0b', '2bd8be0d66455d3c', '2e13a58986f4bab8', '318a816d59299fd7',
+  '323255d56eaf34b5', '32a719a9ae457666', '352ee755ac59d3cc', '3c6c819fbfef38a1', '3e8c96a4113024fd',
+  '4360bd6c360ccf61', '49af75e1b58cec74', '4d26c240c1a7defb', '58c3cccfe5e7560e', '59d7ad1617c8bab7',
+  '5aecf725f5c2bbda', '5c9429f4cd2a058c', '62bc15787e773632', '632c6f06c792b834', '6505073727825d73',
+  '693977184e7e71f4', '7040535687c7de63', '769c9f02abc26795', '88a2e2bbd890bd47', '890a3cf553a771eb',
+  '8d0e68474a782c53', '92f7aa62b1fa6008', '9822cc7e133d4ece', '9b19481268e41257', 'a2704d2a62a28e8e',
+  'a3f05296b7cfa5dd', 'a6c611de607f3786', 'ac39ffb49d40a5d2', 'bd3e6ce93863fdb1', 'be0015927101772f',
+  'be04b906ad1ae3af', 'c158b7eba0536a25', 'c459e34520057864', 'c6819242974d5f2d', 'ca81e94912aacc29',
+  'ccc56949f7e33d31', 'd03a4c8438cc2805', 'd1fd65603bad605b', 'd552d0b5ade72e52', 'dd40905d11c91449',
+  'dd9facf1bcd4c14f', 'dddbefd0280bfb42', 'e7c4a0fa7017e98f', 'f01e7386cbd9433c', 'f6274701742f0f27',
+  'f893c5e50b4afcb4', 'f914e7001b1a7aed', 'fbbacc22d27e2125', 'fcbd90fc8a89b784', 'fceb89e1b88472c6',
+]);
+/** Markup's subpaths as TABLER_SUBPATHS counts them: each `d` cut before every M or m, no spaces or commas, no 24 box. */
+const subpaths = (markup: string) => [...markup.matchAll(/\sd="([^"]+)"/g)]
+  .flatMap((m) => m[1].replace(/[\s,]/g, '').split(/(?=[Mm])/))
+  .filter((s) => s && s !== 'M00h24v24H0z');
+const tablers = (s: string) => TABLER_SUBPATHS.has(createHash('sha256').update(s).digest('hex').slice(0, 16));
+
 // v54 (the user's pick of three concepts, B+): every icon is the app's own drawing, the golf set in src/icon-set.ts.
 describe('the golf set, the app’s own icons (v54)', () => {
   // v25–v53 vendored Tabler Icons 3.52.0 (MIT) for the UI icons; with every drawing ours, the set and its notice went.
@@ -22,6 +52,26 @@ describe('the golf set, the app’s own icons (v54)', () => {
     expect(existsSync(new URL('../vendor/', import.meta.url))).toBe(false);
     expect(readdirSync(new URL('../src/', import.meta.url)).filter((f) => /tabler/i.test(f))).toEqual([]);
     expect(readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')).not.toMatch(/tabler|LICENSE\.txt'[^)]*vendor/i);
+  });
+
+  // v54 found 멀리건's arrow still Tabler's rotate-clockwise arc and arrowhead after the files and their notice went: drawn
+  // anew, and no drawing may share a subpath with the Tabler files again.
+  it('shares no subpath with the Tabler files v25–v53 shipped: every drawing in the set is drawn anew', () => {
+    expect(TABLER_SUBPATHS.size).toBe(65);
+    const drawn = Object.entries(SHAPES).flatMap(([name, inner]) => subpaths(inner).map((s) => ({ at: name, s })));
+    expect(drawn.length).toBeGreaterThan(50);   // it reads the set's paths, so it cannot pass on none
+    expect(drawn.filter(({ s }) => tablers(s)).map(({ at, s }) => `${at}: ${s}`)).toEqual([]);
+  });
+
+  it('and no other path the app ships does: index.html, the scripts and styles, the public files', () => {
+    const files = [
+      'index.html',
+      ...readdirSync(new URL('../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|css)$/.test(f)).map((f) => `src/${f}`),
+      ...readdirSync(new URL('../public/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svg')).map((f) => `public/${f}`),
+    ];
+    const drawn = files.flatMap((file) => subpaths(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')).map((s) => ({ at: file, s })));
+    expect(drawn.length).toBeGreaterThan(100);
+    expect(drawn.filter(({ s }) => tablers(s)).map(({ at, s }) => `${at}: ${s}`)).toEqual([]);
   });
 
   it('draws every icon in the family’s terms: shapes on the 24 grid, no colour and no line in the markup, detail and solids by class', () => {

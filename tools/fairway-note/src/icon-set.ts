@@ -51,8 +51,12 @@ export const undo = '<path d="M9.75 5.75 6.25 9.25l3.5 3.5"/><path d="M6.25 9.25
 
 /* ---------- The menu's tiles ---------- */
 
-/** N번 홀 멀리건: a ball inside an arrow coming round again. */
-export const mulligan = '<path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/><circle cx="12" cy="12" r="3"/>';
+/**
+ * N번 홀 멀리건: a ball inside an arrow coming round again, clockwise to play it once more, where 지난 라운드's clock
+ * turns back. A ring of 7.75 round (12.08, 12.2), open on the right, its head 되돌리기's chevron (arms at 45°) turned 8°
+ * in at the upper right; drawn anew in v54 (until then Tabler's rotate-clockwise arc and arrowhead).
+ */
+export const mulligan = '<path d="M19.66 13.81A7.75 7.75 0 1 1 18.19 7.43"/><path d="M19.09 4.05 18.19 7.43 14.81 6.52"/><circle cx="12.08" cy="12.2" r="3.1"/>';
 /** 새 라운드: a new scorecard and a +. */
 export const newRound = '<rect x="2.5" y="3.75" width="12.75" height="10.75" rx="2"/><path class="ic-d" d="M2.5 7.5h12.75M6.75 3.75v10.75M11 3.75v10.75"/><path d="M18 13.25v7.5M14.25 17h7.5"/>';
 /** 코스 바꾸기: a flagstick in its cup on a green. */
