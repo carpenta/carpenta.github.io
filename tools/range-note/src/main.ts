@@ -1,0 +1,751 @@
+// Range Note: the page. State lives here and in localStorage (src/storage.ts); the pure parts are in session.ts,
+// cues.ts, journal.ts, stats.ts and backup.ts. Elements are built from nodes (dom.ts), never HTML strings.
+import './fonts.css';
+import './style.css';
+import { BACKUP_TYPE, backupName, backupText, mergeBackup, parseBackup, type BackupData } from './backup';
+import { CLUBS, clubName, isClub, type ClubId } from './clubs';
+import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
+import { $, h, setText } from './dom';
+import { icon } from './icons';
+import { ballsLabel, clock, durationLabel, exportText, shortDate, timeLabel } from './journal';
+import { registerOffline } from './offline';
+import {
+  addBalls, addDirection, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, newSession, parseHistory,
+  parseSession, PLACE_MAX, played, setBalls, switchClub, totals, type Block, type Session,
+} from './session';
+import { clubTotals, monthOf, monthSummary } from './stats';
+import { KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
+import { VERSION_LABEL } from './version';
+import { screenKeeper } from './wake';
+
+type View = 'practice' | 'history' | 'cues';
+const VIEWS: readonly View[] = ['practice', 'history', 'cues'];
+
+const store = new Store(pageStorage());
+const keeper = screenKeeper();
+
+let session: Session | null = null;
+let history: Session[] = [];
+let cues: Cue[] = [];
+let prefs: Prefs = { place: DEFAULT_PLACE, backedUpAt: null };
+let view: View = 'practice';
+/** Problems found reading storage, shown on 연습 until dismissed. */
+let notices: string[] = [];
+/** The session before each change, for 되돌리기. In memory only: a reload starts it empty. */
+let undo: Session[] = [];
+let persistAsked = false;
+let detailId: string | null = null;
+let editingCue: string | null = null;
+
+function newId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+// ---------- Storage ----------
+
+function readAll(): void {
+  const found: string[] = [];
+  const read = <T>(key: string, parse: (value: unknown) => T | null, label: string): T | null => {
+    const result = store.read(key, parse);
+    if (result.state === 'ok') return result.value;
+    if (result.state === 'unreadable') {
+      found.push(result.copied
+        ? `저장된 ${label}을 읽을 수 없어 따로 옮겨 두었어요.`
+        : `저장된 ${label}을 읽을 수 없어 그대로 두었어요. 이 기기에서는 덮어쓰지 않아요.`);
+    }
+    return null;
+  };
+  session = read(KEYS.session, (value) => {
+    const s = parseSession(value);
+    return s && s.endedAt === null ? s : null;
+  }, '진행 중인 연습');
+  history = read(KEYS.history, parseHistory, '지난 연습') ?? [];
+  cues = read(KEYS.cues, parseCues, '스윙 큐 목록') ?? [];
+  prefs = read(KEYS.prefs, parsePrefs, '설정') ?? { place: DEFAULT_PLACE, backedUpAt: null };
+  notices = found;
+}
+
+function save(key: string, value: unknown): boolean {
+  if (!persistAsked) {
+    persistAsked = true;
+    void navigator.storage?.persist?.()?.catch(() => undefined);
+  }
+  const ok = value === null ? store.remove(key) : store.write(key, value);
+  if (!ok && store.available) toast('저장하지 못했어요. 메뉴에서 백업 파일을 저장해 두세요.');
+  return ok;
+}
+
+function setSession(next: Session | null, undoable = true): void {
+  if (next === session) return;
+  if (undoable && session) {
+    undo.push(session);
+    if (undo.length > 300) undo.shift();
+  }
+  session = next;
+  save(KEYS.session, session);
+  render();
+}
+
+// ---------- Small parts ----------
+
+let toastTimer = 0;
+function toast(text: string): void {
+  const el = $('toast');
+  el.textContent = text;
+  el.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { el.hidden = true; }, 2800);
+}
+
+function openSheet(id: string): HTMLDialogElement {
+  const dialog = $<HTMLDialogElement>(id);
+  if (!dialog.open) dialog.showModal();
+  return dialog;
+}
+
+function closeSheet(id: string): void {
+  const dialog = $<HTMLDialogElement>(id);
+  if (dialog.open) dialog.close();
+}
+
+function clubButtons(chosen: ClubId | null, pick: (club: ClubId) => void): HTMLButtonElement[] {
+  return CLUBS.map((club) => {
+    const button = h('button', { class: 'club', type: 'button', 'data-club': club.id, 'aria-pressed': String(club.id === chosen) }, club.name);
+    button.addEventListener('click', () => pick(club.id));
+    return button;
+  });
+}
+
+let picked: ((club: ClubId | '' | null) => void) | null = null;
+
+/**
+ * The club sheet as a picker: resolves with the club tapped, '' for 공통 when offered, or null when closed. It opens over
+ * another sheet where one is open (the finish and cue sheets), in place of a <select>.
+ */
+function pickClub(title: string, hint: string, chosen: ClubId | '', common: boolean): Promise<ClubId | '' | null> {
+  setText($('club-sheet-title'), title);
+  setText($('club-sheet-hint'), hint);
+  const buttons = clubButtons(chosen || null, (club) => answer(club));
+  if (common) {
+    const any = h('button', { class: 'club', type: 'button', 'data-club': '', 'aria-pressed': String(chosen === '') }, '공통');
+    any.addEventListener('click', () => answer(''));
+    buttons.unshift(any);
+  }
+  $('club-grid').replaceChildren(...buttons);
+  openSheet('club-sheet');
+  return new Promise((resolve) => { picked = resolve; });
+}
+
+function answer(club: ClubId | '' | null): void {
+  const resolve = picked;
+  picked = null;
+  closeSheet('club-sheet');
+  resolve?.(club);
+}
+
+/** A picker button's club, kept in data-club and shown as its words. */
+function pickerClub(id: string): ClubId | '' {
+  const value = $(id).dataset.club ?? '';
+  return isClub(value) ? value : '';
+}
+
+function setPicker(id: string, club: ClubId | '', label: string): void {
+  const button = $(id);
+  button.dataset.club = club;
+  setText(button.querySelector('span')!, club ? clubName(club) : '공통');
+  button.setAttribute('aria-label', `${label} ${club ? clubName(club) : '공통'}, 바꾸기`);
+}
+
+function cueCard(cue: Cue): HTMLElement {
+  return h('section', { class: 'card cue-card', id: 'cue-now', 'aria-label': '스윙 큐' },
+    h('div', { class: 'cue-head' }, icon('flag', 's'), h('span', { class: 'label' }, cue.club ? `스윙 큐 · ${clubName(cue.club)}` : '스윙 큐')),
+    h('p', { class: 'title' }, cue.title),
+    h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))));
+}
+
+/** Where a club's checked balls went: the middle's share filled, the sides' left as track, and the counts. */
+function directionView(block: Block): HTMLElement | null {
+  const checked = block.left + block.center + block.right;
+  if (checked === 0) return null;
+  const bar = h('span', { class: 'bar', 'aria-hidden': 'true' });
+  for (const [kind, n] of [['side', block.left], ['mid', block.center], ['side', block.right]] as const) {
+    const part = h('i', { class: kind });
+    part.style.flexGrow = String(n);
+    bar.append(part);
+  }
+  return h('span', { class: 'dir' }, bar, h('span', { class: 'txt' }, `왼쪽 ${block.left} · 가운데 ${block.center} · 오른쪽 ${block.right}`));
+}
+
+function blockRow(block: Block, now: boolean): HTMLElement {
+  return h('li', { class: 'block-row' },
+    h('span', { class: 'b-club' }, clubName(block.club), now ? h('small', {}, '지금') : null),
+    h('b', { class: 'b-balls' }, `${block.balls}구`),
+    directionView(block));
+}
+
+// ---------- Rendering ----------
+
+function render(): void {
+  renderTop();
+  renderTabs();
+  renderDock();
+  if (view === 'practice') renderPractice();
+  if (view === 'history') renderHistory();
+  if (view === 'cues') renderCues();
+  keeper.want(session !== null);
+}
+
+function renderTop(): void {
+  const today = localDate(new Date());
+  if (session) {
+    setText($('title'), session.place);
+    const elapsed = Math.max(0, Math.round((Date.now() - session.startedAt) / 60_000));
+    setText($('subtitle'), session.date === today
+      ? `${clock(session.startedAt)} 시작 · ${durationLabel(elapsed)}째`
+      : `${shortDate(session.date)} ${clock(session.startedAt)} 시작`);
+  } else {
+    setText($('title'), '연습장 노트');
+    setText($('subtitle'), shortDate(today));
+  }
+  $('finish-btn').hidden = session === null;
+}
+
+function renderTabs(): void {
+  for (const name of VIEWS) {
+    const tab = $(`tab-${name}`);
+    tab.setAttribute('aria-selected', String(name === view));
+    tab.tabIndex = name === view ? 0 : -1;
+    $(`view-${name}`).hidden = name !== view;
+  }
+}
+
+function renderDock(): void {
+  $('dock').hidden = !(session && view === 'practice');
+  if (!session) return;
+  const block = current(session);
+  setText($('club-name'), clubName(block.club));
+  $('club-btn').setAttribute('aria-label', `지금 클럽 ${clubName(block.club)}, 바꾸기`);
+  setText($('count'), String(block.balls));
+  $('count-btn').setAttribute('aria-label', `${clubName(block.club)} ${block.balls}구, 고치기`);
+  $<HTMLButtonElement>('undo-btn').disabled = undo.length === 0;
+}
+
+function noticeCards(): HTMLElement[] {
+  const cards = notices.map((text, i) => {
+    const ok = h('button', { class: 'btn small', type: 'button' }, '확인');
+    ok.addEventListener('click', () => {
+      notices.splice(i, 1);
+      render();
+    });
+    return h('section', { class: 'card notice', role: 'status' }, h('p', {}, text), ok);
+  });
+  if (!store.available) cards.push(h('section', { class: 'card notice', role: 'status' }, h('p', {}, '이 브라우저는 저장을 막고 있어요. 페이지를 닫으면 기록이 사라져요.')));
+  return cards;
+}
+
+function renderPractice(): void {
+  const root = $('view-practice');
+  const nodes: Node[] = noticeCards();
+  if (session) {
+    const s = session;
+    if (s.date !== localDate(new Date())) {
+      const finishNow = h('button', { class: 'btn small secondary', type: 'button' }, '마치기');
+      finishNow.addEventListener('click', openFinish);
+      nodes.push(h('section', { class: 'card notice', id: 'stale' }, h('p', {}, `${shortDate(s.date)}에 시작한 연습이 아직 열려 있어요. 마치고 새로 시작하거나 이어서 기록하세요.`), finishNow));
+    }
+    const cue = cueFor(cues, current(s).club);
+    if (cue) nodes.push(cueCard(cue));
+    const sum = totals(s.blocks);
+    const meta = [`클럽 ${Math.max(1, played(s).length)}개`, sum.checked ? `가운데 ${sum.center}/${sum.checked}` : ''].filter(Boolean).join(' · ');
+    nodes.push(h('section', { class: 'card today', 'aria-label': '오늘 친 공' },
+      h('div', {}, h('p', { class: 'label' }, '오늘 친 공'), h('p', { class: 'big', id: 'total' }, String(sum.balls), h('small', {}, '구'))),
+      h('p', { class: 'meta' }, meta)));
+    nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록' },
+      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1))));
+  } else {
+    const typed = document.getElementById('place-input') as HTMLInputElement | null;
+    const place = h('input', { id: 'place-input', type: 'text', maxlength: String(PLACE_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: DEFAULT_PLACE });
+    place.value = typed ? typed.value : prefs.place;
+    const pinned = cueFor(cues, null);
+    if (pinned) nodes.push(cueCard(pinned));
+    nodes.push(h('section', { class: 'card' },
+      h('label', { class: 'field' }, h('span', {}, '장소'), place),
+      h('p', { class: 'hint' }, '첫 클럽을 고르면 연습이 시작돼요. 공은 +10으로 빠르게 세고, 방향이 궁금한 공만 왼쪽·가운데·오른쪽으로 하나씩 눌러요.')));
+    nodes.push(h('h2', { class: 'label', id: 'start-label' }, '어떤 클럽부터 칠까요?'));
+    nodes.push(h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)));
+  }
+  root.replaceChildren(...nodes);
+}
+
+function stat(label: string, value: string): HTMLElement {
+  return h('div', {}, h('span', { class: 'label' }, label), h('b', {}, value));
+}
+
+function renderHistory(): void {
+  const root = $('view-history');
+  if (history.length === 0) {
+    root.replaceChildren(h('section', { class: 'card' },
+      h('p', { class: 'title' }, '아직 마친 연습이 없어요'),
+      h('p', { class: 'hint' }, '연습 화면에서 마치기를 누르면 여기에 쌓이고, 골프 일지에 붙일 한 줄로 복사할 수 있어요.')));
+    return;
+  }
+  const now = new Date();
+  const month = monthOf(localDate(now));
+  const sum = monthSummary(history, month);
+  const nodes: Node[] = [h('section', { class: 'card', 'aria-labelledby': 'month-title' },
+    h('h2', { class: 'title', id: 'month-title' }, `${now.getMonth() + 1}월`),
+    h('div', { class: 'stats', id: 'month-stats' }, stat('연습', `${sum.sessions}번`), stat('공', `${sum.balls}구`), stat('시간', sum.minutes ? durationLabel(sum.minutes) : '—')))];
+  const clubs = clubTotals(history, month);
+  if (clubs.length) {
+    const most = clubs[0].balls;
+    nodes.push(h('section', { class: 'card', 'aria-labelledby': 'club-title' },
+      h('h2', { class: 'label', id: 'club-title' }, '이번 달 클럽별 공'),
+      h('ol', { class: 'club-bars', id: 'club-bars' }, ...clubs.slice(0, 8).map((total) => {
+        const fill = h('i');
+        fill.style.width = `${(total.balls / most) * 100}%`;
+        return h('li', {}, h('span', {}, clubName(total.club)), h('span', { class: 'track', 'aria-hidden': 'true' }, fill), h('b', {}, String(total.balls)));
+      }))));
+  }
+  nodes.push(h('h2', { class: 'label', id: 'list-title' }, '지난 연습'));
+  nodes.push(h('ol', { class: 'list', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
+    const item = h('button', { class: 'item', type: 'button', 'data-id': s.id },
+      h('span', { class: 'title' }, shortDate(s.date)),
+      h('span', { class: 'meta' }, `${s.place} · ${timeLabel(s)}`),
+      h('span', { class: 'meta' }, ballsLabel(s)));
+    item.addEventListener('click', () => openDetail(s.id));
+    return h('li', {}, item);
+  })));
+  root.replaceChildren(...nodes);
+}
+
+function renderCues(): void {
+  const root = $('view-cues');
+  const add = h('button', { class: 'btn secondary', type: 'button', id: 'cue-add' }, icon('plus', 'm'), '큐 추가');
+  add.addEventListener('click', () => openCue(null));
+  const nodes: Node[] = [add];
+  if (cues.length === 0) {
+    nodes.push(h('section', { class: 'card' },
+      h('p', { class: 'title' }, '연습 중 찾은 느낌을 단계로 적어 두세요'),
+      h('p', { class: 'hint' }, '클럽을 정하면 그 클럽을 칠 때, 공통 큐는 고정하면 연습 화면 맨 위에 보여요. 마치기에서 오늘 찾은 큐를 바로 더할 수도 있어요.')));
+  } else {
+    nodes.push(h('ol', { class: 'cue-list', id: 'cue-list' }, ...cues.map((cue) => h('li', {}, cueItem(cue)))));
+  }
+  root.replaceChildren(...nodes);
+}
+
+function cueItem(cue: Cue): HTMLElement {
+  const pin = h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(cue.pinned) }, icon('pin', 's'), '고정');
+  pin.addEventListener('click', () => {
+    cues = togglePin(cues, cue.id);
+    save(KEYS.cues, cues);
+    render();
+  });
+  const edit = h('button', { class: 'btn small', type: 'button' }, icon('edit', 's'), '고치기');
+  edit.addEventListener('click', () => openCue(cue.id));
+  const remove = h('button', { class: 'btn small danger', type: 'button' }, icon('trash', 's'), '지우기');
+  remove.addEventListener('click', () => {
+    if (!window.confirm(`'${cue.title}' 큐를 지울까요?`)) return;
+    cues = cues.filter((c) => c.id !== cue.id);
+    save(KEYS.cues, cues);
+    render();
+  });
+  return h('section', { class: 'card', 'aria-label': cue.title },
+    h('div', { class: 'cue-top' }, h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.pinned ? '고정됨' : cue.club ? clubName(cue.club) : '공통')),
+    h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))),
+    h('p', { class: 'label' }, `${shortDate(cue.date)}에 적음${cue.club && cue.pinned ? ` · ${clubName(cue.club)}` : ''}`),
+    h('div', { class: 'row-actions' }, pin, edit, remove));
+}
+
+// ---------- Starting and counting ----------
+
+function start(club: ClubId): void {
+  const typed = document.getElementById('place-input') as HTMLInputElement | null;
+  const place = clean(typed?.value ?? '', PLACE_MAX) || DEFAULT_PLACE;
+  if (place !== prefs.place) {
+    prefs = { ...prefs, place };
+    save(KEYS.prefs, prefs);
+  }
+  undo = [];
+  setSession(newSession(new Date(), place, club, newId()), false);
+}
+
+const counter = (change: (s: Session, now: number) => Session) => () => {
+  if (session) setSession(change(session, Date.now()));
+};
+
+$('add-10').addEventListener('click', counter((s, now) => addBalls(s, 10, now)));
+$('add-1').addEventListener('click', counter((s, now) => addBalls(s, 1, now)));
+for (const direction of DIRECTIONS) $(`dir-${direction}`).addEventListener('click', counter((s, now) => addDirection(s, direction, now)));
+$('undo-btn').addEventListener('click', () => {
+  const previous = undo.pop();
+  if (!previous || !session) return;
+  session = previous;
+  save(KEYS.session, session);
+  render();
+});
+
+$('club-btn').addEventListener('click', async () => {
+  if (!session) return;
+  const club = await pickClub('클럽 바꾸기', '친 공은 그대로 두고, 고른 클럽으로 새 줄을 시작해요.', current(session).club, false);
+  if (club && session) setSession(switchClub(session, club));
+});
+
+function countError(text: string): void {
+  const hint = $('count-hint');
+  setText(hint, text);
+  hint.classList.add('error');
+}
+
+$('count-btn').addEventListener('click', () => {
+  if (!session) return;
+  const block = current(session);
+  const checked = block.left + block.center + block.right;
+  setText($('count-label'), `${clubName(block.club)} 공 수`);
+  const hint = $('count-hint');
+  hint.classList.remove('error');
+  setText(hint, checked ? `방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.` : '0부터 999까지 적을 수 있어요.');
+  const input = $<HTMLInputElement>('count-input');
+  input.value = String(block.balls);
+  openSheet('count-sheet');
+  input.select();
+});
+
+function saveCount(): void {
+  if (!session) return;
+  const text = $<HTMLInputElement>('count-input').value.trim();
+  const block = current(session);
+  const checked = block.left + block.center + block.right;
+  if (!/^\d{1,3}$/.test(text)) return countError('0부터 999 사이의 숫자로 적어 주세요.');
+  if (Number(text) < checked) return countError(`방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.`);
+  closeSheet('count-sheet');
+  setSession(setBalls(session, Number(text), Date.now()));
+}
+$('count-save').addEventListener('click', saveCount);
+$('count-input').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    saveCount();
+  }
+});
+
+// ---------- Finishing ----------
+
+const NOTE_FIELDS = { 'f-feel': 'feel', 'f-stuck': 'stuck', 'f-next': 'next', 'f-cue': 'cue' } as const;
+
+function openFinish(): void {
+  if (!session) return;
+  const s = session;
+  setText($('finish-summary'), ballsLabel(s) || '아직 친 공이 없어요.');
+  $<HTMLInputElement>('f-start').value = clock(s.startedAt);
+  $<HTMLInputElement>('f-end').value = clock(s.lastBallAt ?? Date.now());
+  $<HTMLInputElement>('f-place').value = s.place;
+  for (const [id, key] of Object.entries(NOTE_FIELDS)) $<HTMLTextAreaElement>(id).value = s[key];
+  setPicker('f-keep-club', current(s).club, '큐의 클럽');
+  $<HTMLInputElement>('f-keep').checked = true;
+  $('finish-error').hidden = true;
+  updateKeepRow();
+  openSheet('finish-sheet');
+}
+
+function updateKeepRow(): void {
+  $('f-keep-row').hidden = $<HTMLTextAreaElement>('f-cue').value.trim() === '';
+}
+
+// What is typed into the finish sheet is kept on the open session as it is typed, so closing the sheet loses nothing.
+for (const [id, key] of Object.entries(NOTE_FIELDS)) {
+  $(id).addEventListener('input', () => {
+    if (!session) return;
+    session = { ...session, [key]: $<HTMLTextAreaElement>(id).value };
+    save(KEYS.session, session);
+    if (key === 'cue') updateKeepRow();
+  });
+}
+
+/** A time typed for the session's day, or the fallback when the field is empty. */
+function onDay(date: string, time: string, fallback: number): number {
+  const match = /^(\d{2}):(\d{2})/.exec(time);
+  if (!match) return fallback;
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d, Number(match[1]), Number(match[2])).getTime();
+}
+
+function finishError(text: string): void {
+  const el = $('finish-error');
+  setText(el, text);
+  el.hidden = false;
+}
+
+function finish(): void {
+  if (!session) return;
+  const s = session;
+  if (played(s).length === 0) return finishError('친 공이 없어 저장할 수 없어요. 기록 없이 끝내려면 버리기를 누르세요.');
+  const startedAt = onDay(s.date, $<HTMLInputElement>('f-start').value, s.startedAt);
+  const endedAt = onDay(s.date, $<HTMLInputElement>('f-end').value, s.lastBallAt ?? Date.now());
+  if (endedAt < startedAt) return finishError('끝 시각이 시작보다 빨라요.');
+  const done: Session = {
+    ...s,
+    place: clean($<HTMLInputElement>('f-place').value, PLACE_MAX) || DEFAULT_PLACE,
+    startedAt,
+    endedAt,
+    blocks: played(s),
+    feel: cleanNote($<HTMLTextAreaElement>('f-feel').value),
+    stuck: cleanNote($<HTMLTextAreaElement>('f-stuck').value),
+    next: cleanNote($<HTMLTextAreaElement>('f-next').value),
+    cue: cleanNote($<HTMLTextAreaElement>('f-cue').value),
+  };
+  const nextHistory = [done, ...history.filter((x) => x.id !== done.id)].sort((a, b) => b.startedAt - a.startedAt);
+  if (store.available && !store.write(KEYS.history, nextHistory)) {
+    return finishError('저장하지 못했어요. 저장 공간을 확인하거나 메뉴에서 백업 파일을 저장하세요.');
+  }
+  history = nextHistory;
+  if (done.cue && $<HTMLInputElement>('f-keep').checked && cues.length < CUES_MAX) {
+    const steps = splitSteps(done.cue);
+    const club = pickerClub('f-keep-club');
+    if (steps.length) {
+      cues = [{ id: newId(), title: `${club ? clubName(club) : '공통'} 큐`.slice(0, TITLE_MAX), steps, club, pinned: !club && !cues.some((c) => c.pinned), date: done.date }, ...cues];
+      save(KEYS.cues, cues);
+    }
+  }
+  if (done.place !== prefs.place) {
+    prefs = { ...prefs, place: done.place };
+    save(KEYS.prefs, prefs);
+  }
+  undo = [];
+  session = null;
+  save(KEYS.session, null);
+  closeSheet('finish-sheet');
+  render();
+  openDetail(done.id);
+  toast('연습을 저장했어요.');
+}
+
+$('finish-btn').addEventListener('click', openFinish);
+$('finish-save').addEventListener('click', finish);
+$('discard-btn').addEventListener('click', () => {
+  if (!session) return;
+  const balls = totals(session.blocks).balls;
+  if (balls > 0 && !window.confirm(`공 ${balls}개 기록을 지우고 이 연습을 버릴까요? 되돌릴 수 없어요.`)) return;
+  undo = [];
+  session = null;
+  save(KEYS.session, null);
+  closeSheet('finish-sheet');
+  render();
+  toast('연습을 버렸어요.');
+});
+
+// ---------- A past session ----------
+
+function openDetail(id: string): void {
+  const s = history.find((x) => x.id === id);
+  if (!s) return;
+  detailId = id;
+  setText($('detail-title'), `${shortDate(s.date)} 연습`);
+  const facts: [string, string][] = [
+    ['장소 · 시간', `${s.place} · ${timeLabel(s)}`],
+    ['몸의 느낌', s.feel],
+    ['막힌 것', s.stuck],
+    ['다음 연습', s.next],
+    ['오늘 찾은 큐', s.cue],
+  ];
+  $('detail-facts').replaceChildren(...facts.filter(([, value]) => value).map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
+  $('detail-blocks').replaceChildren(...s.blocks.map((block) => blockRow(block, false)));
+  $<HTMLTextAreaElement>('detail-export').value = exportText(s);
+  $('share-btn').hidden = typeof navigator.share !== 'function';
+  openSheet('detail-sheet');
+}
+
+$('copy-btn').addEventListener('click', async () => {
+  const area = $<HTMLTextAreaElement>('detail-export');
+  try {
+    await navigator.clipboard.writeText(area.value);
+    toast('복사했어요. 골프 일지 표에 붙여 넣으세요.');
+  } catch {
+    area.focus();
+    area.select();
+    toast('복사하지 못했어요. 선택된 글을 길게 눌러 복사하세요.');
+  }
+});
+
+$('share-btn').addEventListener('click', async () => {
+  try {
+    await navigator.share({ text: $<HTMLTextAreaElement>('detail-export').value });
+  } catch (error) {
+    if ((error as DOMException).name !== 'AbortError') toast('공유하지 못했어요. 일지용 복사를 써 보세요.');
+  }
+});
+
+$('delete-btn').addEventListener('click', () => {
+  const s = history.find((x) => x.id === detailId);
+  if (!s || !window.confirm(`${shortDate(s.date)} 연습을 지울까요? 되돌릴 수 없어요.`)) return;
+  history = history.filter((x) => x.id !== s.id);
+  save(KEYS.history, history);
+  closeSheet('detail-sheet');
+  render();
+  toast('연습을 지웠어요.');
+});
+
+// ---------- Swing cues ----------
+
+function openCue(id: string | null): void {
+  editingCue = id;
+  const cue = id ? cues.find((c) => c.id === id) ?? null : null;
+  setText($('cue-sheet-title'), cue ? '스윙 큐 고치기' : '스윙 큐 추가');
+  $<HTMLInputElement>('c-title').value = cue?.title ?? '';
+  setPicker('c-club', cue ? cue.club : session ? current(session).club : '', '큐의 클럽');
+  $<HTMLTextAreaElement>('c-steps').value = cue ? cue.steps.join('\n') : '';
+  $('cue-error').hidden = true;
+  openSheet('cue-sheet');
+}
+
+$('cue-save').addEventListener('click', () => {
+  const steps = splitSteps($<HTMLTextAreaElement>('c-steps').value);
+  const error = $('cue-error');
+  if (steps.length === 0) {
+    setText(error, '단계를 한 줄 이상 적어 주세요.');
+    error.hidden = false;
+    return;
+  }
+  if (!editingCue && cues.length >= CUES_MAX) {
+    setText(error, `스윙 큐는 ${CUES_MAX}개까지 둘 수 있어요. 안 쓰는 큐를 지워 주세요.`);
+    error.hidden = false;
+    return;
+  }
+  const club = pickerClub('c-club');
+  const title = clean($<HTMLInputElement>('c-title').value, TITLE_MAX) || `${club ? clubName(club) : '공통'} 큐`;
+  cues = editingCue
+    ? cues.map((c) => (c.id === editingCue ? { ...c, title, steps, club } : c))
+    : [{ id: newId(), title, steps, club, pinned: !club && !cues.some((c) => c.pinned), date: localDate(new Date()) }, ...cues];
+  save(KEYS.cues, cues);
+  closeSheet('cue-sheet');
+  render();
+  toast('스윙 큐를 저장했어요.');
+});
+
+// ---------- Menu: backup and about ----------
+
+const backupData = (): BackupData => ({ history, cues });
+
+function canShareFiles(): boolean {
+  try {
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File(['{}'], 'range-note-backup.json', { type: BACKUP_TYPE })] });
+  } catch {
+    return false;
+  }
+}
+
+function renderMenu(): void {
+  setText($('version'), VERSION_LABEL);
+  const where = store.available ? '기록은 이 휴대폰 브라우저에만 있어요.' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요.';
+  setText($('backup-status'), `${where} 마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
+  $('backup-share').hidden = !canShareFiles();
+}
+
+function backedUp(): void {
+  prefs = { ...prefs, backedUpAt: localDate(new Date()) };
+  save(KEYS.prefs, prefs);
+  renderMenu();
+}
+
+$('menu-btn').addEventListener('click', () => {
+  renderMenu();
+  openSheet('menu-sheet');
+});
+
+$('backup-save').addEventListener('click', () => {
+  const now = new Date();
+  const url = URL.createObjectURL(new Blob([backupText(backupData(), now)], { type: BACKUP_TYPE }));
+  const link = h('a', { href: url, download: backupName(now), hidden: '' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // The download keeps its own copy; the URL only has to outlive the click.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  backedUp();
+  toast('백업 파일을 저장했어요.');
+});
+
+$('backup-share').addEventListener('click', async () => {
+  const now = new Date();
+  const file = new File([backupText(backupData(), now)], backupName(now), { type: BACKUP_TYPE });
+  try {
+    await navigator.share({ files: [file], title: '연습장 노트 백업' });
+    backedUp();
+  } catch (error) {
+    if ((error as DOMException).name !== 'AbortError') toast('공유하지 못했어요. 파일로 저장을 써 보세요.');
+  }
+});
+
+$('backup-load').addEventListener('click', () => $('backup-file').click());
+$('backup-file').addEventListener('change', async () => {
+  const input = $<HTMLInputElement>('backup-file');
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const data = parseBackup(await file.text());
+  if (!data) {
+    toast('연습장 노트 백업 파일이 아니에요.');
+    return;
+  }
+  const { data: merged, added } = mergeBackup(backupData(), data);
+  history = merged.history;
+  cues = merged.cues;
+  save(KEYS.history, history);
+  save(KEYS.cues, cues);
+  render();
+  renderMenu();
+  toast(added.sessions || added.cues ? `지난 연습 ${added.sessions}개, 스윙 큐 ${added.cues}개를 더했어요.` : '새로 더할 기록이 없어요.');
+});
+
+// ---------- Frame ----------
+
+for (const name of VIEWS) {
+  $(`tab-${name}`).addEventListener('click', () => {
+    if (view === name) return;
+    view = name;
+    render();
+    $('views').scrollTop = 0;
+  });
+}
+$('tab-practice').parentElement!.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const step = event.key === 'ArrowRight' ? 1 : VIEWS.length - 1;
+  view = VIEWS[(VIEWS.indexOf(view) + step) % VIEWS.length];
+  render();
+  $(`tab-${view}`).focus();
+});
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  // A tap on the backdrop closes a sheet; the sheet's own parts fill it, so only the backdrop targets the dialog.
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close());
+}
+
+const CUE_CLUB_HINT = '그 클럽을 칠 때 연습 화면에 이 큐가 보여요. 공통 큐는 고정하면 늘 맨 위에 보여요.';
+for (const id of ['f-keep-club', 'c-club']) {
+  $(id).addEventListener('click', async () => {
+    const club = await pickClub('큐의 클럽', CUE_CLUB_HINT, pickerClub(id), true);
+    if (club !== null) setPicker(id, club, '큐의 클럽');
+  });
+}
+// A sheet closed without a choice answers null, so a waiting picker never hangs.
+$('club-sheet').addEventListener('close', () => answer(null));
+
+// Another tab's save replaces this tab's state, so tabs never quietly overwrite each other.
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && !event.key.startsWith('range-note:')) return;
+  readAll();
+  undo = [];
+  render();
+});
+window.setInterval(() => { if (session) renderTop(); }, 30_000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderTop(); });
+
+readAll();
+render();
+registerOffline();

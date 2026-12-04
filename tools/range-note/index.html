@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="인도어 연습장에서 클럽마다 공 수와 방향을 탭으로 세고, 느낌·막힌 것·다음 연습과 스윙 큐를 남겨 골프 일지용 한 줄로 복사하는 연습 노트." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#17301f" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="연습장 노트" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Range Note — 연습장 노트</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <!-- The way back to the site, at every width (AGENTS.md). -->
+        <a class="icon-btn" id="home-link" href="../../" aria-label="carpenta.github.io 홈으로"><svg data-icon="home" data-size="m"></svg></a>
+        <div class="heading">
+          <h1 id="title">연습장 노트</h1>
+          <p id="subtitle"></p>
+        </div>
+        <button class="btn on-dark" id="finish-btn" type="button" aria-haspopup="dialog" hidden>마치기</button>
+        <button class="icon-btn" id="menu-btn" type="button" aria-label="메뉴" aria-haspopup="dialog"><svg data-icon="more" data-size="m"></svg></button>
+      </header>
+
+      <main class="views" id="views">
+        <section class="view" id="view-practice" role="tabpanel" aria-labelledby="tab-practice"></section>
+        <section class="view" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden></section>
+        <section class="view" id="view-cues" role="tabpanel" aria-labelledby="tab-cues" hidden></section>
+      </main>
+
+      <!-- The counters, at the thumb while a session is open on 연습. -->
+      <div class="dock" id="dock" hidden>
+        <div class="now">
+          <button class="btn quiet club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span id="club-name"></span><svg data-icon="down" data-size="s"></svg></button>
+          <button class="btn quiet count-btn" id="count-btn" type="button" aria-haspopup="dialog"><b id="count">0</b><span>구</span></button>
+        </div>
+        <div class="dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
+          <button class="btn secondary" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="m"></svg><span>왼쪽</span></button>
+          <button class="btn secondary" id="dir-center" type="button" aria-label="가운데로 간 공 하나 더하기"><svg data-icon="center" data-size="m"></svg><span>가운데</span></button>
+          <button class="btn secondary" id="dir-right" type="button" aria-label="오른쪽으로 간 공 하나 더하기"><span>오른쪽</span><svg data-icon="right" data-size="m"></svg></button>
+        </div>
+        <div class="adds">
+          <button class="btn" id="undo-btn" type="button" disabled><svg data-icon="undo" data-size="m"></svg><span>되돌리기</span></button>
+          <button class="btn secondary" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
+          <button class="btn primary" id="add-10" type="button" aria-label="공 10개 더하기">+10</button>
+        </div>
+      </div>
+
+      <nav class="tabbar" role="tablist" aria-label="화면">
+        <button class="tab" id="tab-practice" role="tab" type="button" aria-selected="true" aria-controls="view-practice"><svg data-icon="tee" data-size="m"></svg><span>연습</span></button>
+        <button class="tab" id="tab-history" role="tab" type="button" aria-selected="false" aria-controls="view-history" tabindex="-1"><svg data-icon="calendar" data-size="m"></svg><span>지난 연습</span></button>
+        <button class="tab" id="tab-cues" role="tab" type="button" aria-selected="false" aria-controls="view-cues" tabindex="-1"><svg data-icon="flag" data-size="m"></svg><span>스윙 큐</span></button>
+      </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <dialog class="sheet" id="club-sheet" aria-labelledby="club-sheet-title">
+      <header class="sheet-head"><h2 id="club-sheet-title">클럽 바꾸기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="club-sheet-hint"></p>
+        <div class="clubs" id="club-grid"></div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="count-sheet" aria-labelledby="count-sheet-title">
+      <header class="sheet-head"><h2 id="count-sheet-title">공 수 고치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span id="count-label"></span><input id="count-input" type="number" inputmode="numeric" min="0" max="999" step="1" enterkeyhint="done" /></label>
+        <p class="hint" id="count-hint" aria-live="polite"></p>
+        <div class="actions">
+          <button class="btn secondary" type="button" data-close>취소</button>
+          <button class="btn primary" id="count-save" type="button">확인</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="finish-sheet" aria-labelledby="finish-sheet-title">
+      <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <p class="title" id="finish-summary"></p>
+        <div class="pair">
+          <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
+          <label class="field"><span>끝</span><input id="f-end" type="time" /></label>
+        </div>
+        <label class="field"><span>장소</span><input id="f-place" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" /></label>
+        <label class="field"><span>몸의 느낌</span><textarea id="f-feel" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>막힌 것</span><textarea id="f-stuck" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>다음 연습</span><textarea id="f-next" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>오늘 찾은 큐</span><textarea id="f-cue" rows="2" maxlength="400" placeholder="예: 어드레스 견고히 → 힘 빼기 → 꼬임 만들기"></textarea></label>
+        <div class="keep-cue" id="f-keep-row" hidden>
+          <label class="check"><input id="f-keep" type="checkbox" checked /><span>스윙 큐에 추가</span></label>
+          <!-- A button, not a select element: WebKit logs a CSP error for each select under style-src 'self' (docs/WEBKIT-QA.md). -->
+          <button class="btn secondary pick" id="f-keep-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="down" data-size="s"></svg></button>
+        </div>
+        <p class="hint error" id="finish-error" role="alert" hidden></p>
+        <div class="actions">
+          <button class="btn danger" id="discard-btn" type="button">버리기</button>
+          <button class="btn primary" id="finish-save" type="button">저장하고 마치기</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="detail-sheet" aria-labelledby="detail-title">
+      <header class="sheet-head"><h2 id="detail-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <dl class="facts" id="detail-facts"></dl>
+        <ol class="blocks card" id="detail-blocks"></ol>
+        <label class="field"><span>골프 일지 '연습 기록 요약' 표에 붙일 한 줄</span><textarea id="detail-export" rows="4" readonly></textarea></label>
+        <div class="actions">
+          <button class="btn primary" id="copy-btn" type="button"><svg data-icon="copy" data-size="m"></svg><span>일지용 복사</span></button>
+          <button class="btn secondary" id="share-btn" type="button" hidden><svg data-icon="share" data-size="m"></svg><span>공유</span></button>
+        </div>
+        <button class="btn danger" id="delete-btn" type="button"><svg data-icon="trash" data-size="m"></svg><span>이 연습 지우기</span></button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="cue-sheet" aria-labelledby="cue-sheet-title">
+      <header class="sheet-head"><h2 id="cue-sheet-title">스윙 큐</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span>제목</span><input id="c-title" type="text" maxlength="40" autocomplete="off" placeholder="예: 드라이버 정타" /></label>
+        <div class="field"><span id="c-club-label">클럽 (그 클럽을 칠 때 연습 화면에 보여요)</span><button class="btn secondary pick" id="c-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="down" data-size="s"></svg></button></div>
+        <label class="field"><span>단계 (한 줄에 하나, 또는 → 로 나누기)</span><textarea id="c-steps" rows="5" maxlength="800"></textarea></label>
+        <p class="hint error" id="cue-error" role="alert" hidden></p>
+        <div class="actions">
+          <button class="btn secondary" type="button" data-close>취소</button>
+          <button class="btn primary" id="cue-save" type="button">저장</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="menu-sheet" aria-labelledby="menu-title">
+      <header class="sheet-head"><h2 id="menu-title">메뉴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="m"></svg></button></header>
+      <div class="sheet-body">
+        <section class="group" aria-labelledby="backup-title">
+          <h3 id="backup-title">백업과 복원</h3>
+          <p class="hint" id="backup-status"></p>
+          <div class="actions">
+            <button class="btn secondary" id="backup-save" type="button">파일로 저장</button>
+            <button class="btn secondary" id="backup-share" type="button" hidden>파일 공유</button>
+            <button class="btn secondary" id="backup-load" type="button">불러오기</button>
+          </div>
+          <input id="backup-file" type="file" accept="application/json,.json" hidden />
+        </section>
+        <section class="group" aria-labelledby="about-title">
+          <h3 id="about-title">앱 정보</h3>
+          <p class="hint">연습장 노트 <span id="version"></span>. 서버도 계정도 없이 이 브라우저에만 저장해요. 글꼴은 Pretendard(SIL Open Font License 1.1, 함께 배포한 <a href="./assets/Pretendard-LICENSE.txt">라이선스</a>)예요.</p>
+          <a class="btn secondary" href="../../">carpenta.github.io</a>
+        </section>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

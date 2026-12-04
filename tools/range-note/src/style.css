@@ -1,0 +1,355 @@
+/* Range Note. One design system, counted as Fairway Note learned to (skills: screen-cleanup-by-measurement): opaque
+   surfaces, three neutral levels, the accent on one main action per screen, three radii, shadows on floating things
+   only, five type sizes and three weights, every value from the tokens below. */
+:root {
+  /* ---------- Palette. Every colour comes from this block. ---------- */
+  --deep: #17301f;      /* the top bar and the tab bar */
+  --turf: #2a7238;      /* green on light: links, chosen edges, the middle of a direction bar */
+  --action: #b3cb4c;    /* the main action's fill */
+  --on-action: #102519; /* text on --action */
+  --red: #b3261e;       /* deleting */
+  --ink: #102519;
+  --paper: #f2f5ec;     /* the page */
+  --white: #fbfcf8;     /* cards, sheets and secondary buttons */
+  /* ---------- Mixed ---------- */
+  --muted: color-mix(in oklab, var(--ink) 78%, var(--white));      /* labels: 7:1 on white and paper */
+  --line: color-mix(in oklab, var(--ink) 14%, var(--white));
+  --line-strong: color-mix(in oklab, var(--ink) 40%, var(--white)); /* control edges: 3:1 */
+  --fill: color-mix(in srgb, var(--turf) 10%, var(--white));       /* a resting quiet control, a bar's track */
+  --fill-press: color-mix(in srgb, var(--turf) 24%, var(--white));
+  --action-press: color-mix(in oklab, var(--action) 84%, var(--ink));
+  --on-dark: var(--white);
+  --on-dark-soft: color-mix(in oklab, var(--white) 78%, var(--deep)); /* subtitles and resting tabs: 7:1 on --deep */
+  --on-dark-line: color-mix(in oklab, var(--white) 55%, var(--deep));
+  --deep-press: color-mix(in srgb, var(--white) 12%, var(--deep));
+  --red-ink: color-mix(in oklab, var(--red) 86%, var(--ink));
+  --backdrop: color-mix(in srgb, var(--deep) 40%, transparent);
+  --sh-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  /* ---------- Shapes: three radii; two shadows, for floating things only. ---------- */
+  --r-round: 999px; --r-ctl: 12px; --r-card: 16px;
+  --sh-float: 0 4px 12px var(--sh-color);   /* the toast and the update prompt */
+  --sh-sheet: 0 -8px 32px var(--sh-color);  /* a sheet from the bottom edge */
+  /* ---------- Type: five sizes in rem (they grow with a larger browser text size), three weights. ---------- */
+  --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.375rem; --t-2xl: 2.125rem;
+  --w-value: 800; --w-label: 600; --w-help: 400;
+  --font: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  /* ---------- Layout ---------- */
+  --m: 16px;          /* the screen inset */
+  --gap: 12px;
+  --bar: 56px;        /* the top bar and the tab bar */
+  --tap: 48px;        /* every control's height */
+  --icon-btn: 44px;
+  --ic-s: 16px; --ic-m: 22px; --ic-l: 28px; --ic-line: 1.75;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; }
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-m);
+  font-weight: var(--w-help);
+  line-height: 1.45;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+html:lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+a { color: var(--turf); }
+:focus-visible { outline: 3px solid var(--turf); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+svg[data-size] { flex: none; stroke-width: var(--ic-line); }
+svg[data-size='s'] { width: var(--ic-s); height: var(--ic-s); }
+svg[data-size='m'] { width: var(--ic-m); height: var(--ic-m); }
+svg[data-size='l'] { width: var(--ic-l); height: var(--ic-l); }
+
+/* ---------- The frame: bar, views (the only scrolling part), dock, tab bar. ---------- */
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--bar) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  background: var(--deep);
+  color: var(--on-dark);
+}
+.heading { flex: 1; min-width: 0; }
+.heading h1 { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heading p { font-size: var(--t-s); color: var(--on-dark-soft); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  border-radius: var(--r-round);
+  color: inherit;
+  text-decoration: none;
+}
+.top .icon-btn:active { background: var(--deep-press); }
+
+.views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.view {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+  padding: var(--m) max(var(--m), env(safe-area-inset-right)) calc(var(--m) * 2) max(var(--m), env(safe-area-inset-left));
+}
+
+.tabbar {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--deep);
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--bar);
+  color: var(--on-dark-soft);
+  font-size: var(--t-s);
+  font-weight: var(--w-label);
+  border-top: 3px solid transparent;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+/* Chosen, on dark: inverted to the brightest ink, with the accent as a rule above it. */
+.tab[aria-selected='true'] { color: var(--on-dark); border-top-color: var(--action); }
+.tab:active { background: var(--deep-press); }
+
+/* ---------- Buttons: main (the accent, one per screen), secondary (white, an edge, ink), quiet (a tint). ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--r-ctl);
+  font-size: var(--t-l);
+  font-weight: var(--w-label);
+  line-height: 1.2;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--fill);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.btn:active:not(:disabled) { background: var(--fill-press); }
+.btn:disabled { color: var(--muted); opacity: .55; }
+.btn.primary { background: var(--action); color: var(--on-action); font-weight: var(--w-value); }
+.btn.primary:active:not(:disabled) { background: var(--action-press); }
+.btn.secondary { background: var(--white); border: 1px solid var(--line-strong); }
+.btn.secondary:active:not(:disabled) { background: var(--fill); }
+.btn.danger { background: transparent; color: var(--red-ink); }
+.btn.danger:active:not(:disabled) { background: var(--fill); }
+.btn.on-dark { min-height: 40px; background: transparent; color: var(--on-dark); border: 1px solid var(--on-dark-line); }
+.btn.on-dark:active:not(:disabled) { background: var(--deep-press); }
+.btn.small { min-height: 40px; padding: 0 10px; font-size: var(--t-m); }
+
+/* ---------- Cards and text ---------- */
+.card { background: var(--white); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--m); display: grid; gap: 10px; }
+.label { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
+.hint { font-size: var(--t-m); color: var(--muted); }
+.error { color: var(--red-ink); }
+.title { font-size: var(--t-l); font-weight: var(--w-value); }
+.num { font-variant-numeric: tabular-nums; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.notice p { flex: 1 1 12rem; }
+
+/* ---------- 연습: the start screen ---------- */
+.clubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.club {
+  min-height: var(--tap);
+  padding: 4px 6px;
+  border-radius: var(--r-ctl);
+  background: var(--fill);
+  font-size: var(--t-m);
+  font-weight: var(--w-label);
+  border: 2px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.club:active { background: var(--fill-press); }
+/* Chosen: one rule everywhere, a white face with the green edge. */
+.club[aria-pressed='true'] { background: var(--white); border-color: var(--turf); }
+
+/* ---------- 연습: the session ---------- */
+.today { grid-template-columns: 1fr auto; align-items: end; }
+.today .big { font-size: var(--t-2xl); font-weight: var(--w-value); line-height: 1.05; font-variant-numeric: tabular-nums; }
+.today .big small { font-size: var(--t-l); font-weight: var(--w-label); margin-left: 2px; }
+.today .meta { font-size: var(--t-s); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.cue-card .steps { display: grid; gap: 4px; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 1.5rem 1fr; gap: 4px; font-size: var(--t-l); line-height: 1.35; }
+.steps li::before { content: counter(step) '.'; font-weight: var(--w-value); color: var(--turf); font-variant-numeric: tabular-nums; }
+.cue-head { display: flex; align-items: center; gap: 6px; color: var(--turf); }
+.cue-head .label { color: var(--turf); }
+
+.blocks { display: grid; gap: 0; }
+.block-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.blocks.card { padding-block: 4px; }
+.block-row .dir { grid-column: 1 / -1; }
+.block-row:first-child { border-top: 0; }
+.block-row .b-club { font-weight: var(--w-label); }
+.block-row .b-club small { margin-left: 6px; font-size: var(--t-s); color: var(--turf); font-weight: var(--w-value); }
+.block-row .b-balls { text-align: right; font-weight: var(--w-value); font-variant-numeric: tabular-nums; }
+.dir { display: grid; gap: 2px; min-width: 0; }
+.dir .bar { display: flex; height: 8px; border-radius: var(--r-ctl); overflow: hidden; background: var(--fill); }
+.dir .bar i { display: block; flex-basis: 0; min-width: 0; height: 100%; }
+.dir .bar .mid { background: var(--turf); }
+.dir .txt { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The dock: the club in hand, its count and the counters, always at the thumb above the tab bar. */
+.dock {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 10px max(var(--m), env(safe-area-inset-right)) 10px max(var(--m), env(safe-area-inset-left));
+  background: var(--white);
+  border-top: 1px solid var(--line);
+}
+.dock .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.club-btn { justify-content: space-between; font-weight: var(--w-value); min-width: 0; }
+.club-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count-btn { min-width: 6.5rem; gap: 2px; align-items: baseline; padding-top: 4px; }
+.count-btn b { font-size: var(--t-2xl); font-weight: var(--w-value); line-height: 1; font-variant-numeric: tabular-nums; }
+.count-btn span { font-size: var(--t-m); font-weight: var(--w-label); }
+.dock .dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dock .dirs .btn { padding: 0 6px; gap: 4px; }
+.dock .adds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+.dock .adds .btn { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.dock .adds #add-10 { font-size: var(--t-xl); }
+
+/* ---------- 지난 연습 ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats div { display: grid; gap: 2px; }
+.stats b { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.club-bars { display: grid; gap: 8px; }
+.club-bars li { display: grid; grid-template-columns: 5.5rem 1fr 3rem; align-items: center; gap: 8px; }
+.club-bars .track { height: 10px; border-radius: var(--r-ctl); background: var(--fill); overflow: hidden; }
+.club-bars .track i { display: block; height: 100%; background: var(--turf); }
+.club-bars b { text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--w-value); }
+.list { display: grid; gap: 8px; }
+.item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px var(--m);
+  text-align: left;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.item:active { background: var(--fill); }
+.item .meta { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 스윙 큐 ---------- */
+.cue-list { display: grid; gap: var(--gap); }
+.cue-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tag { font-size: var(--t-s); font-weight: var(--w-label); color: var(--turf); white-space: nowrap; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.row-actions .btn[aria-pressed='true'] { background: var(--white); border: 2px solid var(--turf); }
+
+/* ---------- Sheets ---------- */
+dialog.sheet {
+  width: min(100%, 560px);
+  max-width: 100%;
+  max-height: min(92vh, 92dvh);
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--sh-sheet);
+  overflow: hidden;
+}
+dialog.sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet::backdrop { background: var(--backdrop); }
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 0 var(--m);
+}
+.sheet-head h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; }
+.sheet-body {
+  display: grid;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px var(--m) calc(var(--m) + env(safe-area-inset-bottom));
+}
+.field { display: grid; gap: 6px; }
+.field > span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
+/* 17px: below 16px iOS zooms the page into a field on focus. */
+.field input, .field textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 12px;
+  font-size: var(--t-l);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--white);
+}
+.field textarea { resize: vertical; line-height: 1.4; }
+.field input[readonly], .field textarea[readonly] { background: var(--paper); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); font-weight: var(--w-label); }
+.check input { width: 22px; height: 22px; accent-color: var(--turf); }
+.keep-cue { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.btn.pick { justify-content: space-between; min-width: 0; }
+.btn.pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facts { display: grid; gap: 10px; }
+.facts div { display: grid; gap: 2px; }
+.facts dt { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
+.facts dd { white-space: pre-line; }
+.group { display: grid; gap: 10px; }
+.group h3 { font-size: var(--t-l); font-weight: var(--w-value); }
+
+/* ---------- Floating messages ---------- */
+.toast, .update-prompt {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + var(--bar) + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--m));
+  padding: 10px 16px;
+  border-radius: var(--r-ctl);
+  box-shadow: var(--sh-float);
+  font-size: var(--t-m);
+  font-weight: var(--w-label);
+}
+.toast { background: var(--deep); color: var(--on-dark); pointer-events: none; }
+.update-prompt { min-height: var(--tap); background: var(--action); color: var(--on-action); font-weight: var(--w-value); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .tab, .club { transition: none; }
+}
