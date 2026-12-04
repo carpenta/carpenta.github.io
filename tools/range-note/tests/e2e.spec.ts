@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const SESSION = 'range-note:session:v2';
 const HISTORY = 'range-note:history:v2';
 const CUES = 'range-note:cues:v1';
+const ROUTINES_KEY = 'range-note:routines:v1';
 
 // Any console error or uncaught exception (CSP violations are reported as console errors) fails the test.
 test.beforeEach(async ({ page }, testInfo) => {
@@ -252,8 +253,8 @@ test('backs up to a file and adds it on another device without replacing anythin
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 저장' }).click()]);
   expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
-  // Version 2 since v3 (sessions carry notes); the session seeded as version 1 is written back as version 2.
-  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 2, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }] });
+  // File version 3 since v8 (with the routines made on the phone); the session seeded as record version 1 goes back as 2.
+  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 3, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }], routines: [] });
   await expect(page.locator('#backup-status')).toContainText(`마지막 백업: ${iso}`);
 
   const other = await browser.newContext();
@@ -561,7 +562,9 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['시작', (page) => page.goto('/')],
   // A routine (v5): the presets' sheet over the start, a step under way, and the sheet at its end.
   ['루틴 고르기', (page) => page.getByRole('button', { name: '루틴으로 시작' }).click()],
-  ['루틴 중', async (page) => { await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
+  // A routine made on the phone (v8): the editor over the picker, two steps.
+  ['루틴 만들기', async (page) => { await page.locator('#routine-new').click(); await page.locator('#r-add-step').click(); }],
+  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
   ['단계 끝', (page) => add10(page)],
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
@@ -1051,4 +1054,78 @@ test('runs the low point routine: its drill on the strip, and the note at each c
   await expect(now).toContainText('2/5');
   await expect(now).toContainText('수건');
   expect((await stored(page, SESSION)).notes).toEqual([expect.objectContaining({ kind: 'fix', club: 'pw', text: '수건을 한 번 건드림, 스친 자리가 공 바로 뒤' })]);
+});
+
+// ---------- v8: routines made on the phone ----------
+
+test('makes a routine of one\'s own: a name and steps, the same club twice, followed, kept, changed and taken away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  const picker = page.locator('#routine-sheet');
+  await picker.getByRole('button', { name: '내 루틴 만들기' }).click();
+  const editor = page.locator('#routine-edit-sheet');
+  await expect(editor).toBeVisible();
+  const save = editor.getByRole('button', { name: '저장', exact: true });
+  await save.click();
+  await expect(editor.locator('#r-error')).toHaveText('이름을 적어 주세요.');
+  await editor.locator('#r-title').fill('웨지 거리감');
+  // The first step: its club picked on the club sheet, its balls, what to work on.
+  await editor.getByRole('button', { name: /^1단계 클럽/ }).click();
+  await page.locator('#club-grid').getByRole('button', { name: '샌드', exact: true }).click();
+  await expect(editor.getByRole('button', { name: /^1단계 클럽/ })).toHaveText('샌드');
+  await editor.getByLabel('1단계 공 수').fill('20');
+  await editor.getByLabel('1단계 할 것').fill('30m 캐리');
+  // A second step starts as the first: the same club, which a routine of one's own may ask for again.
+  await editor.getByRole('button', { name: '단계 더하기' }).click();
+  await expect(editor.getByRole('button', { name: /^2단계 클럽/ })).toHaveText('샌드');
+  await editor.getByLabel('2단계 공 수').fill('10');
+  await editor.getByLabel('2단계 할 것').fill('50m 캐리');
+  await editor.getByRole('button', { name: '단계 더하기' }).click();
+  await editor.getByRole('button', { name: '3단계 지우기' }).click();
+  await expect(editor.locator('#r-total')).toHaveText('2단계 · 모두 30구');
+  await editor.getByLabel('2단계 공 수').fill('0');
+  await save.click();
+  await expect(editor.locator('#r-error')).toHaveText('2단계 공은 1부터 100 사이로 적어 주세요.');
+  await editor.getByLabel('2단계 공 수').fill('10');
+  await save.click();
+  await expect(editor).toBeHidden();
+  const mine = picker.locator('#my-routine-list .routine', { hasText: '웨지 거리감' });
+  await expect(mine).toContainText('30구 · 2단계');
+  await expect(mine).toContainText('샌드 20 → 샌드 10');
+  expect(await stored(page, ROUTINES_KEY)).toEqual([expect.objectContaining({ title: '웨지 거리감', steps: [{ club: 'sw', balls: 20, focus: '30m 캐리' }, { club: 'sw', balls: 10, focus: '50m 캐리' }] })]);
+
+  // Followed: the same club twice, the second step on a row of its own, counted from none.
+  await mine.click();
+  await expect(page.locator('#club-name')).toHaveText('샌드');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/2');
+  await expect(now).toContainText('30m 캐리');
+  await add10(page);
+  await add10(page);
+  await page.locator('#step-sheet').getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/2');
+  await expect(now).toContainText('샌드 0/10구');
+  await expect(page.locator('#blocks .block-row')).toHaveCount(2);
+  // Kept over a reload, the routine read before the session that follows it.
+  await page.reload();
+  await expect(now).toContainText('샌드 0/10구');
+
+  // Changed and taken away from the picker, once the session is put away.
+  await page.getByRole('button', { name: '마치기' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '버리기' }).click();
+  await expect(page.getByRole('button', { name: '루틴으로 시작' })).toContainText('내 루틴 1개');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await picker.getByRole('button', { name: '웨지 거리감 고치기' }).click();
+  await expect(editor.locator('#r-title')).toHaveValue('웨지 거리감');
+  await expect(editor.getByLabel('2단계 할 것')).toHaveValue('50m 캐리');
+  await editor.locator('#r-title').fill('웨지 30·50');
+  await save.click();
+  await expect(picker.locator('#my-routine-list .routine')).toHaveText(/웨지 30·50/);
+  await picker.getByRole('button', { name: '웨지 30·50 고치기' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await editor.getByRole('button', { name: '이 루틴 지우기' }).click();
+  await expect(picker.locator('#my-routines')).toBeHidden();
+  await expect(picker.locator('.routine')).toHaveCount(5);
+  expect(await stored(page, ROUTINES_KEY)).toEqual([]);
 });

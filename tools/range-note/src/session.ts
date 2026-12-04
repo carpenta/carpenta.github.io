@@ -222,7 +222,11 @@ export function nextStep(session: Session): Session {
   const step = session.routine.step + 1;
   const moved: Session = { ...session, routine: { id: routine.id, step } };
   const next = routine.steps[step];
-  return next ? switchClub(moved, next.club) : moved;
+  if (!next) return moved;
+  // A step on the club already in hand starts a row of its own (v8), so its balls count from none: a routine made on
+  // the phone may ask for one club twice in a row.
+  const block = current(moved);
+  return block.club === next.club && block.balls > 0 ? { ...moved, blocks: [...moved.blocks, emptyBlock(next.club)] } : switchClub(moved, next.club);
 }
 
 /** Blocks with balls, the ones that count and are copied. */

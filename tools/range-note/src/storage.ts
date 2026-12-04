@@ -15,6 +15,8 @@ export const KEYS = {
   session: 'range-note:session:v2',
   history: 'range-note:history:v2',
   cues: 'range-note:cues:v1',
+  /** The routines made on the phone (v8). */
+  routines: 'range-note:routines:v1',
   prefs: 'range-note:prefs:v1',
 } as const;
 

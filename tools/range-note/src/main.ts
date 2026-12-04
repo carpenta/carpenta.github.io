@@ -9,7 +9,10 @@ import { $, h, setText } from './dom';
 import { icon } from './icons';
 import { ballsLabel, clock, durationLabel, exportText, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
-import { findRoutine, ROUTINES } from './routines';
+import {
+  buildRoutine, findRoutine, FOCUS_MAX, isMyRoutine, MY_ROUTINES_MAX, parseMyRoutines, routineBalls, ROUTINES, setMyRoutines, STEP_BALLS_MAX,
+  STEPS_MAX, type Routine, type StepDraft,
+} from './routines';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
   nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, switchClub, totals, type Block, type Note,
@@ -40,6 +43,8 @@ let detailId: string | null = null;
 let editingCue: string | null = null;
 /** The routine step (the session's id and the step) whose note was last asked for, so a step asks once (v5). */
 let promptedStep = '';
+/** The routines made on the phone (v8), newest first; routines.ts looks them up with the presets. */
+let myRoutines: Routine[] = [];
 
 function newId(): string {
   try {
@@ -67,6 +72,9 @@ function readAll(): void {
     const s = parseSession(value);
     return s && s.endedAt === null ? s : null;
   };
+  // The routines made on the phone (v8) first, so a session that follows one is read with it.
+  myRoutines = read(KEYS.routines, parseMyRoutines, '내 루틴 목록') ?? [];
+  setMyRoutines(myRoutines);
   // v3 keeps sessions, now with notes, under new keys: what an earlier version kept is read into them once.
   store.upgrade(LEGACY_KEYS.session, KEYS.session, open);
   store.upgrade(LEGACY_KEYS.history, KEYS.history, parseHistory);
@@ -347,7 +355,7 @@ function renderPractice(): void {
       h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
     const pinned = cueFor(cues, null);
     // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
-    const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, `프리셋 ${ROUTINES.length}개`));
+    const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, myRoutines.length ? `내 루틴 ${myRoutines.length}개 · 프리셋 ${ROUTINES.length}개` : `프리셋 ${ROUTINES.length}개`));
     routines.addEventListener('click', openRoutines);
     nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null, routines,
       h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
@@ -517,20 +525,36 @@ $('note-save').addEventListener('click', saveNote);
 
 // ---------- Routines (v5) ----------
 
+/** A routine in the picker: tapped, it starts; one made on the phone has a pencil beside it to change it. */
+function routineItem(routine: Routine): HTMLElement {
+  const mine = isMyRoutine(routine.id);
+  const pick = h('button', { class: 'routine', type: 'button' },
+    h('span', { class: 'routine-top' }, h('b', { class: 'name' }, routine.title),
+      // A preset says its balls in its title; one made on the phone says them here.
+      h('span', { class: 'meta' }, mine ? `${routineBalls(routine)}구 · ${routine.steps.length}단계` : `${routine.steps.length}단계`)),
+    // Each step a piece that never breaks, its arrow leading it, so a wrapped line starts with → as the cue strip's do.
+    h('span', { class: 'line' }, ...routine.steps.flatMap((step, i) => [...(i ? [' '] : []), h('span', {}, `${i ? '→ ' : ''}${clubName(step.club)} ${step.balls}`)])),
+    routine.summary ? h('span', { class: 'summary' }, routine.summary) : null);
+  pick.addEventListener('click', () => {
+    closeSheet('routine-sheet');
+    start(routine.steps[0].club, routine.id);
+  });
+  if (!mine) return h('li', {}, pick);
+  const edit = h('button', { class: 'icon-btn', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${routine.title} 고치기` }, icon('pencil', 'ctl'));
+  edit.addEventListener('click', () => openRoutineEditor(routine.id));
+  return h('li', { class: 'mine' }, pick, edit);
+}
+
+/** The picker's lists: the routines made on the phone, newest first, then the presets. */
+function renderRoutines(): void {
+  $('my-routines').hidden = myRoutines.length === 0;
+  $('my-routine-list').replaceChildren(...myRoutines.map(routineItem));
+  $('routine-list').replaceChildren(...ROUTINES.map(routineItem));
+}
+
 /** The routines as a treadmill offers its programs: each with its balls, its steps and what it is for. */
 function openRoutines(): void {
-  $('routine-list').replaceChildren(...ROUTINES.map((routine) => {
-    const pick = h('button', { class: 'routine', type: 'button' },
-      h('span', { class: 'routine-top' }, h('b', { class: 'name' }, routine.title), h('span', { class: 'meta' }, `${routine.steps.length}단계`)),
-      // Each step a piece that never breaks, its arrow leading it, so a wrapped line starts with → as the cue strip's do.
-      h('span', { class: 'line' }, ...routine.steps.flatMap((step, i) => [...(i ? [' '] : []), h('span', {}, `${i ? '→ ' : ''}${clubName(step.club)} ${step.balls}`)])),
-      h('span', { class: 'summary' }, routine.summary));
-    pick.addEventListener('click', () => {
-      closeSheet('routine-sheet');
-      start(routine.steps[0].club, routine.id);
-    });
-    return h('li', {}, pick);
-  }));
+  renderRoutines();
   openSheet('routine-sheet');
 }
 
@@ -561,7 +585,7 @@ function routineStrip(s: Session): HTMLElement | null {
     head.append(next);
   }
   const line = step
-    ? h('p', { class: 'routine-step' }, h('b', {}, `${clubName(step.club)} ${step.balls}/${step.target}구`), h('span', {}, step.focus))
+    ? h('p', { class: 'routine-step' }, h('b', {}, `${clubName(step.club)} ${step.balls}/${step.target}구`), step.focus ? h('span', {}, step.focus) : null)
     : h('p', { class: 'routine-step' }, h('span', {}, '루틴을 다 쳤어요. 마치기로 오늘 연습을 저장하세요.'));
   return h('section', { class: 'routine-now', id: 'routine-now', 'aria-label': '연습 루틴' }, head, line, bar);
 }
@@ -587,8 +611,9 @@ function openStep(): void {
   const name = clubName(step.club);
   const next = routine.steps[step.index + 1];
   setText($('step-title'), step.done ? `${name} ${step.balls}구 끝` : `${name} ${step.balls}/${step.target}구에서 넘어가기`);
-  setText($('step-hint'), `이번 목표 · ${step.focus}`);
-  setText($('step-next'), next ? `다음 · ${clubName(next.club)} ${next.balls}구, ${next.focus}` : '마지막 클럽이에요. 이어서 오늘 연습을 마쳐요.');
+  setText($('step-hint'), step.focus ? `이번 목표 · ${step.focus}` : '');
+  $('step-hint').hidden = !step.focus;
+  setText($('step-next'), next ? `다음 · ${clubName(next.club)} ${next.balls}구${next.focus ? `, ${next.focus}` : ''}` : '마지막 클럽이에요. 이어서 오늘 연습을 마쳐요.');
   setText($('step-skip'), next ? '메모 없이 다음' : '메모 없이 마치기');
   setText($('step-save'), next ? '저장하고 다음' : '저장하고 마치기');
   $<HTMLTextAreaElement>('step-text').value = '';
@@ -635,6 +660,110 @@ $('step-feel').addEventListener('click', () => setStepKind('feel'));
 $('step-fix').addEventListener('click', () => setStepKind('fix'));
 $('step-save').addEventListener('click', () => endStep(true));
 $('step-skip').addEventListener('click', () => endStep(false));
+
+// ---------- Routines made on the phone (v8) ----------
+
+/** The routine in the editor (null for a new one) and its steps as typed. */
+let editingRoutine: string | null = null;
+let drafts: StepDraft[] = [];
+
+function openRoutineEditor(id: string | null): void {
+  editingRoutine = id;
+  const routine = id ? myRoutines.find((r) => r.id === id) ?? null : null;
+  setText($('routine-edit-title'), routine ? '루틴 고치기' : '내 루틴 만들기');
+  $<HTMLInputElement>('r-title').value = routine?.title ?? '';
+  drafts = routine ? routine.steps.map((step) => ({ club: step.club, balls: String(step.balls), focus: step.focus })) : [{ club: '7i', balls: '20', focus: '' }];
+  $('r-delete').hidden = !routine;
+  $('r-error').hidden = true;
+  renderDrafts();
+  openSheet('routine-edit-sheet');
+}
+
+/**
+ * The steps being made, a row each: its number, its club (picked on the club sheet), its balls and a way to take it
+ * away, and under them what to work on.
+ */
+function renderDrafts(): void {
+  $('r-steps').replaceChildren(...drafts.map((draft, i) => {
+    const n = i + 1;
+    const club = h('button', { class: 'btn pick', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${n}단계 클럽 ${clubName(draft.club)}, 바꾸기` }, h('span', {}, clubName(draft.club)), icon('chevron-down', 'pill'));
+    club.addEventListener('click', async () => {
+      const chosen = await pickClub(`${n}단계 클럽`, '이 단계에서 칠 클럽을 골라요.', draft.club, false);
+      if (chosen) {
+        drafts[i] = { ...drafts[i], club: chosen };
+        renderDrafts();
+      }
+    });
+    const balls = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: String(STEP_BALLS_MAX), step: '1', enterkeyhint: 'done', value: draft.balls, 'aria-label': `${n}단계 공 수` });
+    balls.addEventListener('input', () => {
+      drafts[i] = { ...drafts[i], balls: balls.value };
+      renderTotal();
+    });
+    const remove = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `${n}단계 지우기` }, icon('trash', 'ctl'));
+    remove.disabled = drafts.length === 1;
+    remove.addEventListener('click', () => {
+      drafts.splice(i, 1);
+      renderDrafts();
+    });
+    const focus = h('input', { class: 'focus', type: 'text', maxlength: String(FOCUS_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: '할 것 (비워 두어도 돼요)', value: draft.focus, 'aria-label': `${n}단계 할 것` });
+    focus.addEventListener('input', () => {
+      drafts[i] = { ...drafts[i], focus: focus.value };
+    });
+    return h('li', { class: 'step-edit' },
+      h('div', { class: 'step-edit-top' }, h('b', { class: 'n' }, String(n)), club, h('label', { class: 'balls' }, balls, h('span', {}, '구')), remove),
+      focus);
+  }));
+  $<HTMLButtonElement>('r-add-step').disabled = drafts.length >= STEPS_MAX;
+  renderTotal();
+}
+
+function renderTotal(): void {
+  const balls = drafts.reduce((sum, draft) => sum + (Number(draft.balls) || 0), 0);
+  setText($('r-total'), `${drafts.length}단계 · 모두 ${balls}구`);
+}
+
+function routineError(text: string): void {
+  const error = $('r-error');
+  setText(error, text);
+  error.hidden = false;
+}
+
+$('routine-new').addEventListener('click', () => openRoutineEditor(null));
+
+$('r-add-step').addEventListener('click', () => {
+  if (drafts.length >= STEPS_MAX) return;
+  // A new step starts as the one before it, its club and balls to change.
+  const last = drafts[drafts.length - 1];
+  drafts.push({ club: last?.club ?? '7i', balls: last?.balls ?? '20', focus: '' });
+  renderDrafts();
+  $('r-steps').lastElementChild?.scrollIntoView({ block: 'nearest' });
+});
+
+$('r-save').addEventListener('click', () => {
+  if (!editingRoutine && myRoutines.length >= MY_ROUTINES_MAX) return routineError(`내 루틴은 ${MY_ROUTINES_MAX}개까지 둘 수 있어요. 안 쓰는 루틴을 지워 주세요.`);
+  const built = buildRoutine(editingRoutine ?? `my-${newId()}`, $<HTMLInputElement>('r-title').value, drafts);
+  if (!built.ok) return routineError(built.error);
+  const made = built.routine;
+  myRoutines = editingRoutine ? myRoutines.map((r) => (r.id === editingRoutine ? made : r)) : [made, ...myRoutines];
+  setMyRoutines(myRoutines);
+  save(KEYS.routines, myRoutines);
+  closeSheet('routine-edit-sheet');
+  renderRoutines();
+  render();
+  toast('내 루틴을 저장했어요.');
+});
+
+$('r-delete').addEventListener('click', () => {
+  const routine = myRoutines.find((r) => r.id === editingRoutine);
+  if (!routine || !window.confirm(`'${routine.title}' 루틴을 지울까요?`)) return;
+  myRoutines = myRoutines.filter((r) => r.id !== routine.id);
+  setMyRoutines(myRoutines);
+  save(KEYS.routines, myRoutines);
+  closeSheet('routine-edit-sheet');
+  renderRoutines();
+  render();
+  toast('루틴을 지웠어요.');
+});
 
 $('club-btn').addEventListener('click', async () => {
   if (!session) return;
@@ -878,7 +1007,7 @@ $('cue-save').addEventListener('click', () => {
 
 // ---------- Menu: backup and about ----------
 
-const backupData = (): BackupData => ({ history, cues });
+const backupData = (): BackupData => ({ history, cues, routines: myRoutines });
 
 function canShareFiles(): boolean {
   try {
@@ -948,11 +1077,14 @@ $('backup-file').addEventListener('change', async () => {
   const { data: merged, added } = mergeBackup(backupData(), data);
   history = merged.history;
   cues = merged.cues;
+  myRoutines = merged.routines;
+  setMyRoutines(myRoutines);
   save(KEYS.history, history);
   save(KEYS.cues, cues);
+  save(KEYS.routines, myRoutines);
   render();
   renderMenu();
-  toast(added.sessions || added.cues ? `지난 연습 ${added.sessions}개, 스윙 큐 ${added.cues}개를 더했어요.` : '새로 더할 기록이 없어요.');
+  toast(added.sessions || added.cues || added.routines ? `지난 연습 ${added.sessions}개, 스윙 큐 ${added.cues}개${added.routines ? `, 내 루틴 ${added.routines}개` : ''}를 더했어요.` : '새로 더할 기록이 없어요.');
 });
 
 // ---------- Frame ----------

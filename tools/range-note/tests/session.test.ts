@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setMyRoutines } from '../src/routines';
 import {
   addBalls, addDirection, addMiss, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
   nextStep, parseHistory, parseSession, played, removeNote, routineStep, setBalls, switchClub, totals, type Session,
@@ -251,5 +252,18 @@ describe('a routine (v5)', () => {
     expect(parseSession({ ...s, routine: { id: 'short-70', step: 1.5 } })).toBeNull();
     expect(parseSession({ ...s, routine: { id: '', step: 0 } })).toBeNull();
     expect(parseSession({ ...s, routine: undefined })).toBeNull();
+  });
+});
+
+describe('a routine made on the phone (v8)', () => {
+  it('may ask for the club in hand again: the next step starts a row of its own and counts from none', () => {
+    setMyRoutines([{ id: 'my-w', title: '웨지', summary: '', steps: [{ club: 'sw', balls: 20, focus: '' }, { club: 'sw', balls: 10, focus: '' }] }]);
+    let s = addBalls(newSession(at(9, 0), '연습장', 'sw', 'w1', 'my-w'), 20, 1);
+    expect(s.routine).toEqual({ id: 'my-w', step: 0 });
+    expect(routineStep(s)?.done).toBe(true);
+    s = nextStep(s);
+    expect(s.blocks.map((b) => [b.club, b.balls])).toEqual([['sw', 20], ['sw', 0]]);
+    expect(routineStep(s)).toMatchObject({ index: 1, club: 'sw', balls: 0, target: 10, done: false });
+    setMyRoutines([]);
   });
 });

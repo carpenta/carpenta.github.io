@@ -79,7 +79,8 @@ describe('prefs', () => {
 
 describe('a new storage format (v3)', () => {
   it('keeps sessions under new keys, the cues and prefs where they were', () => {
-    expect(KEYS).toEqual({ session: 'range-note:session:v2', history: 'range-note:history:v2', cues: 'range-note:cues:v1', prefs: 'range-note:prefs:v1' });
+    // v8 adds the routines made on the phone under a key of their own.
+    expect(KEYS).toEqual({ session: 'range-note:session:v2', history: 'range-note:history:v2', cues: 'range-note:cues:v1', routines: 'range-note:routines:v1', prefs: 'range-note:prefs:v1' });
     expect(LEGACY_KEYS).toEqual({ session: 'range-note:session:v1', history: 'range-note:history:v1' });
   });
 

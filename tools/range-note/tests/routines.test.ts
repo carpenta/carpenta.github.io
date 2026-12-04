@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findRoutine, isRoutineStep, routineBalls, ROUTINES } from '../src/routines';
+import {
+  buildRoutine, findRoutine, isMyRoutine, isRoutineStep, MY_ROUTINES_MAX, parseMyRoutines, routineBalls, ROUTINES, setMyRoutines, STEPS_MAX,
+  type Routine, type StepDraft,
+} from '../src/routines';
 
 describe('practice routines (v5)', () => {
   it('are each a named list of steps, a known club and a number of balls with a focus, ids unique', () => {
@@ -8,14 +11,6 @@ describe('practice routines (v5)', () => {
       expect(routine.title.length, routine.id).toBeGreaterThan(0);
       expect(routine.steps.length, routine.id).toBeGreaterThanOrEqual(3);
       expect(routine.steps.every(isRoutineStep), routine.id).toBe(true);
-    }
-  });
-
-  it('never ask for the club of the step just before, whose balls would count as the new step\'s', () => {
-    for (const routine of ROUTINES) {
-      routine.steps.forEach((step, i) => {
-        if (i > 0) expect(step.club, `${routine.id} step ${i + 1}`).not.toBe(routine.steps[i - 1].club);
-      });
     }
   });
 
@@ -59,5 +54,45 @@ describe('practice routines (v5)', () => {
     // Irons and the pitching wedge, the clubs hit off the mat, whose low point is ahead of the ball.
     expect(low.steps.every((s) => s.club.endsWith('i') || s.club === 'pw')).toBe(true);
     expect(low.notes?.fix).toContain('공 뒤');
+  });
+});
+
+describe('routines made on the phone (v8)', () => {
+  const step = (club: StepDraft['club'], balls: string, focus = ''): StepDraft => ({ club, balls, focus });
+
+  it('are built from the editor\'s words: the name and each line folded, balls as typed, and one club twice allowed', () => {
+    expect(buildRoutine('my-1', '  웨지   거리감 ', [step('sw', '20', ' 30m   캐리 '), step('sw', ' 10 ')])).toEqual({
+      ok: true,
+      routine: { id: 'my-1', title: '웨지 거리감', summary: '', steps: [{ club: 'sw', balls: 20, focus: '30m 캐리' }, { club: 'sw', balls: 10, focus: '' }] },
+    });
+  });
+
+  it('are refused with what is wrong, said for its step', () => {
+    expect(buildRoutine('my-1', ' ', [step('sw', '20')])).toEqual({ ok: false, error: '이름을 적어 주세요.' });
+    expect(buildRoutine('my-1', '웨지', [])).toEqual({ ok: false, error: '단계를 하나 이상 더해 주세요.' });
+    expect(buildRoutine('my-1', '웨지', [step('sw', '20'), step('pw', '0')])).toEqual({ ok: false, error: '2단계 공은 1부터 100 사이로 적어 주세요.' });
+    for (const typed of ['101', '2.5', '', '-3', '1e2']) expect(buildRoutine('my-1', '웨지', [step('sw', typed)]), typed).toMatchObject({ ok: false });
+    expect(buildRoutine('my-1', '웨지', Array.from({ length: STEPS_MAX + 1 }, () => step('sw', '5')))).toMatchObject({ ok: false });
+  });
+
+  it('are read back strictly, and looked up with the presets once the page sets them', () => {
+    const made = (buildRoutine('my-a', '웨지', [step('sw', '20', '30m')]) as { routine: Routine }).routine;
+    expect(parseMyRoutines(JSON.parse(JSON.stringify([made])))).toEqual([made]);
+    expect(parseMyRoutines([])).toEqual([]);
+    expect(parseMyRoutines([made, made])).toBeNull();
+    expect(parseMyRoutines([{ ...made, id: 'basic-100' }])).toBeNull();
+    expect(parseMyRoutines([{ ...made, title: '' }])).toBeNull();
+    expect(parseMyRoutines([{ ...made, steps: [] }])).toBeNull();
+    expect(parseMyRoutines([{ ...made, steps: [{ club: 'x', balls: 1, focus: '' }] }])).toBeNull();
+    expect(parseMyRoutines([{ ...made, steps: [{ club: 'sw', balls: 0, focus: '' }] }])).toBeNull();
+    expect(parseMyRoutines(Array.from({ length: MY_ROUTINES_MAX + 1 }, (_, i) => ({ ...made, id: `my-${i}` })))).toBeNull();
+    expect(parseMyRoutines({})).toBeNull();
+    expect(findRoutine('my-a')).toBeNull();
+    setMyRoutines([made]);
+    expect(findRoutine('my-a')).toEqual(made);
+    expect(findRoutine('basic-100')?.title).toBe('기본 100구');
+    setMyRoutines([]);
+    expect(isMyRoutine('my-a')).toBe(true);
+    expect(isMyRoutine('basic-100')).toBe(false);
   });
 });

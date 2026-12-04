@@ -179,8 +179,30 @@
       <header class="sheet-head"><h2 id="routine-sheet-title">연습 루틴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="hint">고르면 첫 클럽부터 시작해요. 클럽마다 정한 공을 다 치면 그 클럽 메모를 남기고 다음 클럽으로 넘어가요.</p>
-        <ol class="routine-list" id="routine-list"></ol>
+        <button class="btn" id="routine-new" type="button" aria-haspopup="dialog"><svg data-icon="plus" data-size="ctl"></svg><span>내 루틴 만들기</span></button>
+        <section class="routine-group" id="my-routines" aria-labelledby="my-routines-title" hidden><h3 class="label" id="my-routines-title">내 루틴</h3><ol class="routine-list" id="my-routine-list"></ol></section>
+        <section class="routine-group" aria-labelledby="presets-title"><h3 class="label" id="presets-title">프리셋</h3><ol class="routine-list" id="routine-list"></ol></section>
       </div>
+    </dialog>
+
+    <!-- A routine made on the phone (v8): a name, then its steps, each a club, its balls and what to work on. -->
+    <dialog class="sheet" id="routine-edit-sheet" aria-labelledby="routine-edit-title">
+      <header class="sheet-head"><h2 id="routine-edit-title">내 루틴 만들기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span>이름</span><input id="r-title" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="예: 웨지 거리감 60구" /></label>
+        <section class="step-edits" aria-labelledby="r-steps-title">
+          <h3 class="label" id="r-steps-title">단계 — 클럽 · 공 · 할 것</h3>
+          <ol class="step-edit-list" id="r-steps"></ol>
+        </section>
+        <button class="btn" id="r-add-step" type="button"><svg data-icon="plus" data-size="ctl"></svg><span>단계 더하기</span></button>
+        <p class="hint" id="r-total"></p>
+        <button class="btn danger" id="r-delete" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>이 루틴 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="r-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="r-save" type="button">저장</button>
+      </footer>
     </dialog>
 
     <!-- A routine's step done (v5): a note on the club that ended, then the next club. -->
