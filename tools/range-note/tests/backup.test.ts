@@ -61,7 +61,7 @@ describe('the backup file across versions', () => {
     const data: BackupData = { history: [done('a', 1_000_000)], cues: [], routines: [] };
     expect(JSON.parse(backupText(data, now))).toMatchObject({ version: 3, routines: [] });
     expect(parseBackup(JSON.stringify({ app: 'range-note', version: 2, history: data.history, cues: [] }))).toEqual(data);
-    const older = JSON.stringify({ app: 'range-note', version: 1, history: data.history.map(({ notes: _notes, routine: _routine, goal: _goal, ...s }) => ({ ...s, version: 1, blocks: s.blocks.map(({ fat: _f, top: _t, shank: _s, ...b }) => b) })), cues: [] });
+    const older = JSON.stringify({ app: 'range-note', version: 1, history: data.history.map(({ notes: _notes, routine: _routine, goal: _goal, round: _round, ...s }) => ({ ...s, version: 1, blocks: s.blocks.map(({ fat: _f, top: _t, shank: _s, ...b }) => b) })), cues: [] });
     expect(parseBackup(older)).toEqual(data);
   });
 });

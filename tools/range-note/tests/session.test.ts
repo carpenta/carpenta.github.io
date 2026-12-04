@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { NINE_SHOTS } from '../src/round';
 import { setMyRoutines } from '../src/routines';
 import {
   addBalls, addDirection, addMiss, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
-  goalResult, nextStep, parseHistory, parseSession, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Session,
+  beginRound, goalResult, inHand, nextLap, nextStep, parseHistory, playShot, roundShot, setShotClub, parseSession, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Session,
 } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m);
@@ -137,7 +138,7 @@ describe('reading a stored session', () => {
   const good = (): Session => ({ ...addNote(addDirection(addBalls(start(), 10, 5), 'center', 6), 'feel', '편함', 7)!, feel: '편함' });
 
   it('reads a session written before notes and mishits (version 1) as one with none of either', () => {
-    const { notes: _notes, routine: _routine, goal: _goal, ...rest } = good();
+    const { notes: _notes, routine: _routine, goal: _goal, round: _round, ...rest } = good();
     const blocks = rest.blocks.map(({ fat: _f, top: _t, shank: _s, ...block }) => block);
     expect(parseSession({ ...rest, blocks, version: 1 })).toEqual({ ...good(), notes: [] });
     // A version 1 record never carried mishits, so one that claims them is refused.
@@ -208,7 +209,7 @@ describe('mishits (v4)', () => {
 
   it('read a block written before mishits (version 1) as one with none', () => {
     const v1 = { ...start(), version: 1, notes: undefined, blocks: [{ club: '7i', balls: 3, left: 1, center: 0, right: 0 }] };
-    const { notes: _drop, routine: _none, goal: _noGoal, ...record } = v1;
+    const { notes: _drop, routine: _none, goal: _noGoal, round: _noRound, ...record } = v1;
     expect(parseSession(record)?.blocks).toEqual([{ club: '7i', balls: 3, left: 1, center: 0, right: 0, fat: 0, top: 0, shank: 0 }]);
   });
 });
@@ -289,5 +290,69 @@ describe('a goal for the session (v9)', () => {
     for (const goal of [{ kind: 'far', club: '', target: 1 }, { kind: 'miss', club: 'x', target: 1 }, { kind: 'miss', club: '7i', target: 101 }, { kind: 'miss', club: '7i', target: 2.5 }, 'miss']) {
       expect(parseSession({ ...s, goal }), JSON.stringify(goal)).toBeNull();
     }
+  });
+});
+
+describe('the virtual nine holes (v10)', () => {
+  // NINE[1] first (a driver, then a 9-iron), NINE[0] last (a driver, a 7-iron, an approach wedge).
+  const order = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+  const round = () => beginRound(newSession(at(9, 0), '연습장', 'dr', 'r1'), order);
+
+  it('starts on the first hole\'s tee, the empty row in hand its first', () => {
+    const s = round();
+    expect(s.round).toMatchObject({ course: 'nine', hole: 0, shot: 0, from: 0, laps: 0 });
+    expect(roundShot(s)).toMatchObject({ holeNo: 1, shotNo: 1, club: 'dr' });
+    expect(inHand(s)).toBe('dr');
+  });
+
+  it('puts each shot on its club\'s row for the round, tagged, and moves on, the rows not alternating', () => {
+    let s = round();
+    s = playShot(s, 'center', 1);
+    s = playShot(s, 'fat', 2);
+    s = playShot(s, 'left', 3);
+    s = playShot(s, 'plain', 4);
+    s = playShot(s, 'right', 5);
+    expect(s.blocks.map((b) => [b.club, b.balls])).toEqual([['dr', 2], ['9i', 1], ['7i', 1], ['sw', 1]]);
+    expect(s.blocks[0]).toMatchObject({ center: 1, right: 1 });
+    expect(s.blocks[1].fat).toBe(1);
+    expect(s.round?.tally).toEqual({ left: 1, center: 1, right: 1, fat: 1, top: 0, shank: 0, plain: 1 });
+    expect(roundShot(s)).toMatchObject({ holeNo: 3, shotNo: 2, club: 'ut' });
+    expect(s.lastBallAt).toBe(5);
+  });
+
+  it('plays a shot on another club when asked, the next on the course\'s; notes take the club to hit', () => {
+    let s = setShotClub(round(), '3w');
+    expect(inHand(s)).toBe('3w');
+    expect(addNote(s, 'fix', '티샷이 밀림', 1)?.notes[0].club).toBe('3w');
+    s = playShot(s, 'center', 1);
+    expect(s.blocks.map((b) => b.club)).toEqual(['3w']);
+    expect(roundShot(s)?.club).toBe('9i');
+    expect(setShotClub(setShotClub(s, '8i'), '9i').round?.club).toBeNull();
+  });
+
+  it('ends the lap after its 23 shots, the row in hand turned to the last club, and goes round again in a new order', () => {
+    const start = round();
+    expect(nextLap(start, order)).toBe(start);
+    let s = start;
+    for (let i = 0; i < NINE_SHOTS; i++) s = playShot(s, 'plain', i + 1);
+    expect(roundShot(s)).toBeNull();
+    expect(s.round).toMatchObject({ hole: 9, shot: 0, laps: 1 });
+    expect(current(s)).toMatchObject({ club: 'aw', balls: 0 });
+    expect(playShot(s, 'center', 99)).toBe(s);
+    const again = nextLap(s, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(roundShot(again)).toMatchObject({ holeNo: 1, shotNo: 1, club: 'dr' });
+    expect(again.round).toMatchObject({ laps: 1, tally: { plain: 23 } });
+  });
+
+  it('is read back; a record from before rounds has none, a course it cannot follow is dropped, a malformed one refused', () => {
+    const s = playShot(round(), 'center', 1);
+    expect(parseSession(JSON.parse(JSON.stringify(s)))?.round).toEqual(s.round);
+    const { round: _round, ...before } = s;
+    expect(parseSession(before)?.round).toBeNull();
+    expect(parseSession({ ...s, round: { ...s.round, course: 'eighteen' } })?.round).toBeNull();
+    expect(parseSession({ ...s, round: { ...s.round, order: [0, 0, 1, 2, 3, 4, 5, 6, 7] } })?.round).toBeNull();
+    expect(parseSession({ ...s, round: { ...s.round, shot: 5 } })?.round).toBeNull();
+    expect(parseSession({ ...s, round: { ...s.round, tally: { center: 1 } } })).toBeNull();
+    expect(parseSession({ ...s, round: 'nine' })).toBeNull();
   });
 });

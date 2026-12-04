@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, goalLabel, goalOutcome, journalRow, MISS_LABEL, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
-import { addBalls, addDirection, newSession, setGoal, switchClub, type Session } from '../src/session';
+import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, goalLabel, goalOutcome, journalRow, roundLine, MISS_LABEL, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
+import { addBalls, addDirection, beginRound, newSession, playShot, setGoal, switchClub, type Session } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m).getTime();
 
@@ -98,5 +98,17 @@ describe('the day\'s goal (v9)', () => {
     expect(goalOutcome({ count: 3, of: 25, value: 12, met: false })).toBe('12%, 못 미침');
     const s = setGoal({ ...addBalls(newSession(new Date(2026, 11, 4, 17, 0), '연습장', '7i', 'j'), 20, new Date(2026, 11, 4, 17, 30).getTime()), endedAt: new Date(2026, 11, 4, 18, 0).getTime() }, { kind: 'miss', club: '7i', target: 10 });
     expect(exportText(s).split('\n')[2]).toBe('> 오늘의 목표: 7번 아이언 실수 10% 이하 → 0%, 달성');
+  });
+});
+
+describe('the virtual holes in the journal copy (v10)', () => {
+  it('say the holes and shots played and how they went; nothing before the first shot', () => {
+    const day = (h: number, m = 0) => new Date(2026, 11, 4, h, m).getTime();
+    const begun = beginRound({ ...newSession(new Date(day(17)), '연습장', 'dr', 'j'), endedAt: day(18) }, [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+    expect(roundLine(null)).toBeNull();
+    expect(roundLine(begun.round)).toBeNull();
+    const s = playShot(playShot(begun, 'center', day(17, 10)), 'fat', day(17, 11));
+    expect(roundLine(s.round)).toBe('실전 1홀: 2샷 · 가운데 1 · 왼쪽 0 · 오른쪽 0 · 뒤땅 1');
+    expect(exportText(s).split('\n')).toContain('> 실전 1홀: 2샷 · 가운데 1 · 왼쪽 0 · 오른쪽 0 · 뒤땅 1');
   });
 });
