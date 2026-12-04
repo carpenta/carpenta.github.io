@@ -52,12 +52,12 @@ bunx playwright test -c playwright.webkit.config.ts --workers=1 # WebKit(iPhone 
 
 | 검사 | 명령 | 결과 (2026-12-04) |
 |---|---|---|
-| 단위 | `bun run test` | 120개 통과 (v6) |
+| 단위 | `bun run test` | 120개 통과 (v7) |
 | 타입·빌드 | `bun run build` | 통과 |
-| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 36개 통과 (v6) |
-| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 36개 통과 (v6) |
+| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 38개 통과 (v7) |
+| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 38개 통과 (v7) |
 
-e2e는 모든 테스트에서 콘솔 오류(CSP 위반 포함)를 실패로 셉니다. 360×640·375×553·390×844에서 가로 스크롤 없음, 도크·탭 버튼이 화면 안에 44px 이상, 입력칸 16px 이상을 잽니다. 13개 화면에서 디자인 체계(바탕·반지름·그림자·글자 크기 가짓수, 라임 판 없음, 빛은 링 하나)와 모든 글자의 실제 대비(칠한 그림 위에 막·유리를 얹은 색에서 4.5:1)를 잽니다. 실기기에서만 볼 수 있는 항목은 `docs/WEBKIT-QA.md`에 있습니다.
+e2e는 모든 테스트에서 콘솔 오류(CSP 위반 포함)를 실패로 셉니다. 360×640·375×553·390×844에서 가로 스크롤 없음(페이지와 스크롤하는 `#views` 모두, v7), 도크·탭 버튼이 화면 안에 44px 이상, 입력칸 16px 이상을 잽니다. 13개 화면에서 디자인 체계(바탕·반지름·그림자·글자 크기 가짓수, 라임 판 없음, 빛은 링 하나)와 모든 글자의 실제 대비(칠한 그림 위에 막·유리를 얹은 색에서 4.5:1)를 잽니다. 실기기에서만 볼 수 있는 항목은 `docs/WEBKIT-QA.md`에 있습니다.
 
 ## 배포
 
