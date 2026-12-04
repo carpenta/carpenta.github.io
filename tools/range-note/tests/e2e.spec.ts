@@ -93,7 +93,7 @@ test('counts balls by ten and one, checks directions, and keeps them over a relo
   await check(page, 'center');
   await check(page, 'left');
   await expect(count(page)).toHaveText('24');
-  await expect(page.locator('#total')).toHaveText('24구');
+  await expect(page.locator('#total')).toHaveText('24');
   await expect(page.locator('#blocks .dir .txt')).toHaveText('왼쪽 1 · 가운데 2 · 오른쪽 0');
   await page.reload();
   await expect(count(page)).toHaveText('24');
@@ -150,7 +150,7 @@ test('finishes with notes, keeps the cue, and copies the golf journal row', asyn
   await switchTo(page, '드라이버');
   for (let i = 0; i < 9; i++) await add10(page);
   for (const side of ['center', 'left', 'center', 'right', 'right', 'center', 'left', 'center', 'right', 'center'] as const) await check(page, side);
-  await expect(page.locator('#total')).toHaveText('300구');
+  await expect(page.locator('#total')).toHaveText('300');
 
   await page.getByRole('button', { name: '마치기' }).click();
   const sheet = page.locator('#finish-sheet');
@@ -367,3 +367,350 @@ for (const size of [{ width: 360, height: 640 }, { width: 375, height: 553 }, { 
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
   });
 }
+
+// ---------- v2: Fairway Note's glass (its v39–v54), measured as Fairway Note measures it ----------
+
+/**
+ * What one screen shows, by the system's measures (Fairway Note's styleInventory): background colours as sRGB bytes
+ * (anything see-through listed apart), radii per corner, shadows by shape, type sizes of text, controls filled with
+ * solid lime, and glows. An element wholly under an open modal dialog and not in it is covered, so it is not counted.
+ */
+function styleInventory() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const bytes = (c: string) => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
+  };
+  const probe = document.createElement('i');
+  probe.style.background = 'var(--lime)';
+  document.body.append(probe);
+  const limeKey = bytes(getComputedStyle(probe).backgroundColor).join(' ');
+  probe.remove();
+  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
+  const cover = modal?.getBoundingClientRect();
+  const seen = { background: new Map<string, string[]>(), radius: new Map<string, string[]>(), shadow: new Map<string, string[]>(), fontSize: new Map<string, string[]>() };
+  const add = (m: Map<string, string[]>, k: string, d: string) => m.set(k, [...(m.get(k) ?? []), d]);
+  const desc = (el: Element) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : '');
+  const limeOn: string[] = [];
+  const glows: string[] = [];
+  for (const control of document.querySelectorAll('button, a[href], [role="tab"], label')) {
+    const box = control.getBoundingClientRect();
+    if (!box.width || !box.height || !(control as HTMLElement).checkVisibility?.()) continue;
+    const parts = [getComputedStyle(control), getComputedStyle(control, '::before'), getComputedStyle(control, '::after')];
+    if (parts.some((s, k) => bytes(s.backgroundColor).join(' ') === limeKey && (k === 0 || parseFloat(s.width) * parseFloat(s.height) >= (box.width * box.height) / 2))) limeOn.push(desc(control));
+  }
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+    if (el.closest('[hidden], svg, dialog:not([open])')) continue;
+    if (modal && cover && !modal.contains(el) && r.left >= cover.left - 0.5 && r.right <= cover.right + 0.5 && r.top >= cover.top - 0.5 && r.bottom <= cover.bottom + 0.5) continue;
+    const d = desc(el);
+    if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) add(seen.fontSize, cs.fontSize, d);
+    if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
+      const [r8, g8, b8, a8] = bytes(cs.backgroundColor);
+      if (a8 > 0) add(seen.background, `rgb(${r8} ${g8} ${b8}${a8 < 255 ? ` / ${(a8 / 255).toFixed(2)}` : ''})`, d);
+    }
+    for (const corner of [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]) {
+      if (corner !== '0px') add(seen.radius, corner, d);
+    }
+    if (cs.boxShadow !== 'none') {
+      const shape = cs.boxShadow.replace(/(rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/g, 'c');
+      add(seen.shadow, shape, d);
+      if (/c 0px 0px (?!0px)\d+px/.test(shape)) glows.push(d);
+    }
+  }
+  const list = (m: Map<string, string[]>) => [...m.entries()].map(([v, l]) => `${v} (${[...new Set(l)].slice(0, 3).join(' ')})`);
+  return { background: list(seen.background), radius: list(seen.radius), shadow: list(seen.shadow), fontSize: list(seen.fontSize), limeOn: [...new Set(limeOn)], glows: [...new Set(glows)] };
+}
+
+/**
+ * Every visible word's contrast on what is really under it: the painted range (the lightest spot under the word, read
+ * from the canvas in 4px blocks, as the glass's blur would soften it), then each see-through layer above it (the veil,
+ * a panel's glass, a sheet's backdrop and glass, a control's tint), then the word's own colour. Text shadows are left
+ * out, so the check is stricter than the screen. Disabled controls are exempt (WCAG 1.4.3).
+ */
+function contrastFaults() {
+  const one = document.createElement('canvas');
+  one.width = 1;
+  one.height = 1;
+  const c1 = one.getContext('2d', { willReadFrequently: true })!;
+  const rgba = (c: string): number[] => {
+    c1.clearRect(0, 0, 1, 1);
+    c1.fillStyle = '#000';
+    c1.fillStyle = c;
+    c1.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = c1.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const ground = document.getElementById('ground') as HTMLCanvasElement;
+  const g = ground.getContext('2d')!;
+  // The distance boards' canvas, where it shows (a session's 연습), is laid over the range as the screen lays it.
+  const marks = document.getElementById('marks') as HTMLCanvasElement | null;
+  const m = marks?.checkVisibility() && marks.width === ground.width ? marks.getContext('2d')! : null;
+  const sx = ground.width / innerWidth;
+  const sy = ground.height / innerHeight;
+  const lightest = (r: DOMRect): number[] => {
+    const x = Math.max(0, Math.floor(r.left * sx));
+    const y = Math.max(0, Math.floor(r.top * sy));
+    const w = Math.max(1, Math.min(ground.width - x, Math.ceil(r.width * sx)));
+    const h = Math.max(1, Math.min(ground.height - y, Math.ceil(r.height * sy)));
+    const data = g.getImageData(x, y, w, h).data;
+    if (m) {
+      const top = m.getImageData(x, y, w, h).data;
+      for (let i = 0; i < data.length; i += 4) {
+        const a = top[i + 3] / 255;
+        for (let k = 0; k < 3; k++) data[i + k] = top[i + k] * a + data[i + k] * (1 - a);
+      }
+    }
+    const step = Math.max(1, Math.round(4 * sx));
+    let best = [0, 0, 0, 1];
+    let bestL = -1;
+    for (let by = 0; by < h; by += step) {
+      for (let bx = 0; bx < w; bx += step) {
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let yy = by; yy < Math.min(h, by + step); yy++) {
+          for (let xx = bx; xx < Math.min(w, bx + step); xx++) {
+            const i = (yy * w + xx) * 4;
+            sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; n++;
+          }
+        }
+        const avg = [sum[0] / n, sum[1] / n, sum[2] / n, 1];
+        const l = lum(avg);
+        if (l > bestL) { bestL = l; best = avg; }
+      }
+    }
+    return best;
+  };
+  const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
+  const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
+  const faults: string[] = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight) continue;
+    if (!(el as HTMLElement).checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    if (el.closest('[hidden], svg, :disabled, dialog:not([open])')) continue;
+    if (modal && !modal.contains(el)) continue;
+    const layers: number[][] = [];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      const bg = rgba(cs.backgroundColor);
+      if (bg[3] > 0) layers.push(bg);
+      else if (cs.backgroundImage !== 'none' && firstStop(cs.backgroundImage)) layers.push(rgba(firstStop(cs.backgroundImage)!));
+      if (node === modal) {
+        layers.push(rgba(getComputedStyle(node, '::backdrop').backgroundColor));
+        break;
+      }
+    }
+    let under = lightest(r);
+    for (const layer of layers.reverse()) under = over(layer, under);
+    const cs = getComputedStyle(el);
+    const ink = over(rgba(cs.color), under);
+    const size = parseFloat(cs.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+    const min = large ? 3 : 4.5;
+    const got = ratio(ink, under);
+    if (got < min) faults.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}.${[...el.classList].join('.')} "${el.textContent!.trim().slice(0, 20)}" ${got.toFixed(2)}:1 < ${min}`);
+  }
+  return faults;
+}
+
+const DESIGN_SEED = () => {
+  const { iso } = today();
+  const month = iso.slice(0, 7);
+  const [y, m, d] = iso.split('-').map(Number);
+  const startedAt = new Date(y, m - 1, d, 10, 0).getTime();
+  return {
+    [SESSION]: { version: 1, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
+      blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5 }] },
+    [HISTORY]: [
+      done('b', `${month}-02`, [{ club: '7i', balls: 60, left: 6, center: 20, right: 8 }, { club: 'pw', balls: 40 }], { feel: '허리 뻐근함', stuck: '드라이버 슬라이스', next: '7번 아이언 정타 50개', cue: '어드레스 견고히 → 힘 빼기' }),
+      done('a', `${month}-01`, [{ club: '5i', balls: 50, left: 5, center: 15, right: 10 }]),
+    ],
+    [CUES]: [
+      { id: 'c1', title: '아이언 정타', steps: ['어드레스 견고히', '힘 빼기', '꼬임 만들기'], club: '7i', pinned: false, date: `${month}-02` },
+      { id: 'c2', title: '드라이버 리듬', steps: ['백스윙 천천히', '피니시까지 돌기'], club: '', pinned: true, date: `${month}-01` },
+    ],
+  };
+};
+
+/** The screens measured, in order, each reached from the one before it. */
+const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
+  ['시작', (page) => page.goto('/')],
+  ['연습 중', (page) => seed(page, DESIGN_SEED())],
+  ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
+  ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
+  ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
+  ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
+  ['상세', (page) => page.locator('#history-list .item').first().click()],
+  ['스윙 큐', async (page) => { await page.keyboard.press('Escape'); await tab(page, '스윙 큐').click(); }],
+  ['메뉴', (page) => page.getByRole('button', { name: '메뉴' }).click()],
+];
+
+/** Fairway Note v39–v46's glass: map glass (64%, 70% pressed), the sheets' glass (82%), and white tints of at most 24%. */
+const isGlass = (bg: string) => {
+  const m = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(bg);
+  if (!m) return false;
+  const [r, g, b, a] = m.slice(1).map(Number);
+  const near = (x: number, y: number) => Math.abs(x - y) <= 1;
+  return (near(r, 10) && near(g, 24) && near(b, 16) && (a === 0.64 || a === 0.7)) || (near(r, 13) && near(g, 28) && near(b, 20) && a === 0.82) || (r === 255 && g === 255 && b === 255 && a <= 0.24);
+};
+/** A shadow's layers: the glass drop, the 1px edges (lime or the panels' white hairline, inset or out), the ring's glow. */
+const SHADOW_LAYER = /^c (0px 6px 16px 0px|0px 0px 0px 1px( inset)?|0px 0px 10px 0px)$/;
+
+const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+for (const [width, height] of [[390, 844], [375, 553]] as const) {
+  test.describe(`Fairway Note's system on a ${width}×${height} phone (v2)`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: 2 });
+
+    test('every screen keeps to six opaque grounds and glass, four radii, the glass shadows, five type sizes, no lime slab and one glow', async ({ page }) => {
+      const over: string[] = [];
+      for (const [name, go] of DESIGN_SCREENS) {
+        await go(page);
+        await settle(page);
+        const found = await page.evaluate(styleInventory);
+        const limit = (what: string, values: string[], max: number) => {
+          if (values.length > max) over.push(`${name}: ${values.length} ${what} (≤ ${max}): ${values.join(' | ')}`);
+        };
+        limit('opaque backgrounds', found.background.filter((b) => !b.includes(' / ')), 6);
+        const odd = found.background.filter((b) => b.includes(' / ')).map((b) => b.replace(/ \(.*$/, '')).filter((b) => !isGlass(b));
+        if (odd.length) over.push(`${name}: see-through but not glass: ${odd.join(' | ')}`);
+        limit('radii', found.radius, 4);
+        const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['999px', '16px', '12px', '8px'].includes(r));
+        if (radii.length) over.push(`${name}: radii off the scale: ${radii.join(' | ')}`);
+        limit('shadows', found.shadow, 5);
+        const layers = found.shadow.map((s) => s.replace(/ \(.*$/, '')).flatMap((s) => s.split(/, (?=c )/)).filter((l) => !SHADOW_LAYER.test(l));
+        if (layers.length) over.push(`${name}: shadow layers off the system: ${layers.join(' | ')}`);
+        limit('type sizes', found.fontSize, 5);
+        if (found.limeOn.length) over.push(`${name}: lime slabs: ${found.limeOn.join(' ')}`);
+        // The ring's glow is the one glow: it shows on 연습, and through a short sheet's backdrop it still does.
+        const glowOk = name === '연습 중' ? JSON.stringify(found.glows) === '["div#ring.ring"]' : found.glows.every((g) => g === 'div#ring.ring');
+        if (!glowOk) over.push(`${name}: glows ${JSON.stringify(found.glows)}, only the ring's allowed`);
+      }
+      expect(over).toEqual([]);
+    });
+
+    test('every word on every screen reads at 4.5:1, large words at 3:1, on the painted range and the glass over it', async ({ page }) => {
+      const faults: string[] = [];
+      for (const [name, go] of DESIGN_SCREENS) {
+        await go(page);
+        await settle(page);
+        faults.push(...(await page.evaluate(contrastFaults)).map((f) => `${name}: ${f}`));
+      }
+      expect(faults).toEqual([]);
+    });
+  });
+}
+
+test('paints the range under every screen: a canvas the size of the screen, many colours, dark enough for white words', async ({ page }) => {
+  await page.goto('/');
+  const ground = page.locator('#ground');
+  await expect(ground).toHaveAttribute('aria-hidden', 'true');
+  await expect.poll(() => ground.evaluate((c: HTMLCanvasElement) => c.dataset.painted)).toBe('true');
+  const painted = await ground.evaluate((c: HTMLCanvasElement) => {
+    const r = c.getBoundingClientRect();
+    const g = c.getContext('2d')!;
+    const colours = new Set<string>();
+    let light = 0;
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 24; x++) {
+        const [cr, cg, cb] = g.getImageData(Math.floor(((x + 0.5) / 24) * c.width), Math.floor(((y + 0.5) / 24) * c.height), 1, 1).data;
+        colours.add(`${cr >> 3} ${cg >> 3} ${cb >> 3}`);
+        light += (0.2126 * cr + 0.7152 * cg + 0.0722 * cb) / 255;
+      }
+    }
+    return { left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width, colours: colours.size, mean: light / 576 };
+  });
+  // The whole screen: no gap at any edge (width and height are the canvas's less the screen's).
+  expect(painted).toMatchObject({ left: 0, top: 0, width: 0, height: 0, fixed: 'fixed' });
+  expect(painted.pixels).toBeGreaterThanOrEqual(1);
+  expect(painted.colours).toBeGreaterThan(40);
+  expect(painted.mean).toBeLessThan(0.3);
+});
+
+test('floats the counters and the island off the screen\'s edges, the ring centred on the screen', async ({ page }) => {
+  await seed(page, DESIGN_SEED());
+  const box = (selector: string) => page.locator(selector).evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, centre: r.left + r.width / 2 }; });
+  const island = await box('.tabbar');
+  expect(island.left).toBeGreaterThanOrEqual(12);
+  expect(island.right).toBeGreaterThanOrEqual(12);
+  expect(island.bottom).toBeGreaterThanOrEqual(8);
+  const dock = await box('#dock');
+  expect(dock.left).toBeGreaterThanOrEqual(12);
+  expect(dock.right).toBeGreaterThanOrEqual(12);
+  const half = await page.evaluate(() => innerWidth / 2);
+  expect(Math.abs((await box('#ring')).centre - half)).toBeLessThanOrEqual(1);
+});
+
+test('turns every glass solid and puts out the glow when the phone asks for more contrast (Fairway Note v51)', async ({ page }) => {
+  await page.emulateMedia({ contrast: 'more' });
+  await seed(page, DESIGN_SEED());
+  const looks = await page.evaluate(() => {
+    const of = (selector: string) => {
+      const cs = getComputedStyle(document.querySelector(selector)!);
+      return { image: cs.backgroundImage, colour: cs.backgroundColor, blur: cs.backdropFilter || cs.getPropertyValue('-webkit-backdrop-filter'), shadow: cs.boxShadow };
+    };
+    return { card: of('#blocks'), dock: of('#dock'), island: of('.tabbar'), pill: of('.today'), ring: of('#ring') };
+  });
+  for (const part of [looks.card, looks.dock, looks.island]) {
+    expect(part.image).toMatch(/^linear-gradient\(rgb\(\d+, \d+, \d+\), rgb\(\d+, \d+, \d+\)\)$/);
+    expect(part.blur).toBe('none');
+  }
+  expect(looks.pill.colour).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+  expect(looks.pill.blur).toBe('none');
+  // No layer with offsets of 0 and a blur: the lime edge and the drop stay, the glow is gone.
+  expect(looks.ring.shadow).not.toMatch(/\) 0px 0px [1-9]\d*px/);
+});
+
+test('shows the distance boards only where the range lies open: a session\'s 연습, not under the veil, and none half under a card', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const marks = page.locator('#marks');
+  await expect(page.locator('#app')).toHaveClass(/veiled/);
+  await expect(marks).toBeHidden();
+  await seed(page, DESIGN_SEED());
+  await expect(page.locator('#app')).not.toHaveClass(/veiled/);
+  await expect(marks).toBeVisible();
+  // The boards painted: where a pixel is opaque, it lies wholly above the day's pill and under the top bar.
+  const boards = () => marks.evaluate((c: HTMLCanvasElement) => {
+    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    const scale = c.width / innerWidth;
+    let solid = 0;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] !== 255) continue;
+      solid++;
+      const y = Math.floor((i - 3) / 4 / c.width) / scale;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    return { width: c.width / scale, solid, top, bottom, bar: document.querySelector('.top')!.getBoundingClientRect().bottom, pill: document.querySelector('.today')!.getBoundingClientRect().top };
+  });
+  await expect.poll(async () => (await boards()).solid).toBeGreaterThan(0);
+  const tall = await boards();
+  expect(tall.top).toBeGreaterThan(tall.bar);
+  expect(tall.bottom).toBeLessThan(tall.pill);
+  // A short phone leaves no open strip worth a board: none is painted to peek between the pill and a card.
+  await page.setViewportSize({ width: 375, height: 553 });
+  await expect.poll(async () => { const b = await boards(); return b.width === 375 && b.solid === 0; }).toBe(true);
+  await tab(page, '지난 연습').click();
+  await expect(page.locator('#app')).toHaveClass(/veiled/);
+  await expect(marks).toBeHidden();
+});
