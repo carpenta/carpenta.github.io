@@ -46,7 +46,7 @@ describe('the backup file with notes (v3)', () => {
   it('is version 2 now, and a file written before notes (version 1) still imports', () => {
     const data: BackupData = { history: [done('a', 1_000_000)], cues: [] };
     expect(JSON.parse(backupText(data, now)).version).toBe(2);
-    const older = JSON.stringify({ app: 'range-note', version: 1, history: data.history.map(({ notes: _notes, ...s }) => ({ ...s, version: 1, blocks: s.blocks.map(({ fat: _f, top: _t, shank: _s, ...b }) => b) })), cues: [] });
+    const older = JSON.stringify({ app: 'range-note', version: 1, history: data.history.map(({ notes: _notes, routine: _routine, ...s }) => ({ ...s, version: 1, blocks: s.blocks.map(({ fat: _f, top: _t, shank: _s, ...b }) => b) })), cues: [] });
     expect(parseBackup(older)).toEqual(data);
   });
 });

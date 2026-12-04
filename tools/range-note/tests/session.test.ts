@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBalls, addDirection, addMiss, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
-  parseHistory, parseSession, played, removeNote, setBalls, switchClub, totals, type Session,
+  nextStep, parseHistory, parseSession, played, removeNote, routineStep, setBalls, switchClub, totals, type Session,
 } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m);
@@ -136,7 +136,7 @@ describe('reading a stored session', () => {
   const good = (): Session => ({ ...addNote(addDirection(addBalls(start(), 10, 5), 'center', 6), 'feel', '편함', 7)!, feel: '편함' });
 
   it('reads a session written before notes and mishits (version 1) as one with none of either', () => {
-    const { notes: _notes, ...rest } = good();
+    const { notes: _notes, routine: _routine, ...rest } = good();
     const blocks = rest.blocks.map(({ fat: _f, top: _t, shank: _s, ...block }) => block);
     expect(parseSession({ ...rest, blocks, version: 1 })).toEqual({ ...good(), notes: [] });
     // A version 1 record never carried mishits, so one that claims them is refused.
@@ -207,7 +207,49 @@ describe('mishits (v4)', () => {
 
   it('read a block written before mishits (version 1) as one with none', () => {
     const v1 = { ...start(), version: 1, notes: undefined, blocks: [{ club: '7i', balls: 3, left: 1, center: 0, right: 0 }] };
-    const { notes: _drop, ...record } = v1;
+    const { notes: _drop, routine: _none, ...record } = v1;
     expect(parseSession(record)?.blocks).toEqual([{ club: '7i', balls: 3, left: 1, center: 0, right: 0, fat: 0, top: 0, shank: 0 }]);
+  });
+});
+
+describe('a routine (v5)', () => {
+  const routine = () => newSession(at(9, 0), '연습장', 'sw', 'r1', 'short-70');
+
+  it('starts on its first club at its first step', () => {
+    expect(routine().routine).toEqual({ id: 'short-70', step: 0 });
+    expect(current(routine()).club).toBe('sw');
+    expect(newSession(at(9, 0), '연습장', '7i', 'r2').routine).toBeNull();
+  });
+
+  it('counts a step by the balls hit with its club, done at its number', () => {
+    let s = addBalls(routine(), 10, 1);
+    expect(routineStep(s)).toMatchObject({ index: 0, count: 4, club: 'sw', balls: 10, target: 20, done: false });
+    s = addBalls(s, 10, 2);
+    expect(routineStep(s)?.done).toBe(true);
+  });
+
+  it('moves on to the next step and its club, and past the last one is over', () => {
+    let s = nextStep(addBalls(routine(), 20, 1));
+    expect(s.routine).toEqual({ id: 'short-70', step: 1 });
+    expect(current(s).club).toBe('aw');
+    for (let i = 0; i < 3; i++) s = nextStep(addBalls(s, 20, 2 + i));
+    expect(s.routine).toEqual({ id: 'short-70', step: 4 });
+    expect(routineStep(s)).toBeNull();
+    expect(nextStep(s)).toBe(s);
+  });
+
+  it('reads its routine back, keeps one only a later version knows, and refuses a step past the end of one it knows', () => {
+    const s = routine();
+    expect(parseSession(JSON.parse(JSON.stringify(s)))?.routine).toEqual({ id: 'short-70', step: 0 });
+    // A preset this version does not have: the session stays readable, and no screen follows the routine.
+    const later = parseSession({ ...s, routine: { id: 'putting-50', step: 2 } });
+    expect(later?.routine).toEqual({ id: 'putting-50', step: 2 });
+    expect(routineStep(later!)).toBeNull();
+    expect(nextStep(later!)).toBe(later);
+    expect(parseSession({ ...s, routine: { id: 'short-70', step: 5 } })).toBeNull();
+    expect(parseSession({ ...s, routine: { id: 'short-70', step: -1 } })).toBeNull();
+    expect(parseSession({ ...s, routine: { id: 'short-70', step: 1.5 } })).toBeNull();
+    expect(parseSession({ ...s, routine: { id: '', step: 0 } })).toBeNull();
+    expect(parseSession({ ...s, routine: undefined })).toBeNull();
   });
 });

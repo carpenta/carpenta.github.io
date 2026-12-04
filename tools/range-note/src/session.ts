@@ -1,5 +1,6 @@
 // The practice session: pure data and the changes a tap makes. No DOM and no storage.
 import { isClub, type ClubId } from './clubs';
+import { findRoutine } from './routines';
 
 export type Direction = 'left' | 'center' | 'right';
 export const DIRECTIONS: readonly Direction[] = ['left', 'center', 'right'];
@@ -58,6 +59,8 @@ export interface Session {
   stuck: string;
   next: string;
   cue: string;
+  /** The preset routine being followed (v5) and its step, the steps' length once it is over; null for free practice. */
+  routine: { id: string; step: number } | null;
   /** Written while practising, in the order written. */
   notes: Note[];
 }
@@ -78,7 +81,7 @@ export const clean = (text: string, max: number): string => text.replace(/\s+/g,
 export const cleanNote = (text: string): string =>
   text.replace(/\r\n?/g, '\n').split('\n').map((line) => line.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, NOTE_MAX);
 
-export function newSession(now: Date, place: string, club: ClubId, id: string): Session {
+export function newSession(now: Date, place: string, club: ClubId, id: string, routineId?: string): Session {
   return {
     version: 2,
     id,
@@ -93,6 +96,7 @@ export function newSession(now: Date, place: string, club: ClubId, id: string): 
     next: '',
     cue: '',
     notes: [],
+    routine: routineId && findRoutine(routineId) ? { id: routineId, step: 0 } : null,
   };
 }
 
@@ -190,6 +194,37 @@ export function totals(blocks: readonly Block[]): Totals {
   return sum;
 }
 
+/** Where a routine stands (v5): its step, the club and number of balls it asks for, and how many have been hit. */
+export interface StepState {
+  index: number;
+  count: number;
+  club: ClubId;
+  target: number;
+  balls: number;
+  focus: string;
+  done: boolean;
+}
+
+/** The routine's current step, counted by the balls hit with its club in the club in hand's block; null once over. */
+export function routineStep(session: Session): StepState | null {
+  const routine = session.routine ? findRoutine(session.routine.id) : null;
+  const step = routine && session.routine ? routine.steps[session.routine.step] : undefined;
+  if (!routine || !session.routine || !step) return null;
+  const block = current(session);
+  const balls = block.club === step.club ? block.balls : 0;
+  return { index: session.routine.step, count: routine.steps.length, club: step.club, target: step.balls, balls, focus: step.focus, done: balls >= step.balls };
+}
+
+/** Moves on to the routine's next step and takes up its club; past the last step the routine is over. */
+export function nextStep(session: Session): Session {
+  const routine = session.routine ? findRoutine(session.routine.id) : null;
+  if (!routine || !session.routine || session.routine.step >= routine.steps.length) return session;
+  const step = session.routine.step + 1;
+  const moved: Session = { ...session, routine: { id: routine.id, step } };
+  const next = routine.steps[step];
+  return next ? switchClub(moved, next.club) : moved;
+}
+
 /** Blocks with balls, the ones that count and are copied. */
 export const played = (session: Session): Block[] => session.blocks.filter((block) => block.balls > 0);
 
@@ -254,6 +289,8 @@ export function parseSession(value: unknown): Session | null {
   for (const key of ['feel', 'stuck', 'next', 'cue'] as const) if (!isText(s[key], NOTE_MAX)) return null;
   const notes = parseNotes(s);
   if (!notes) return null;
+  const routine = parseRoutine(s);
+  if (routine === undefined) return null;
   return {
     version: 2,
     id: s.id,
@@ -268,7 +305,24 @@ export function parseSession(value: unknown): Session | null {
     next: s.next as string,
     cue: s.cue as string,
     notes,
+    routine,
   };
+}
+
+/**
+ * A version 2 record's routine (null for free practice), or undefined when unreadable; a version 1 record has none. A
+ * routine this version does not know, a later one's preset, is kept as it is and followed by none of the screens, so a
+ * past session never becomes unreadable for a preset renamed or taken away; one it knows may not be past its end.
+ */
+function parseRoutine(s: Record<string, unknown>): Session['routine'] | undefined {
+  if (s.version === 1) return 'routine' in s ? undefined : null;
+  if (s.routine === null) return null;
+  if (!s.routine || typeof s.routine !== 'object') return undefined;
+  const r = s.routine as Record<string, unknown>;
+  if (!isText(r.id, 64) || !r.id || !Number.isInteger(r.step) || (r.step as number) < 0) return undefined;
+  const known = findRoutine(r.id);
+  if (known && (r.step as number) > known.steps.length) return undefined;
+  return { id: r.id, step: r.step as number };
 }
 
 /** Past sessions: every one finished, ids unique. One bad entry makes the list unreadable, so nothing is dropped quietly. */

@@ -9,9 +9,10 @@ import { $, h, setText } from './dom';
 import { icon } from './icons';
 import { ballsLabel, clock, durationLabel, exportText, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
+import { findRoutine, ROUTINES } from './routines';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
-  parseHistory, parseSession, PLACE_MAX, played, removeNote, setBalls, switchClub, totals, type Block, type Note,
+  nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, switchClub, totals, type Block, type Note,
   type NoteKind, type Session,
 } from './session';
 import { clubTotals, monthOf, monthSummary } from './stats';
@@ -37,6 +38,8 @@ let undo: Session[] = [];
 let persistAsked = false;
 let detailId: string | null = null;
 let editingCue: string | null = null;
+/** The routine step (the session's id and the step) whose note was last asked for, so a step asks once (v5). */
+let promptedStep = '';
 
 function newId(): string {
   try {
@@ -93,6 +96,7 @@ function setSession(next: Session | null, undoable = true): void {
   session = next;
   save(KEYS.session, session);
   render();
+  askStep();
 }
 
 // ---------- Small parts ----------
@@ -310,6 +314,8 @@ function renderPractice(): void {
       h('p', { class: 'stat-n' }, h('b', {}, String(Math.max(1, played(s).length))), h('span', {}, '클럽')),
       h('div', { class: 'ring', id: 'ring' }, h('b', { id: 'total', ...(sum.balls >= 1000 ? { class: 'long' } : {}) }, String(sum.balls)), h('span', {}, '오늘 친 공')),
       h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
+    const strip = routineStrip(s);
+    if (strip) nodes.push(strip);
     const cue = cueFor(cues, current(s).club);
     if (cue) nodes.push(cueCard(cue));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
@@ -340,7 +346,10 @@ function renderPractice(): void {
       h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만'),
       h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
     const pinned = cueFor(cues, null);
-    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null,
+    // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
+    const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, `프리셋 ${ROUTINES.length}개`));
+    routines.addEventListener('click', openRoutines);
+    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null, routines,
       h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
   }
   root.classList.toggle('start', !session);
@@ -440,7 +449,7 @@ function cueItem(cue: Cue): HTMLElement {
 
 // ---------- Starting and counting ----------
 
-function start(club: ClubId): void {
+function start(club: ClubId, routineId?: string): void {
   const typed = document.getElementById('place-input') as HTMLInputElement | null;
   const place = clean(typed?.value ?? '', PLACE_MAX) || DEFAULT_PLACE;
   if (place !== prefs.place) {
@@ -448,7 +457,7 @@ function start(club: ClubId): void {
     save(KEYS.prefs, prefs);
   }
   undo = [];
-  setSession(newSession(new Date(), place, club, newId()), false);
+  setSession(newSession(new Date(), place, club, newId(), routineId), false);
 }
 
 const counter = (change: (s: Session, now: number) => Session) => () => {
@@ -463,11 +472,12 @@ for (const miss of MISSES) $(`miss-${miss}`).addEventListener('click', counter((
 $('undo-btn').addEventListener('click', () => {
   const previous = undo.pop();
   if (!previous || !session) return;
-  // 되돌리기 takes back counts and club changes only: notes and the finish sheet's words written since stay (v3; until
-  // then the whole earlier session came back, and words typed after the count went with it).
-  session = { ...session, blocks: previous.blocks, lastBallAt: previous.lastBallAt };
+  // 되돌리기 takes back counts, club changes and a routine's moves only: notes and the finish sheet's words written since
+  // stay (v3; until then the whole earlier session came back, and words typed after the count went with it).
+  session = { ...session, blocks: previous.blocks, lastBallAt: previous.lastBallAt, routine: previous.routine };
   save(KEYS.session, session);
   render();
+  askStep();
 });
 
 // ---------- Notes while practising (v3) ----------
@@ -504,6 +514,125 @@ function saveNote(): void {
 }
 
 $('note-save').addEventListener('click', saveNote);
+
+// ---------- Routines (v5) ----------
+
+/** The routines as a treadmill offers its programs: each with its balls, its steps and what it is for. */
+function openRoutines(): void {
+  $('routine-list').replaceChildren(...ROUTINES.map((routine) => {
+    const pick = h('button', { class: 'routine', type: 'button' },
+      h('span', { class: 'routine-top' }, h('b', { class: 'name' }, routine.title), h('span', { class: 'meta' }, `${routine.steps.length}단계`)),
+      // Each step a piece that never breaks, its arrow leading it, so a wrapped line starts with → as the cue strip's do.
+      h('span', { class: 'line' }, ...routine.steps.flatMap((step, i) => [...(i ? [' '] : []), h('span', {}, `${i ? '→ ' : ''}${clubName(step.club)} ${step.balls}`)])),
+      h('span', { class: 'summary' }, routine.summary));
+    pick.addEventListener('click', () => {
+      closeSheet('routine-sheet');
+      start(routine.steps[0].club, routine.id);
+    });
+    return h('li', {}, pick);
+  }));
+  openSheet('routine-sheet');
+}
+
+/**
+ * Where a routine stands, over the cue: its title and step with 다음 단계, the club and the count it asks for with what
+ * to work on, and its steps as a treadmill draws its program, each as long as its balls, the one under way filling.
+ */
+function routineStrip(s: Session): HTMLElement | null {
+  const routine = s.routine ? findRoutine(s.routine.id) : null;
+  if (!routine || !s.routine) return null;
+  const at = s.routine.step;
+  const step = routineStep(s);
+  const bar = h('ol', { class: 'routine-bar', 'aria-hidden': 'true' }, ...routine.steps.map((x, i) => {
+    const part = h('li', i < at ? { class: 'done' } : i === at ? { class: 'now' } : {});
+    part.style.flexGrow = String(x.balls);
+    if (i === at && step) {
+      const fill = h('i', {});
+      fill.style.width = `${Math.min(100, (step.balls / step.target) * 100)}%`;
+      part.append(fill);
+    }
+    return part;
+  }));
+  const head = h('div', { class: 'routine-head' }, icon('routine', 'pill'), h('p', { class: 'title' }, routine.title),
+    h('span', { class: 'tag' }, step ? `${step.index + 1}/${step.count}` : '끝'));
+  if (step) {
+    const next = h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'dialog' }, '다음 단계');
+    next.addEventListener('click', openStep);
+    head.append(next);
+  }
+  const line = step
+    ? h('p', { class: 'routine-step' }, h('b', {}, `${clubName(step.club)} ${step.balls}/${step.target}구`), h('span', {}, step.focus))
+    : h('p', { class: 'routine-step' }, h('span', {}, '루틴을 다 쳤어요. 마치기로 오늘 연습을 저장하세요.'));
+  return h('section', { class: 'routine-now', id: 'routine-now', 'aria-label': '연습 루틴' }, head, line, bar);
+}
+
+let stepKind: NoteKind = 'feel';
+
+function setStepKind(kind: NoteKind): void {
+  stepKind = kind;
+  $('step-feel').setAttribute('aria-pressed', String(kind === 'feel'));
+  $('step-fix').setAttribute('aria-pressed', String(kind === 'fix'));
+  $<HTMLTextAreaElement>('step-text').placeholder = NOTE_EXAMPLE[kind];
+}
+
+/** A step's end, at its number or by 다음 단계: a note on the club that ended, then the next club (after the last, 마치기). */
+function openStep(): void {
+  const s = session;
+  const step = s ? routineStep(s) : null;
+  const routine = s?.routine ? findRoutine(s.routine.id) : null;
+  if (!s || !step || !routine) return;
+  promptedStep = `${s.id}:${step.index}`;
+  const name = clubName(step.club);
+  const next = routine.steps[step.index + 1];
+  setText($('step-title'), step.done ? `${name} ${step.balls}구 끝` : `${name} ${step.balls}/${step.target}구에서 넘어가기`);
+  setText($('step-hint'), `이번 목표 · ${step.focus}`);
+  setText($('step-next'), next ? `다음 · ${clubName(next.club)} ${next.balls}구, ${next.focus}` : '마지막 클럽이에요. 이어서 오늘 연습을 마쳐요.');
+  setText($('step-skip'), next ? '메모 없이 다음' : '메모 없이 마치기');
+  setText($('step-save'), next ? '저장하고 다음' : '저장하고 마치기');
+  $<HTMLTextAreaElement>('step-text').value = '';
+  setStepKind('feel');
+  $('step-error').hidden = true;
+  openSheet('step-sheet');
+}
+
+/** After a change: a step that has just reached its number asks for its note, once; one taken back below it may again. */
+function askStep(): void {
+  const step = session ? routineStep(session) : null;
+  const key = session && step ? `${session.id}:${step.index}` : '';
+  if (!step?.done) {
+    if (key && promptedStep === key) promptedStep = '';
+    return;
+  }
+  if (promptedStep !== key && !document.querySelector('dialog[open]')) openStep();
+}
+
+/** Ends the step: the note when one was written, then the next club; after the last step, the finish sheet. */
+function endStep(withNote: boolean): void {
+  if (!session) return;
+  let s = session;
+  const text = $<HTMLTextAreaElement>('step-text').value;
+  const noted = withNote && text.trim() !== '';
+  if (noted) {
+    const next = addNote(s, stepKind, text, Date.now());
+    if (!next) {
+      setText($('step-error'), `메모는 한 연습에 ${NOTES_MAX}개까지 남길 수 있어요. 메모 없이 넘어가 주세요.`);
+      $('step-error').hidden = false;
+      return;
+    }
+    s = next;
+  }
+  closeSheet('step-sheet');
+  // Moving on is undone as a club change is: 되돌리기 brings back the step and its club, and the note stays (v3).
+  const moved = nextStep(s);
+  setSession(moved);
+  if (!routineStep(moved)) openFinish();
+  else if (noted) toast(`${NOTE_LABEL[stepKind]}을 남겼어요.`);
+}
+
+$('step-feel').addEventListener('click', () => setStepKind('feel'));
+$('step-fix').addEventListener('click', () => setStepKind('fix'));
+$('step-save').addEventListener('click', () => endStep(true));
+$('step-skip').addEventListener('click', () => endStep(false));
 
 $('club-btn').addEventListener('click', async () => {
   if (!session) return;

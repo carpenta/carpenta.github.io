@@ -386,6 +386,55 @@ body.scrolled #marks { opacity: 0; }
 .note-top .icon-btn { margin: -10px -12px -10px 0; }
 .note-text { font-size: var(--t-m); white-space: pre-line; }
 
+/* ---------- A routine (v5): where it stands over the range, as a treadmill shows its program ---------- */
+.routine-now {
+  display: grid;
+  gap: 8px;
+  padding: 10px var(--m) 12px;
+  border-radius: var(--r-ctl);
+  background: var(--map-glass);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.routine-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--on-glass-soft); }
+.routine-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--on-glass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-head .btn { margin: -4px 0; }
+.routine-step { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; font-size: var(--t-m); line-height: 1.4; }
+.routine-step b { font-weight: var(--w-value); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.routine-step span { color: var(--on-glass-soft); }
+/* The program: a segment a step, as long as its balls; the ones done filled, the one under way filling, its edge lime. */
+.routine-bar { display: flex; gap: 4px; }
+.routine-bar li { flex: 1 1 0; min-width: 6px; height: 6px; border-radius: var(--r-ctl); background: var(--track); overflow: hidden; }
+.routine-bar li.done { background: var(--data); }
+.routine-bar li.now { box-shadow: var(--chosen-edge); }
+.routine-bar li i { display: block; height: 100%; background: var(--data); }
+/* 루틴으로 시작 on the start screen, in the cards' deep glass; the presets in its sheet, each a button. */
+.routine-open {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 var(--m);
+  background: var(--deep-glass);
+  -webkit-backdrop-filter: var(--deep-blur);
+  backdrop-filter: var(--deep-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.routine-open .name { flex: 1; text-align: left; }
+.routine-open .meta { font-size: var(--t-s); color: var(--on-glass-soft); }
+.routine-list { display: grid; gap: 8px; }
+.routine { display: grid; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; border-radius: var(--r-ctl); background: var(--fill); color: var(--on-glass); transition: background-color 120ms ease; }
+.routine:active { background: var(--fill-press); }
+.routine-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.routine .name { font-size: var(--t-l); font-weight: var(--w-value); }
+.routine .meta { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.routine .line { font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.4; }
+.routine .line span { white-space: nowrap; }
+.routine .summary { font-size: var(--t-s); color: var(--on-glass-soft); }
+/* A step's end: 느낀 점 or 고칠 점 as two buttons, the one chosen pressed; the next club under the note. */
+.kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kind .btn { min-height: 44px; font-size: var(--t-m); }
+.step-next { font-size: var(--t-m); font-weight: var(--w-label); }
+
 /* ---------- 지난 연습 ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stats div { display: grid; gap: 2px; min-width: 0; }
