@@ -14,6 +14,8 @@ CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1
 | 날짜 | 결과 |
 |---|---|
 | 2026-12-04 | 18개 통과 (Chromium 18개도 통과) |
+| 2026-12-04 (v9) | 41개 통과 (Chromium 41개도 통과) — 오늘의 목표 흐름, 클럽별 추이, 목표 시트 디자인 검사, 목표 띠 정렬 포함 |
+| 2026-12-04 (v8) | 39개 통과 (Chromium 39개도 통과) — 내 루틴 만들기 한 흐름(만들기 · 같은 클럽 연달아 · 새로고침 · 고치기 · 지우기), 편집 시트 디자인 검사 포함 |
 | 2026-12-04 (v7) | 38개 통과 (Chromium 38개도 통과) — 페이지 · `#views` · 열린 시트가 13개 화면에서 옆으로 넘치지 않는지 잼 |
 | 2026-12-04 (v6) | 36개 통과 (Chromium 36개도 통과) — 로우포인트 루틴(띠의 드릴, 클럽 끝 메모 예시) 포함 |
 | 2026-12-04 (v5) | 35개 통과 (Chromium 35개도 통과) — 프리셋 루틴 한 흐름(메모, 되돌리기, 일찍 넘기기, 마지막에 마치기), 디자인 검사에 루틴 세 화면 포함 |
@@ -23,6 +25,8 @@ CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1
 
 ## 찾은 것
 
+- **시트 자체의 포커스 테두리(v8).** WebKit은 글을 입력한 뒤 열린 시트(`dialog`)에 포커스를 주어, `:focus-visible`의 라임 테두리가 시트 둘레에 그려졌습니다. Chromium에서는 생기지 않습니다. `dialog:focus-visible { outline: none; }`으로 시트 자체에만 테두리를 그리지 않고, 안의 컨트롤은 그대로 둡니다.
+- **유리의 흐림은 Playwright WebKit에 없음.** macOS용 Playwright WebKit은 `backdrop-filter`를 그리지 않아, 스크린샷에서 시트 뒤 글자가 비쳐 보입니다. Chromium에서는 흐리게 가려집니다. 실제 iPhone에서 확인할 항목입니다(아래 표).
 - **너비 없는 `<input>`이 줄을 넓힘(v7).** WebKit은 너비가 없는 텍스트 칸의 기본 너비(기본 20자, 이 글꼴로 328px)를 flex 줄의 최소 너비에 넣습니다. `min-width: 0`이 있어도 그렇습니다. 그래서 시작 화면이 430px로 늘었고, 430px보다 좁은 폰에서 `#views` 안이 옆으로 밀렸습니다. Chromium에서는 생기지 않습니다. 칸에 `width: 0`(또는 `width: 100%`)을 줍니다. 문서 폭만 재면 안 보이므로, 스크롤하는 `#views`와 열린 시트의 폭까지 잽니다.
 - **`<select>` 하나마다 CSP 오류.** `style-src 'self'` 아래에서 Playwright의 WebKit(macOS 빌드)은 페이지의 `<select>`마다 "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive"를 콘솔에 한 번씩 남깁니다. `<input type="time">`·`number`·`date`·`checkbox`·`file`, `<dialog>`는 남기지 않습니다(2026-12-04, 빈 페이지에 하나씩 넣어 확인). 처음에는 시트 두 곳의 클럽 선택이 `<select>`여서 모든 테스트가 열 때마다 오류 2개로 실패했습니다. 클럽 고르기 시트를 다른 시트 위에 여는 버튼으로 바꿨고, `tests/ui-rules.test.ts`가 `<select`를 막습니다. 실제 iPhone에서 같은 오류가 나는지는 아래 실기기 표에서 봅니다.
 

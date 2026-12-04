@@ -93,9 +93,84 @@ export const ROUTINES: readonly Routine[] = [
   },
 ];
 
-export const findRoutine = (id: string): Routine | null => ROUTINES.find((routine) => routine.id === id) ?? null;
+/** The routines made on this phone (v8), looked up with the presets: the page sets them as it reads or changes them. */
+let mine: readonly Routine[] = [];
+export function setMyRoutines(list: readonly Routine[]): void {
+  mine = list;
+}
+
+export const findRoutine = (id: string): Routine | null => ROUTINES.find((routine) => routine.id === id) ?? mine.find((routine) => routine.id === id) ?? null;
 
 export const routineBalls = (routine: Routine): number => routine.steps.reduce((sum, step) => sum + step.balls, 0);
 
 /** A step names a club, a whole number of balls above zero and something to work on. */
 export const isRoutineStep = (step: RoutineStep): boolean => isClub(step.club) && Number.isInteger(step.balls) && step.balls > 0 && step.focus.length > 0;
+
+// ---------- Routines made on the phone (v8) ----------
+
+/** What a routine made on the phone may hold: 20 of them, a name of 30 characters, 12 steps of 1 to 100 balls, and a
+ * line of 40 characters on what to work on, which may be left empty. */
+export const MY_ROUTINES_MAX = 20;
+export const ROUTINE_TITLE_MAX = 30;
+export const STEPS_MAX = 12;
+export const STEP_BALLS_MAX = 100;
+export const FOCUS_MAX = 40;
+
+/** A routine made on the phone, not a preset: its id starts with my-. */
+export const isMyRoutine = (id: string): boolean => id.startsWith('my-');
+
+const fold = (text: string, max: number): string => text.replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** A step as the editor holds it: the club, the balls as typed, and what to work on. */
+export interface StepDraft {
+  club: ClubId;
+  balls: string;
+  focus: string;
+}
+
+export type Built = { ok: true; routine: Routine } | { ok: false; error: string };
+
+/** The editor's words as a routine, or what is wrong with them, said for the step it is in. */
+export function buildRoutine(id: string, title: string, drafts: readonly StepDraft[]): Built {
+  const name = fold(title, ROUTINE_TITLE_MAX);
+  if (!name) return { ok: false, error: '이름을 적어 주세요.' };
+  if (drafts.length === 0) return { ok: false, error: '단계를 하나 이상 더해 주세요.' };
+  if (drafts.length > STEPS_MAX) return { ok: false, error: `단계는 ${STEPS_MAX}개까지 둘 수 있어요.` };
+  const steps: RoutineStep[] = [];
+  for (const [i, draft] of drafts.entries()) {
+    const typed = draft.balls.trim();
+    const balls = Number(typed);
+    if (!/^\d{1,3}$/.test(typed) || balls < 1 || balls > STEP_BALLS_MAX) return { ok: false, error: `${i + 1}단계 공은 1부터 ${STEP_BALLS_MAX} 사이로 적어 주세요.` };
+    steps.push({ club: draft.club, balls, focus: fold(draft.focus, FOCUS_MAX) });
+  }
+  return { ok: true, routine: { id, title: name, summary: '', steps } };
+}
+
+function parseMyStep(value: unknown): RoutineStep | null {
+  if (!value || typeof value !== 'object') return null;
+  const s = value as Record<string, unknown>;
+  if (!isClub(s.club) || !Number.isInteger(s.balls) || (s.balls as number) < 1 || (s.balls as number) > STEP_BALLS_MAX) return null;
+  if (typeof s.focus !== 'string' || s.focus.length > FOCUS_MAX) return null;
+  return { club: s.club, balls: s.balls as number, focus: s.focus };
+}
+
+/** A routine made on the phone as kept: an id of its own, a name, and 1 to 12 readable steps. */
+export function parseMyRoutine(value: unknown): Routine | null {
+  if (!value || typeof value !== 'object') return null;
+  const r = value as Record<string, unknown>;
+  if (typeof r.id !== 'string' || !/^my-[\w-]{1,64}$/.test(r.id)) return null;
+  if (typeof r.title !== 'string' || !r.title.trim() || r.title.length > ROUTINE_TITLE_MAX) return null;
+  if (!Array.isArray(r.steps) || r.steps.length === 0 || r.steps.length > STEPS_MAX) return null;
+  const steps = r.steps.map(parseMyStep);
+  if (steps.some((step) => step === null)) return null;
+  return { id: r.id, title: r.title, summary: '', steps: steps as RoutineStep[] };
+}
+
+/** The routines made on the phone: every one readable, ids unique, at most 20. One bad entry makes the list unreadable. */
+export function parseMyRoutines(value: unknown): Routine[] | null {
+  if (!Array.isArray(value) || value.length > MY_ROUTINES_MAX) return null;
+  const list = value.map(parseMyRoutine);
+  if (list.some((routine) => routine === null)) return null;
+  if (new Set(list.map((routine) => routine!.id)).size !== list.length) return null;
+  return list as Routine[];
+}

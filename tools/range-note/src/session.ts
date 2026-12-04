@@ -61,6 +61,8 @@ export interface Session {
   cue: string;
   /** The preset routine being followed (v5) and its step, the steps' length once it is over; null for free practice. */
   routine: { id: string; step: number } | null;
+  /** The one goal set for the session (v9), or null. */
+  goal: Goal | null;
   /** Written while practising, in the order written. */
   notes: Note[];
 }
@@ -97,6 +99,7 @@ export function newSession(now: Date, place: string, club: ClubId, id: string, r
     cue: '',
     notes: [],
     routine: routineId && findRoutine(routineId) ? { id: routineId, step: 0 } : null,
+    goal: null,
   };
 }
 
@@ -222,7 +225,11 @@ export function nextStep(session: Session): Session {
   const step = session.routine.step + 1;
   const moved: Session = { ...session, routine: { id: routine.id, step } };
   const next = routine.steps[step];
-  return next ? switchClub(moved, next.club) : moved;
+  if (!next) return moved;
+  // A step on the club already in hand starts a row of its own (v8), so its balls count from none: a routine made on
+  // the phone may ask for one club twice in a row.
+  const block = current(moved);
+  return block.club === next.club && block.balls > 0 ? { ...moved, blocks: [...moved.blocks, emptyBlock(next.club)] } : switchClub(moved, next.club);
 }
 
 /** Blocks with balls, the ones that count and are copied. */
@@ -291,6 +298,8 @@ export function parseSession(value: unknown): Session | null {
   if (!notes) return null;
   const routine = parseRoutine(s);
   if (routine === undefined) return null;
+  const goal = parseGoal(s);
+  if (goal === undefined) return null;
   return {
     version: 2,
     id: s.id,
@@ -306,6 +315,7 @@ export function parseSession(value: unknown): Session | null {
     cue: s.cue as string,
     notes,
     routine,
+    goal,
   };
 }
 
@@ -333,4 +343,59 @@ export function parseHistory(value: unknown): Session[] | null {
   const ids = new Set(list.map((s) => s!.id));
   if (ids.size !== list.length) return null;
   return list as Session[];
+}
+
+// ---------- A goal for the session (v9) ----------
+
+/** Fewer mishits (뒤땅, 탑볼 and 생크 per ball), or more to the middle (of the balls whose direction was checked). */
+export type GoalKind = 'miss' | 'center';
+
+/** One goal for a session: what to measure, for one club or every club (''), and the percentage to reach. */
+export interface Goal {
+  kind: GoalKind;
+  club: ClubId | '';
+  target: number;
+}
+
+/** Sets the session's goal, or takes it away (null). */
+export const setGoal = (session: Session, goal: Goal | null): Session => ({ ...session, goal });
+
+export interface GoalResult {
+  /** The balls that count (the mishits, or the balls to the middle) and what they are counted out of. */
+  count: number;
+  of: number;
+  /** The percentage, rounded, and whether it meets the goal; both null before there is anything to count. */
+  value: number | null;
+  met: boolean | null;
+}
+
+/** Where a goal stands on these blocks: mishits per ball at most the target, or the middle's share of the checked balls
+ * at least the target, for the goal's club or for every club. */
+export function goalResult(blocks: readonly Block[], goal: Goal): GoalResult {
+  let count = 0;
+  let of = 0;
+  for (const block of blocks) {
+    if (goal.club && block.club !== goal.club) continue;
+    if (goal.kind === 'miss') {
+      count += block.fat + block.top + block.shank;
+      of += block.balls;
+    } else {
+      count += block.center;
+      of += block.left + block.center + block.right;
+    }
+  }
+  if (of === 0) return { count, of, value: null, met: null };
+  const value = Math.round((count / of) * 100);
+  return { count, of, value, met: goal.kind === 'miss' ? value <= goal.target : value >= goal.target };
+}
+
+/** A record's goal: none in a version 1 record, and none in a version 2 record written before goals (v3 to v8). */
+function parseGoal(s: Record<string, unknown>): Goal | null | undefined {
+  if (s.version === 1) return 'goal' in s ? undefined : null;
+  if (s.goal === undefined || s.goal === null) return null;
+  if (typeof s.goal !== 'object') return undefined;
+  const g = s.goal as Record<string, unknown>;
+  if ((g.kind !== 'miss' && g.kind !== 'center') || !(g.club === '' || isClub(g.club))) return undefined;
+  if (!Number.isInteger(g.target) || (g.target as number) < 0 || (g.target as number) > 100) return undefined;
+  return { kind: g.kind, club: g.club as ClubId | '', target: g.target as number };
 }

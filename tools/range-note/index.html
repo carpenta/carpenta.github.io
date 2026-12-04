@@ -109,6 +109,7 @@
       <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="title" id="finish-summary"></p>
+        <p class="hint" id="finish-goal" hidden></p>
         <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
@@ -179,8 +180,50 @@
       <header class="sheet-head"><h2 id="routine-sheet-title">연습 루틴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="hint">고르면 첫 클럽부터 시작해요. 클럽마다 정한 공을 다 치면 그 클럽 메모를 남기고 다음 클럽으로 넘어가요.</p>
-        <ol class="routine-list" id="routine-list"></ol>
+        <button class="btn" id="routine-new" type="button" aria-haspopup="dialog"><svg data-icon="plus" data-size="ctl"></svg><span>내 루틴 만들기</span></button>
+        <section class="routine-group" id="my-routines" aria-labelledby="my-routines-title" hidden><h3 class="label" id="my-routines-title">내 루틴</h3><ol class="routine-list" id="my-routine-list"></ol></section>
+        <section class="routine-group" aria-labelledby="presets-title"><h3 class="label" id="presets-title">프리셋</h3><ol class="routine-list" id="routine-list"></ol></section>
       </div>
+    </dialog>
+
+    <!-- A routine made on the phone (v8): a name, then its steps, each a club, its balls and what to work on. -->
+    <dialog class="sheet" id="routine-edit-sheet" aria-labelledby="routine-edit-title">
+      <header class="sheet-head"><h2 id="routine-edit-title">내 루틴 만들기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span>이름</span><input id="r-title" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="예: 웨지 거리감 60구" /></label>
+        <section class="step-edits" aria-labelledby="r-steps-title">
+          <h3 class="label" id="r-steps-title">단계 — 클럽 · 공 · 할 것</h3>
+          <ol class="step-edit-list" id="r-steps"></ol>
+        </section>
+        <button class="btn" id="r-add-step" type="button"><svg data-icon="plus" data-size="ctl"></svg><span>단계 더하기</span></button>
+        <p class="hint" id="r-total"></p>
+        <button class="btn danger" id="r-delete" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>이 루틴 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="r-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="r-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- One goal for the session (v9): fewer mishits or more to the middle, for a club or every club. -->
+    <dialog class="sheet" id="goal-sheet" aria-labelledby="goal-title">
+      <header class="sheet-head"><h2 id="goal-title">오늘의 목표</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">하나만 정해요. 연습하는 동안 지금 비율이 보이고, 마치기와 일지 복사에 결과가 남아요.</p>
+        <div class="kind" role="group" aria-label="목표 종류">
+          <button class="btn" id="goal-miss" type="button" aria-pressed="true">실수 줄이기</button>
+          <button class="btn" id="goal-center" type="button" aria-pressed="false">가운데 늘리기</button>
+        </div>
+        <div class="field"><span id="goal-club-label">클럽</span><button class="btn pick" id="goal-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button></div>
+        <label class="field"><span id="goal-target-label">실수 비율, 이 % 이하로</span><input id="goal-target" type="number" inputmode="numeric" min="0" max="100" step="1" enterkeyhint="done" /></label>
+        <button class="btn danger" id="goal-clear" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>목표 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="goal-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="goal-save" type="button">정하기</button>
+      </footer>
     </dialog>
 
     <!-- A routine's step done (v5): a note on the club that ended, then the next club. -->

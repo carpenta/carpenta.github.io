@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const SESSION = 'range-note:session:v2';
 const HISTORY = 'range-note:history:v2';
 const CUES = 'range-note:cues:v1';
+const ROUTINES_KEY = 'range-note:routines:v1';
 
 // Any console error or uncaught exception (CSP violations are reported as console errors) fails the test.
 test.beforeEach(async ({ page }, testInfo) => {
@@ -252,8 +253,8 @@ test('backs up to a file and adds it on another device without replacing anythin
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 저장' }).click()]);
   expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
-  // Version 2 since v3 (sessions carry notes); the session seeded as version 1 is written back as version 2.
-  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 2, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }] });
+  // File version 3 since v8 (with the routines made on the phone); the session seeded as record version 1 goes back as 2.
+  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 3, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }], routines: [] });
   await expect(page.locator('#backup-status')).toContainText(`마지막 백업: ${iso}`);
 
   const other = await browser.newContext();
@@ -543,11 +544,14 @@ const DESIGN_SEED = () => {
   return {
     [SESSION]: { version: 2, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
       routine: null,
+      // A goal (v9): the 7-iron's mishits, 2 in 30, under its 10%.
+      goal: { kind: 'miss', club: '7i', target: 10 },
       notes: [{ kind: 'fix', text: '드라이버가 오른쪽으로 밀림', club: 'dr', at: startedAt + 600_000 }, { kind: 'feel', text: '손목을 풀었더니 편함', club: '7i', at: startedAt + 1_800_000 }],
       blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3, fat: 0, top: 1, shank: 0 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5, fat: 2, top: 0, shank: 0 }] },
     [HISTORY]: [
       done('b', `${month}-02`, [{ club: '7i', balls: 60, left: 6, center: 20, right: 8 }, { club: 'pw', balls: 40 }], { feel: '허리 뻐근함', stuck: '드라이버 슬라이스', next: '7번 아이언 정타 50개', cue: '어드레스 견고히 → 힘 빼기' }),
-      done('a', `${month}-01`, [{ club: '5i', balls: 50, left: 5, center: 15, right: 10 }]),
+      // The 7-iron in both past sessions (v9), so 지난 연습 shows its trend.
+      done('a', `${month}-01`, [{ club: '7i', balls: 50, left: 5, center: 15, right: 10 }]),
     ],
     [CUES]: [
       { id: 'c1', title: '아이언 정타', steps: ['어드레스 견고히', '힘 빼기', '꼬임 만들기'], club: '7i', pinned: false, date: `${month}-02` },
@@ -561,12 +565,15 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['시작', (page) => page.goto('/')],
   // A routine (v5): the presets' sheet over the start, a step under way, and the sheet at its end.
   ['루틴 고르기', (page) => page.getByRole('button', { name: '루틴으로 시작' }).click()],
-  ['루틴 중', async (page) => { await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
+  // A routine made on the phone (v8): the editor over the picker, two steps.
+  ['루틴 만들기', async (page) => { await page.locator('#routine-new').click(); await page.locator('#r-add-step').click(); }],
+  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
   ['단계 끝', (page) => add10(page)],
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
   ['메모', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '고칠 점', exact: true }).click(); }],
+  ['목표', async (page) => { await page.keyboard.press('Escape'); await page.locator('#goal-open').click(); }],
   ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
@@ -914,13 +921,13 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
 
     // Every panel on the one 16px edge, both sides.
-    for (const selector of ['.today', '#cue-now', '.note-add', '#blocks', '.notes', '#dock', '.tabbar']) {
+    for (const selector of ['.today', '#goal-now', '#cue-now', '.note-add', '#blocks', '.notes', '#dock', '.tabbar']) {
       const b = await box(selector);
       near(b.l, 16, `${selector} left`);
       near(b.r, width - 16, `${selector} right`);
     }
     // The words in the panels 16px inside that edge.
-    for (const selector of ['#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
+    for (const selector of ['#goal-now .goal-head svg', '#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
     // The dock on three columns: every row's edges on the same three lines.
     const one = await box('#dir-left');
     const two = await box('#dir-center');
@@ -1051,4 +1058,141 @@ test('runs the low point routine: its drill on the strip, and the note at each c
   await expect(now).toContainText('2/5');
   await expect(now).toContainText('수건');
   expect((await stored(page, SESSION)).notes).toEqual([expect.objectContaining({ kind: 'fix', club: 'pw', text: '수건을 한 번 건드림, 스친 자리가 공 바로 뒤' })]);
+});
+
+// ---------- v8: routines made on the phone ----------
+
+test('makes a routine of one\'s own: a name and steps, the same club twice, followed, kept, changed and taken away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  const picker = page.locator('#routine-sheet');
+  await picker.getByRole('button', { name: '내 루틴 만들기' }).click();
+  const editor = page.locator('#routine-edit-sheet');
+  await expect(editor).toBeVisible();
+  const save = editor.getByRole('button', { name: '저장', exact: true });
+  await save.click();
+  await expect(editor.locator('#r-error')).toHaveText('이름을 적어 주세요.');
+  await editor.locator('#r-title').fill('웨지 거리감');
+  // The first step: its club picked on the club sheet, its balls, what to work on.
+  await editor.getByRole('button', { name: /^1단계 클럽/ }).click();
+  await page.locator('#club-grid').getByRole('button', { name: '샌드', exact: true }).click();
+  await expect(editor.getByRole('button', { name: /^1단계 클럽/ })).toHaveText('샌드');
+  await editor.getByLabel('1단계 공 수').fill('20');
+  await editor.getByLabel('1단계 할 것').fill('30m 캐리');
+  // A second step starts as the first: the same club, which a routine of one's own may ask for again.
+  await editor.getByRole('button', { name: '단계 더하기' }).click();
+  await expect(editor.getByRole('button', { name: /^2단계 클럽/ })).toHaveText('샌드');
+  await editor.getByLabel('2단계 공 수').fill('10');
+  await editor.getByLabel('2단계 할 것').fill('50m 캐리');
+  await editor.getByRole('button', { name: '단계 더하기' }).click();
+  await editor.getByRole('button', { name: '3단계 지우기' }).click();
+  await expect(editor.locator('#r-total')).toHaveText('2단계 · 모두 30구');
+  await editor.getByLabel('2단계 공 수').fill('0');
+  await save.click();
+  await expect(editor.locator('#r-error')).toHaveText('2단계 공은 1부터 100 사이로 적어 주세요.');
+  await editor.getByLabel('2단계 공 수').fill('10');
+  await save.click();
+  await expect(editor).toBeHidden();
+  const mine = picker.locator('#my-routine-list .routine', { hasText: '웨지 거리감' });
+  await expect(mine).toContainText('30구 · 2단계');
+  await expect(mine).toContainText('샌드 20 → 샌드 10');
+  expect(await stored(page, ROUTINES_KEY)).toEqual([expect.objectContaining({ title: '웨지 거리감', steps: [{ club: 'sw', balls: 20, focus: '30m 캐리' }, { club: 'sw', balls: 10, focus: '50m 캐리' }] })]);
+
+  // Followed: the same club twice, the second step on a row of its own, counted from none.
+  await mine.click();
+  await expect(page.locator('#club-name')).toHaveText('샌드');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/2');
+  await expect(now).toContainText('30m 캐리');
+  await add10(page);
+  await add10(page);
+  await page.locator('#step-sheet').getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/2');
+  await expect(now).toContainText('샌드 0/10구');
+  await expect(page.locator('#blocks .block-row')).toHaveCount(2);
+  // Kept over a reload, the routine read before the session that follows it.
+  await page.reload();
+  await expect(now).toContainText('샌드 0/10구');
+
+  // Changed and taken away from the picker, once the session is put away.
+  await page.getByRole('button', { name: '마치기' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '버리기' }).click();
+  await expect(page.getByRole('button', { name: '루틴으로 시작' })).toContainText('내 루틴 1개');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await picker.getByRole('button', { name: '웨지 거리감 고치기' }).click();
+  await expect(editor.locator('#r-title')).toHaveValue('웨지 거리감');
+  await expect(editor.getByLabel('2단계 할 것')).toHaveValue('50m 캐리');
+  await editor.locator('#r-title').fill('웨지 30·50');
+  await save.click();
+  await expect(picker.locator('#my-routine-list .routine')).toHaveText(/웨지 30·50/);
+  await picker.getByRole('button', { name: '웨지 30·50 고치기' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await editor.getByRole('button', { name: '이 루틴 지우기' }).click();
+  await expect(picker.locator('#my-routines')).toBeHidden();
+  await expect(picker.locator('.routine')).toHaveCount(5);
+  expect(await stored(page, ROUTINES_KEY)).toEqual([]);
+});
+
+// ---------- v9: the day's goal, and each club's trend ----------
+
+test('sets the day\'s goal, follows it while practising, and finds where it ended in 마치기, the past session and the journal copy', async ({ page }) => {
+  await start(page, '7번 아이언');
+  await page.locator('#goal-open').click();
+  const sheet = page.locator('#goal-sheet');
+  await expect(sheet.locator('#goal-club')).toHaveText('7번 아이언');
+  await expect(sheet.locator('#goal-target')).toHaveValue('10');
+  await sheet.getByRole('button', { name: '정하기' }).click();
+  const goal = page.locator('#goal-now');
+  await expect(goal).toContainText('7번 아이언 실수 10% 이하');
+  await expect(goal).toContainText('기록 전');
+  await add10(page);
+  await page.locator('#miss-fat').click();
+  await page.locator('#miss-fat').click();
+  await expect(goal).toContainText('17%');
+  await expect(goal).toContainText('실수 2 / 12구');
+  await expect(goal).toContainText('아직');
+  await add10(page);
+  await add10(page);
+  await expect(goal).toContainText('6%');
+  await expect(goal).toContainText('달성');
+  // Changing it: the other kind's own number, a number out of range refused, and closing keeps the goal as it was.
+  await goal.getByRole('button', { name: '바꾸기' }).click();
+  await sheet.getByRole('button', { name: '가운데 늘리기' }).click();
+  await expect(sheet.locator('#goal-target')).toHaveValue('50');
+  await sheet.locator('#goal-target').fill('101');
+  await sheet.getByRole('button', { name: '정하기' }).click();
+  await expect(sheet.locator('#goal-error')).toHaveText('0부터 100 사이의 숫자로 적어 주세요.');
+  await sheet.getByRole('button', { name: '취소' }).click();
+  await expect(goal).toContainText('7번 아이언 실수 10% 이하');
+  // Where it ended: in 마치기, then the past session and its journal copy.
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-goal')).toHaveText('오늘의 목표 · 7번 아이언 실수 10% 이하 → 6%, 달성');
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-facts')).toContainText('7번 아이언 실수 10% 이하 → 6%, 달성');
+  await expect(page.locator('#detail-export')).toHaveValue(/> 오늘의 목표: 7번 아이언 실수 10% 이하 → 6%, 달성/);
+});
+
+test('shows each club\'s trend over its past sessions, mishits or the middle, a bar a session', async ({ page }) => {
+  const { iso } = today();
+  const month = iso.slice(0, 7);
+  // Sessions with mishits are records of version 2, their blocks carrying the counts.
+  const v2 = (id: string, date: string, blocks: Record<string, string | number>[]) =>
+    done(id, date, [], { version: 2, notes: [], routine: null, blocks: blocks.map((b) => ({ left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0, ...b })) });
+  await seed(page, { [HISTORY]: [
+    v2('c', `${month}-03`, [{ club: '7i', balls: 20, fat: 1, left: 1, center: 3 }]),
+    v2('b', `${month}-02`, [{ club: '7i', balls: 20, fat: 2 }]),
+    v2('a', `${month}-01`, [{ club: '7i', balls: 20, fat: 3, top: 1, left: 1, center: 1, right: 1 }]),
+  ] });
+  await tab(page, '지난 연습').click();
+  const rows = page.locator('#trend-list li');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('7번 아이언');
+  await expect(rows.first()).toContainText('20% → 5%');
+  await expect(page.locator('#trend .spark i')).toHaveCount(3);
+  // The middle: only the two sessions with 3 checked balls or more count.
+  await page.locator('#trend').getByRole('button', { name: '가운데' }).click();
+  await expect(page.locator('#trend').getByRole('button', { name: '가운데' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows.first()).toContainText('33% → 75%');
+  await expect(page.locator('#trend .spark i')).toHaveCount(2);
 });

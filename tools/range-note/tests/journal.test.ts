@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, MISS_LABEL, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
-import { addBalls, addDirection, newSession, switchClub, type Session } from '../src/session';
+import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, goalLabel, goalOutcome, journalRow, MISS_LABEL, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
+import { addBalls, addDirection, newSession, setGoal, switchClub, type Session } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m).getTime();
 
@@ -87,5 +87,16 @@ describe('mishits in the journal (v4)', () => {
     expect(blockLabel({ club: 'dr', balls: 20, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 1 })).toBe('드라이버 20(생크 1)');
     expect(blockLabel({ club: 'pw', balls: 40, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 })).toBe('피칭 40');
     expect(MISS_LABEL).toEqual({ fat: '뒤땅', top: '탑볼', shank: '생크' });
+  });
+});
+
+describe('the day\'s goal (v9)', () => {
+  it('is said in words, and leads the journal copy\'s quoted lines with where it ended', () => {
+    expect(goalLabel({ kind: 'miss', club: '7i', target: 10 })).toBe('7번 아이언 실수 10% 이하');
+    expect(goalLabel({ kind: 'center', club: '', target: 50 })).toBe('모든 클럽 가운데 50% 이상');
+    expect(goalOutcome({ count: 0, of: 0, value: null, met: null })).toBe('기록 없음');
+    expect(goalOutcome({ count: 3, of: 25, value: 12, met: false })).toBe('12%, 못 미침');
+    const s = setGoal({ ...addBalls(newSession(new Date(2026, 11, 4, 17, 0), '연습장', '7i', 'j'), 20, new Date(2026, 11, 4, 17, 30).getTime()), endedAt: new Date(2026, 11, 4, 18, 0).getTime() }, { kind: 'miss', club: '7i', target: 10 });
+    expect(exportText(s).split('\n')[2]).toBe('> 오늘의 목표: 7번 아이언 실수 10% 이하 → 0%, 달성');
   });
 });

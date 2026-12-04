@@ -81,6 +81,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; touch-action:
 button:disabled { cursor: default; }
 a { color: var(--lime); }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+/* A sheet takes focus itself when it opens in WebKit, after typing too; its edge is not a control, so no ring (v8). */
+dialog:focus-visible { outline: none; }
 [hidden] { display: none !important; }
 
 svg[data-icon] { flex: none; stroke-width: var(--ic-line); }
@@ -377,8 +379,9 @@ body.scrolled #marks { opacity: 0; }
 .tab:active, .bar-menu:active { background: var(--fill); }
 
 /* ---------- Notes while practising (v3): two buttons over the range, the notes in a card, newest first ---------- */
-.note-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.note-add .btn { min-height: 44px; }
+/* 느낀 점, 고칠 점 and, since v9, 목표: three buttons over the range. */
+.note-add { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.note-add .btn { min-height: 44px; padding: 0 8px; }
 .note-list { display: grid; gap: 0; }
 .note-list > li + li { border-top: 1px solid var(--line); }
 .note { display: grid; gap: 4px; padding: 10px 0; }
@@ -436,6 +439,56 @@ body.scrolled #marks { opacity: 0; }
 .kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .kind .btn { min-height: 44px; font-size: var(--t-m); }
 .step-next { font-size: var(--t-m); font-weight: var(--w-label); }
+/* Routines made on the phone (v8). In the picker, a way to make one, then the ones made, each with a pencil in its
+   corner to change it. In the editor, a row a step (its number, club, balls and a bin) with what to work on under it. */
+.routine-group { display: grid; gap: 8px; }
+.routine-list li.mine { position: relative; }
+.routine-list li.mine .routine { padding-right: 52px; }
+.routine-list li.mine .icon-btn { position: absolute; top: 4px; right: 4px; }
+.step-edits { display: grid; gap: 4px; }
+.step-edit-list { display: grid; gap: 0; }
+.step-edit { display: grid; gap: 8px; padding: 10px 0; }
+.step-edit + .step-edit { border-top: 1px solid var(--line); }
+.step-edit-top { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 6rem auto; align-items: center; gap: 8px; }
+.step-edit .n { font-size: var(--t-m); font-weight: var(--w-value); color: var(--on-glass-soft); text-align: center; font-variant-numeric: tabular-nums; }
+.step-edit .balls { display: flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctl); background: var(--field); }
+.step-edit .balls:focus-within { box-shadow: var(--chosen-edge); }
+/* No width of its own, as the place field (v7): WebKit would count its natural width into the row's. */
+.step-edit .balls input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--on-glass); font-size: var(--t-l); font-weight: var(--w-value); text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
+.step-edit .balls input::-webkit-inner-spin-button, .step-edit .balls input::-webkit-outer-spin-button { margin: 0; appearance: none; }
+.step-edit .balls span { font-size: var(--t-m); color: var(--on-glass-soft); }
+.step-edit .focus { width: 100%; min-height: var(--tap); padding: 10px 12px; border: 0; border-radius: var(--r-ctl); background: var(--field); color: var(--on-glass); font-size: var(--t-l); }
+.step-edit .focus::placeholder { color: var(--on-glass-soft); }
+
+/* ---------- The day's goal and each club's trend (v9) ---------- */
+/* The goal over the range, as the routine's strip: what it is and how it stands, then a bar filled to now, the target a
+   hairline across it. */
+.goal-now {
+  display: grid;
+  gap: 8px;
+  padding: 10px var(--m) 14px;
+  border-radius: var(--r-ctl);
+  background: var(--map-glass);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.goal-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--on-glass-soft); }
+.goal-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--on-glass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-head .btn { margin: -4px 0; }
+.goal-line { display: flex; align-items: baseline; gap: 8px; font-size: var(--t-m); }
+.goal-line b { font-size: var(--t-l); font-weight: var(--w-value); font-variant-numeric: tabular-nums; }
+.goal-line span { color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
+.goal-bar { position: relative; display: block; height: 6px; border-radius: var(--r-ctl); background: var(--track); }
+.goal-bar i { display: block; max-width: 100%; height: 100%; border-radius: var(--r-ctl); background: var(--data); }
+.goal-bar b { position: absolute; top: -4px; bottom: -4px; border-left: 1px solid var(--on-glass); }
+/* Each club's trend on 지난 연습: its name, a bar a session (the data colour on a hairline floor), from and to. */
+.trends { display: grid; gap: 10px; }
+.trends li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.trends .name { font-weight: var(--w-label); }
+.trends .spark { display: flex; align-items: flex-end; gap: 4px; height: 32px; border-bottom: 1px solid var(--line); }
+.trends .spark i { flex: 1 1 0; max-width: 14px; background: var(--data); }
+.trends b { font-weight: var(--w-value); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- 지난 연습 ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

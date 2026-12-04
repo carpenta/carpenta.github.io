@@ -1,7 +1,7 @@
 // The words a session is shown and copied with: dates, times, and one row of the golf journal's practice table
 // (| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |).
 import { clubName } from './clubs';
-import { minutes, MISSES, played, totals, type Block, type Miss, type NoteKind, type Session } from './session';
+import { goalResult, minutes, MISSES, played, totals, type Block, type Goal, type GoalResult, type Miss, type NoteKind, type Session } from './session';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -101,8 +101,19 @@ const oneLine = (text: string) => text.replace(/\r\n?/g, '\n').split('\n').map((
  * each with its club, and the cue found that day last. The row's six columns stay the journal table's.
  */
 export function exportText(session: Session): string {
-  const lines = session.notes.map((note) => `> ${NOTE_LABEL[note.kind]}(${clubName(note.club)}): ${oneLine(note.text)}`);
+  // The day's goal and where it ended first (v9), then the notes in the order written, then the cue.
+  const lines = session.goal ? [`> 오늘의 목표: ${goalLabel(session.goal)} → ${goalOutcome(goalResult(session.blocks, session.goal))}`] : [];
+  lines.push(...session.notes.map((note) => `> ${NOTE_LABEL[note.kind]}(${clubName(note.club)}): ${oneLine(note.text)}`));
   const cue = oneLine(session.cue);
   if (cue) lines.push(`> 오늘 찾은 큐: ${cue}`);
   return lines.length ? `${journalRow(session)}\n\n${lines.join('\n')}` : journalRow(session);
 }
+
+/** A goal in words (v9): 7번 아이언 실수 10% 이하, 모든 클럽 가운데 50% 이상. */
+export function goalLabel(goal: Goal): string {
+  const club = goal.club ? clubName(goal.club) : '모든 클럽';
+  return goal.kind === 'miss' ? `${club} 실수 ${goal.target}% 이하` : `${club} 가운데 ${goal.target}% 이상`;
+}
+
+/** Where a goal ended: 8%, 달성 · 12%, 못 미침 · 기록 없음. */
+export const goalOutcome = (result: GoalResult): string => (result.value === null ? '기록 없음' : `${result.value}%, ${result.met ? '달성' : '못 미침'}`);
