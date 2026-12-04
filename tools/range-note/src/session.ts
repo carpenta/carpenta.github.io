@@ -4,14 +4,26 @@ import { isClub, type ClubId } from './clubs';
 export type Direction = 'left' | 'center' | 'right';
 export const DIRECTIONS: readonly Direction[] = ['left', 'center', 'right'];
 
-/** One club, hit in a row. `balls` counts every ball; `left`, `center` and `right` only those whose flight was checked. */
+/** What went wrong with a ball (v4): 뒤땅 (fat), 탑볼 (topped), 생크 (shank). */
+export type Miss = 'fat' | 'top' | 'shank';
+export const MISSES: readonly Miss[] = ['fat', 'top', 'shank'];
+
+/**
+ * One club, hit in a row. `balls` counts every ball; `left`, `center` and `right` only those whose flight was checked,
+ * and `fat`, `top` and `shank` those that were mishit (v4). A ball is tagged once: a direction or a mishit.
+ */
 export interface Block {
   club: ClubId;
   balls: number;
   left: number;
   center: number;
   right: number;
+  fat: number;
+  top: number;
+  shank: number;
 }
+
+const emptyBlock = (club: ClubId): Block => ({ club, balls: 0, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 });
 
 /** 느낀 점 (what was felt) or 고칠 점 (what to fix): a note written while practising (v3). */
 export type NoteKind = 'feel' | 'fix';
@@ -75,7 +87,7 @@ export function newSession(now: Date, place: string, club: ClubId, id: string): 
     startedAt: now.getTime(),
     lastBallAt: null,
     endedAt: null,
-    blocks: [{ club, balls: 0, left: 0, center: 0, right: 0 }],
+    blocks: [emptyBlock(club)],
     feel: '',
     stuck: '',
     next: '',
@@ -100,7 +112,8 @@ export const removeNote = (session: Session, at: number): Session => ({ ...sessi
 
 export const current = (session: Session): Block => session.blocks[session.blocks.length - 1];
 
-const tracked = (block: Block) => block.left + block.center + block.right;
+/** Balls tagged one way or another: a checked direction or a mishit. A count never falls below them. */
+const tracked = (block: Block) => block.left + block.center + block.right + block.fat + block.top + block.shank;
 
 const withCurrent = (session: Session, block: Block, now: number): Session => ({
   ...session,
@@ -123,7 +136,14 @@ export function addDirection(session: Session, direction: Direction, now: number
   return withCurrent(session, { ...block, balls: block.balls + 1, [direction]: block[direction] + 1 }, now);
 }
 
-/** Sets the current club's ball count directly (typed in), never below its checked balls. */
+/** One ball that went wrong (v4): a ball and its mishit, 뒤땅, 탑볼 or 생크. */
+export function addMiss(session: Session, miss: Miss, now: number): Session {
+  const block = current(session);
+  if (block.balls >= MAX_BALLS) return session;
+  return withCurrent(session, { ...block, balls: block.balls + 1, [miss]: block[miss] + 1 }, now);
+}
+
+/** Sets the current club's ball count directly (typed in), never below its tagged balls. */
 export function setBalls(session: Session, balls: number, now: number): Session {
   const block = current(session);
   const next = Math.min(MAX_BALLS, Math.max(tracked(block), Math.floor(balls)));
@@ -139,7 +159,7 @@ export function switchClub(session: Session, club: ClubId): Session {
   const block = current(session);
   if (block.club === club) return session;
   if (block.balls === 0) return { ...session, blocks: [...session.blocks.slice(0, -1), { ...block, club }] };
-  return { ...session, blocks: [...session.blocks, { club, balls: 0, left: 0, center: 0, right: 0 }] };
+  return { ...session, blocks: [...session.blocks, emptyBlock(club)] };
 }
 
 export interface Totals {
@@ -148,17 +168,25 @@ export interface Totals {
   center: number;
   right: number;
   checked: number;
+  fat: number;
+  top: number;
+  shank: number;
+  missed: number;
 }
 
 export function totals(blocks: readonly Block[]): Totals {
-  const sum = { balls: 0, left: 0, center: 0, right: 0, checked: 0 };
+  const sum = { balls: 0, left: 0, center: 0, right: 0, checked: 0, fat: 0, top: 0, shank: 0, missed: 0 };
   for (const block of blocks) {
     sum.balls += block.balls;
     sum.left += block.left;
     sum.center += block.center;
     sum.right += block.right;
+    sum.fat += block.fat;
+    sum.top += block.top;
+    sum.shank += block.shank;
   }
   sum.checked = sum.left + sum.center + sum.right;
+  sum.missed = sum.fat + sum.top + sum.shank;
   return sum;
 }
 
@@ -182,12 +210,20 @@ const isText = (value: unknown, max: number): value is string => typeof value ==
 const isTime = (value: unknown): value is number => Number.isFinite(value) && (value as number) > 0;
 const isDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-export function parseBlock(value: unknown): Block | null {
+/** A block of a version 2 record carries its mishits; one of a version 1 record, written before them, carries none. */
+export function parseBlock(value: unknown, version: 1 | 2 = 2): Block | null {
   if (!value || typeof value !== 'object') return null;
   const b = value as Record<string, unknown>;
   if (!isClub(b.club) || !isCount(b.balls) || !isCount(b.left) || !isCount(b.center) || !isCount(b.right)) return null;
-  if (b.left + b.center + b.right > b.balls) return null;
-  return { club: b.club, balls: b.balls, left: b.left, center: b.center, right: b.right };
+  let misses = { fat: 0, top: 0, shank: 0 };
+  if (version === 1) {
+    if (MISSES.some((miss) => miss in b)) return null;
+  } else {
+    if (!isCount(b.fat) || !isCount(b.top) || !isCount(b.shank)) return null;
+    misses = { fat: b.fat, top: b.top, shank: b.shank };
+  }
+  if (b.left + b.center + b.right + misses.fat + misses.top + misses.shank > b.balls) return null;
+  return { club: b.club, balls: b.balls, left: b.left, center: b.center, right: b.right, ...misses };
 }
 
 export function parseNote(value: unknown): Note | null {
@@ -213,7 +249,7 @@ export function parseSession(value: unknown): Session | null {
   if ((s.version !== 1 && s.version !== 2) || !isText(s.id, 64) || !s.id || !isDate(s.date) || !isText(s.place, PLACE_MAX)) return null;
   if (!isTime(s.startedAt) || !(s.lastBallAt === null || isTime(s.lastBallAt)) || !(s.endedAt === null || isTime(s.endedAt))) return null;
   if (!Array.isArray(s.blocks) || s.blocks.length === 0 || s.blocks.length > 60) return null;
-  const blocks = s.blocks.map(parseBlock);
+  const blocks = s.blocks.map((block) => parseBlock(block, s.version as 1 | 2));
   if (blocks.some((block) => block === null)) return null;
   for (const key of ['feel', 'stuck', 'next', 'cue'] as const) if (!isText(s[key], NOTE_MAX)) return null;
   const notes = parseNotes(s);

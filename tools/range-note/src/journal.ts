@@ -1,7 +1,7 @@
 // The words a session is shown and copied with: dates, times, and one row of the golf journal's practice table
 // (| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |).
 import { clubName } from './clubs';
-import { minutes, played, totals, type Block, type NoteKind, type Session } from './session';
+import { minutes, MISSES, played, totals, type Block, type Miss, type NoteKind, type Session } from './session';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -51,10 +51,16 @@ export function directionLabel(block: Pick<Block, 'left' | 'center' | 'right'>):
   return `가운데 ${block.center}/${checked}`;
 }
 
-/** 드라이버 100(가운데 12/25). */
+/** The three mishits as the app names them (v4). */
+export const MISS_LABEL: Record<Miss, string> = { fat: '뒤땅', top: '탑볼', shank: '생크' };
+
+/** 뒤땅 2 · 탑볼 1 style parts: only the mishits that happened, in a fixed order. */
+export const missParts = (block: Pick<Block, Miss>): string[] => MISSES.filter((miss) => block[miss] > 0).map((miss) => `${MISS_LABEL[miss]} ${block[miss]}`);
+
+/** 드라이버 100(가운데 12/25), and the mishits after it: 7번 아이언 30(가운데 12/20, 뒤땅 2, 탑볼 1). */
 export function blockLabel(block: Block): string {
-  const direction = directionLabel(block);
-  return `${clubName(block.club)} ${block.balls}${direction ? `(${direction})` : ''}`;
+  const parts = [directionLabel(block), ...missParts(block)].filter(Boolean);
+  return `${clubName(block.club)} ${block.balls}${parts.length ? `(${parts.join(', ')})` : ''}`;
 }
 
 /** 300구 · 7번 아이언 200 → 드라이버 100(가운데 12/25), or '' with no balls. */

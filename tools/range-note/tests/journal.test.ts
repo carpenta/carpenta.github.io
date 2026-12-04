@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
+import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, MISS_LABEL, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
 import { addBalls, addDirection, newSession, switchClub, type Session } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m).getTime();
@@ -30,8 +30,8 @@ describe('labels', () => {
   });
 
   it('shows how many checked balls went to the middle', () => {
-    expect(blockLabel({ club: 'dr', balls: 100, left: 5, center: 12, right: 8 })).toBe('드라이버 100(가운데 12/25)');
-    expect(blockLabel({ club: '7i', balls: 200, left: 0, center: 0, right: 0 })).toBe('7번 아이언 200');
+    expect(blockLabel({ club: 'dr', balls: 100, left: 5, center: 12, right: 8, fat: 0, top: 0, shank: 0 })).toBe('드라이버 100(가운데 12/25)');
+    expect(blockLabel({ club: '7i', balls: 200, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 })).toBe('7번 아이언 200');
   });
 });
 
@@ -78,5 +78,14 @@ describe('notes in the journal copy (v3)', () => {
   it('keeps the row alone when there are no notes and no cue, and labels the two kinds', () => {
     expect(exportText({ ...practice(), notes: [] })).toBe(journalRow(practice()));
     expect(NOTE_LABEL).toEqual({ feel: '느낀 점', fix: '고칠 점' });
+  });
+});
+
+describe('mishits in the journal (v4)', () => {
+  it('follow the centre\'s share inside the club\'s brackets, only those that happened', () => {
+    expect(blockLabel({ club: '7i', balls: 30, left: 3, center: 12, right: 5, fat: 2, top: 1, shank: 0 })).toBe('7번 아이언 30(가운데 12/20, 뒤땅 2, 탑볼 1)');
+    expect(blockLabel({ club: 'dr', balls: 20, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 1 })).toBe('드라이버 20(생크 1)');
+    expect(blockLabel({ club: 'pw', balls: 40, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 })).toBe('피칭 40');
+    expect(MISS_LABEL).toEqual({ fat: '뒤땅', top: '탑볼', shank: '생크' });
   });
 });

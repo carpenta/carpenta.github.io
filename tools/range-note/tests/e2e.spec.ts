@@ -97,7 +97,7 @@ test('counts balls by ten and one, checks directions, and keeps them over a relo
   await expect(page.locator('#blocks .dir .txt')).toHaveText('왼쪽 1 · 가운데 2 · 오른쪽 0');
   await page.reload();
   await expect(count(page)).toHaveText('24');
-  expect((await stored(page, SESSION)).blocks).toEqual([{ club: '7i', balls: 24, left: 1, center: 2, right: 0 }]);
+  expect((await stored(page, SESSION)).blocks).toEqual([{ club: '7i', balls: 24, left: 1, center: 2, right: 0, fat: 0, top: 0, shank: 0 }]);
 });
 
 test('undoes taps and club changes one by one', async ({ page }) => {
@@ -541,7 +541,7 @@ const DESIGN_SEED = () => {
   return {
     [SESSION]: { version: 2, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
       notes: [{ kind: 'fix', text: '드라이버가 오른쪽으로 밀림', club: 'dr', at: startedAt + 600_000 }, { kind: 'feel', text: '손목을 풀었더니 편함', club: '7i', at: startedAt + 1_800_000 }],
-      blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5 }] },
+      blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3, fat: 0, top: 1, shank: 0 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5, fat: 2, top: 0, shank: 0 }] },
     [HISTORY]: [
       done('b', `${month}-02`, [{ club: '7i', balls: 60, left: 6, center: 20, right: 8 }, { club: 'pw', balls: 40 }], { feel: '허리 뻐근함', stuck: '드라이버 슬라이스', next: '7번 아이언 정타 50개', cue: '어드레스 견고히 → 힘 빼기' }),
       done('a', `${month}-01`, [{ club: '5i', balls: 50, left: 5, center: 15, right: 10 }]),
@@ -651,9 +651,14 @@ test('paints the range under every screen: a canvas the size of the screen, turf
       for (let x = 0; x < rowWidth; x++) s += lum(column, (y * rowWidth + x) * 4);
       rows.push(s / rowWidth);
     }
+    // Under the bar, where its words stand on the painting with nothing between: 8px rows across the bar's height.
+    const bar = document.querySelector('.top')!.getBoundingClientRect();
+    const under = g.getImageData(0, 0, c.width, Math.round(bar.bottom * (c.width / r.width))).data;
+    let barLight = 0;
+    for (let i = 0; i < under.length; i += 4) barLight += lum(under, i) / 255;
     return {
       left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width,
-      mean: light / 576, grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
+      mean: light / 576, barMean: barLight / (under.length / 4), grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
     };
   });
   // The whole screen: no gap at any edge (width and height are the canvas's less the screen's).
@@ -663,7 +668,10 @@ test('paints the range under every screen: a canvas the size of the screen, turf
   // a patch (a flat fill gives 0) and stripes down a column (a flat or blank canvas gives 0).
   expect(painted.grain).toBeGreaterThan(3);
   expect(painted.bands).toBeGreaterThan(6);
-  expect(painted.mean).toBeLessThan(0.3);
+  // v4's sky lightened the painting as a whole (0.32 against v3's 0.24), so "dark enough for white words" is read where
+  // words stand on it bare: under the bar, the sky's deepest part. Every word on the glass is the contrast test's.
+  expect(painted.barMean).toBeLessThan(0.2);
+  expect(painted.mean).toBeLessThan(0.4);
 });
 
 test('floats the counters and the island off the screen\'s edges, the ring centred on the screen', async ({ page }) => {
@@ -821,7 +829,7 @@ test('puts the targets aside while a session\'s view is scrolled, and back at th
   const seeded = DESIGN_SEED();
   const session = seeded[SESSION] as { blocks: unknown[] };
   // Enough clubs that 연습 scrolls under the dock.
-  session.blocks = ['dr', '3w', '5w', 'ut', '4i', '5i', '6i', '7i'].map((club) => ({ club, balls: 10, left: 0, center: 0, right: 0 }));
+  session.blocks = ['dr', '3w', '5w', 'ut', '4i', '5i', '6i', '7i'].map((club) => ({ club, balls: 10, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 }));
   await seed(page, seeded);
   const opacity = () => page.locator('#marks').evaluate((c) => getComputedStyle(c).opacity);
   await expect.poll(opacity).toBe('1');
@@ -830,3 +838,102 @@ test('puts the targets aside while a session\'s view is scrolled, and back at th
   await page.locator('#views').evaluate((el) => el.scrollTo(0, 0));
   await expect.poll(opacity).toBe('1');
 });
+
+// ---------- v4: mishits, the view from the bay, and alignment as numbers ----------
+
+test('counts a mishit as a ball and what went wrong with it, into the block, through 되돌리기 and into the journal copy', async ({ page }) => {
+  await start(page, '7번 아이언');
+  const fat = page.getByRole('button', { name: '뒤땅 친 공 하나 더하기' });
+  await fat.click();
+  await fat.click();
+  await page.getByRole('button', { name: '탑볼 친 공 하나 더하기' }).click();
+  await expect(count(page)).toHaveText('3');
+  await expect(page.locator('#blocks .miss')).toHaveText('뒤땅 2 · 탑볼 1');
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('2');
+  await expect(page.locator('#blocks .miss')).toHaveText('뒤땅 2');
+  await add10(page);
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-summary')).toHaveText('12구 · 7번 아이언 12(뒤땅 2)');
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-export')).toHaveValue(/ 12구 · 7번 아이언 12\(뒤땅 2\) /);
+  expect((await stored(page, HISTORY))[0].blocks).toEqual([{ club: '7i', balls: 12, left: 0, center: 0, right: 0, fat: 2, top: 0, shank: 0 }]);
+});
+
+test('paints the view from the bay: sky above the horizon, field below it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, DESIGN_SEED());
+  await expect.poll(() => page.locator('#ground').evaluate((c: HTMLCanvasElement) => c.dataset.painted)).toBe('true');
+  const [sky, field] = await page.locator('#ground').evaluate((c: HTMLCanvasElement) => {
+    const g = c.getContext('2d')!;
+    const k = c.width / innerWidth;
+    // The mean of a 9px square, so a cloud's edge or a blade of grass does not decide it.
+    const mean = (x: number, y: number) => {
+      const d = g.getImageData(Math.round((x - 4) * k), Math.round((y - 4) * k), Math.round(9 * k), Math.round(9 * k)).data;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; }
+      return sum.map((v) => v / (d.length / 4));
+    };
+    return [mean(innerWidth * 0.2, 72), mean(innerWidth / 2, innerHeight * 0.6)];
+  });
+  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[1] + 8);
+  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[0] + 20);
+  expect(field[1], 'the field is green').toBeGreaterThan(field[2] + 8);
+  expect(field[1], 'the field is green').toBeGreaterThan(field[0] + 8);
+});
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) {
+  test(`lines things up on a ${width}×${height} phone: one 16px edge, text 16px inside it, the dock on three columns, the bar centred`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await seed(page, DESIGN_SEED());
+    const box = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { l: r.left, r: r.right, c: r.left + r.width / 2, m: r.top + r.height / 2 };
+    });
+    const off: string[] = [];
+    const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
+
+    // Every panel on the one 16px edge, both sides.
+    for (const selector of ['.today', '#cue-now', '.note-add', '#blocks', '.notes', '#dock', '.tabbar']) {
+      const b = await box(selector);
+      near(b.l, 16, `${selector} left`);
+      near(b.r, width - 16, `${selector} right`);
+    }
+    // The words in the panels 16px inside that edge.
+    for (const selector of ['#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
+    // The dock on three columns: every row's edges on the same three lines.
+    const one = await box('#dir-left');
+    const two = await box('#dir-center');
+    const three = await box('#dir-right');
+    for (const [selector, from, to] of [
+      ['#club-btn', one, two], ['#count-btn', three, three], ['#miss-fat', one, one], ['#miss-top', two, two], ['#miss-shank', three, three],
+      ['#undo-btn', one, null], ['#add-1', null, one], ['#add-10', two, three],
+    ] as const) {
+      const b = await box(selector);
+      if (from) near(b.l, from.l, `${selector} left`);
+      if (to) near(b.r, to.r, `${selector} right`);
+    }
+    // The words and their icons on one middle line in the buttons.
+    for (const id of ['dir-left', 'dir-center', 'dir-right']) near((await box(`#${id} svg`)).m, (await box(`#${id} span`)).m, `#${id} icon middle`);
+    // The bar: its title centred on the screen, 홈's drawing and 마치기 on the panels' edge.
+    near((await box('.heading')).c, width / 2, 'title centre');
+    near((await box('#home-link svg')).l, 16, '홈 drawing left');
+    near((await box('#finish-btn')).r, width - 16, '마치기 right');
+
+    // A sheet: its title, its field and its × on the sheet's 16px edges.
+    await page.getByRole('button', { name: '고칠 점', exact: true }).click();
+    const sheet = await box('#note-sheet');
+    near((await box('#note-title')).l, sheet.l + 16, 'sheet title left');
+    near((await box('#note-text')).l, sheet.l + 16, 'sheet field left');
+    near((await box('#note-sheet [data-close] svg')).r, sheet.r - 16, 'sheet × right');
+    await page.keyboard.press('Escape');
+
+    // The start screen's question and place, and a list's section label, on the same 16px edge as the panels.
+    await page.evaluate(() => localStorage.removeItem('range-note:session:v2'));
+    await page.reload();
+    for (const selector of ['.hero h2', '.hero p', '.place', '#start-clubs']) near((await box(selector)).l, selector === '#start-clubs' ? 32 : 16, `${selector} left`);
+    await tab(page, '지난 연습').click();
+    near((await box('#view-history > .label')).l, 16, '지난 연습 label left');
+    expect(off).toEqual([]);
+  });
+}

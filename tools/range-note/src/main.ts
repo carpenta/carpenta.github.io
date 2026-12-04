@@ -7,10 +7,10 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
-import { ballsLabel, clock, durationLabel, exportText, NOTE_LABEL, shortDate, timeLabel } from './journal';
+import { ballsLabel, clock, durationLabel, exportText, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
 import {
-  addBalls, addDirection, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, newSession, NOTES_MAX,
+  addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
   parseHistory, parseSession, PLACE_MAX, played, removeNote, setBalls, switchClub, totals, type Block, type Note,
   type NoteKind, type Session,
 } from './session';
@@ -209,7 +209,17 @@ function blockRow(block: Block, now: boolean): HTMLElement {
   return h('li', { class: 'block-row' },
     h('span', { class: 'b-club' }, clubName(block.club), now ? h('small', {}, '지금') : null),
     h('b', { class: 'b-balls' }, `${block.balls}구`),
-    directionView(block));
+    directionView(block),
+    // The mishits (v4) on a line of their own under the direction: 뒤땅 2 · 탑볼 1.
+    missParts(block).length ? h('span', { class: 'miss' }, missParts(block).join(' · ')) : null);
+}
+
+/** What a typed count may not fall below: the balls tagged with a direction or a mishit, said as they were tagged. */
+function floorText(block: Block): string | null {
+  const directions = block.left + block.center + block.right;
+  const misses = block.fat + block.top + block.shank;
+  if (directions + misses === 0) return null;
+  return `${misses ? '방향·실수를' : '방향을'} 센 공 ${directions + misses}개보다 적게는 줄일 수 없어요.`;
 }
 
 // ---------- Rendering ----------
@@ -448,6 +458,8 @@ const counter = (change: (s: Session, now: number) => Session) => () => {
 $('add-10').addEventListener('click', counter((s, now) => addBalls(s, 10, now)));
 $('add-1').addEventListener('click', counter((s, now) => addBalls(s, 1, now)));
 for (const direction of DIRECTIONS) $(`dir-${direction}`).addEventListener('click', counter((s, now) => addDirection(s, direction, now)));
+// A mishit is a ball and what went wrong with it (v4), counted as a direction is.
+for (const miss of MISSES) $(`miss-${miss}`).addEventListener('click', counter((s, now) => addMiss(s, miss, now)));
 $('undo-btn').addEventListener('click', () => {
   const previous = undo.pop();
   if (!previous || !session) return;
@@ -508,11 +520,10 @@ function countError(text: string): void {
 $('count-btn').addEventListener('click', () => {
   if (!session) return;
   const block = current(session);
-  const checked = block.left + block.center + block.right;
   setText($('count-label'), `${clubName(block.club)} 공 수`);
   const hint = $('count-hint');
   hint.classList.remove('error');
-  setText(hint, checked ? `방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.` : '0부터 999까지 적을 수 있어요.');
+  setText(hint, floorText(block) ?? '0부터 999까지 적을 수 있어요.');
   const input = $<HTMLInputElement>('count-input');
   input.value = String(block.balls);
   openSheet('count-sheet');
@@ -523,9 +534,9 @@ function saveCount(): void {
   if (!session) return;
   const text = $<HTMLInputElement>('count-input').value.trim();
   const block = current(session);
-  const checked = block.left + block.center + block.right;
+  const tagged = block.left + block.center + block.right + block.fat + block.top + block.shank;
   if (!/^\d{1,3}$/.test(text)) return countError('0부터 999 사이의 숫자로 적어 주세요.');
-  if (Number(text) < checked) return countError(`방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.`);
+  if (Number(text) < tagged) return countError(floorText(block)!);
   closeSheet('count-sheet');
   setSession(setBalls(session, Number(text), Date.now()));
 }
@@ -877,14 +888,16 @@ async function paintGround(): Promise<void> {
   const { openHeight, paintMarks, paintRange } = await import('./range-paint');
   if (stale()) return;
   const ratio = Math.min(2, window.devicePixelRatio || 1);
-  paintRange(ground, width, height, ratio);
+  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open). The
+  // horizon crosses it (v4), so the sky shows there; the targets stand in its field.
+  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
+  const strip = { top: bar, bottom: bar + 4 + openHeight(height) };
+  paintRange(ground, width, height, ratio, strip);
   ground.dataset.painted = 'true';
   // The boards' numbers are in the bundled face: wait for it a moment, else the system's font stands in.
   await Promise.race([document.fonts.load('800 11px Pretendard'), new Promise((resolve) => window.setTimeout(resolve, 1500))]).catch(() => undefined);
   if (stale()) return;
-  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open).
-  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
-  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, { top: bar, bottom: bar + 4 + openHeight(height) });
+  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, strip);
 }
 
 // At rest the targets stand in the open strip; once a session's view scrolls, its cards pass over the strip, so the
