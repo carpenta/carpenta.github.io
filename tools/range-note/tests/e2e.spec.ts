@@ -572,6 +572,8 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   // The virtual nine holes (v10): a fresh page, the round begun and a shot played.
   ['실전 중', async (page) => { await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#round-open').click(); await page.locator('#dir-center').click(); }],
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
+  // A mishit pattern (v12): six more 뒤땅 on the 7-iron's row, 8 of 36.
+  ['실수 패턴', async (page) => { for (let i = 0; i < 6; i++) await page.locator('#miss-fat').click(); }],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
   ['메모', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '고칠 점', exact: true }).click(); }],
@@ -1290,4 +1292,36 @@ test('sounds the tempo: three beeps a swing, again every few seconds until stopp
   await sheet.getByRole('button', { name: '시작' }).click();
   expect(await tones()).toBe(9);
   await expect(strip).toHaveCount(0);
+});
+
+// ---------- v12: mishit patterns ----------
+
+test('points out a mishit piling up on the club in hand with what usually causes it, and once closed, after three more', async ({ page }) => {
+  await start(page, '7번 아이언');
+  const fat = page.locator('#miss-fat');
+  const hint = page.locator('#hint-now');
+  for (let i = 0; i < 3; i++) await fat.click();
+  // Three balls are too few to call a pattern.
+  await expect(hint).toHaveCount(0);
+  await add1(page);
+  await add1(page);
+  await expect(hint).toContainText('7번 아이언 뒤땅 3/5구');
+  await expect(hint).toContainText('왼발에 먼저 압력');
+  await hint.getByRole('button', { name: '닫기' }).click();
+  await expect(hint).toHaveCount(0);
+  await fat.click();
+  await fat.click();
+  await expect(hint).toHaveCount(0);
+  await fat.click();
+  await expect(hint).toContainText('7번 아이언 뒤땅 6/8구');
+  // Another club's row starts clean.
+  await switchTo(page, '드라이버');
+  await expect(hint).toHaveCount(0);
+  await page.locator('#miss-top').click();
+  await page.locator('#miss-top').click();
+  await page.locator('#miss-top').click();
+  await add1(page);
+  await add1(page);
+  await expect(hint).toContainText('드라이버 탑볼 3/5구');
+  await expect(hint).toContainText('숙인 자세 그대로');
 });

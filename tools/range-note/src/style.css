@@ -495,6 +495,10 @@ body.scrolled #marks { opacity: 0; }
 /* ---------- The virtual nine holes (v10) ---------- */
 /* The round's strip is the routine's, with a line of how the shots went. */
 .round-tally { font-size: var(--t-s); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
+
+/* ---------- Mishit patterns (v12) ---------- */
+/* A mishit piling up: the routine's strip, its line what usually causes it and what to try. */
+.hint-text { font-size: var(--t-m); line-height: 1.45; }
 /* In the round the dock's top row is the shot: its distance is no count to change, so it does not press; +10 steps aside,
    a shot being one ball, and 되돌리기 and 결과 없이 share the row. */
 .dock.round .count-btn:active { background: var(--fill); }
