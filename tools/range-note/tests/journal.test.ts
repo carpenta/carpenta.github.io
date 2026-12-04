@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, shortDate, timeLabel } from '../src/journal';
+import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, NOTE_LABEL, shortDate, timeLabel } from '../src/journal';
 import { addBalls, addDirection, newSession, switchClub, type Session } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m).getTime();
@@ -59,5 +59,24 @@ describe('the journal row', () => {
 
   it('copies only the row when no cue was found', () => {
     expect(exportText(practice())).toBe(journalRow(practice()));
+  });
+});
+
+describe('notes in the journal copy (v3)', () => {
+  it('puts what was felt and what to fix under the row, in the order written, each with its club, then the cue', () => {
+    const s: Session = {
+      ...practice(),
+      cue: '어드레스 견고히',
+      notes: [
+        { kind: 'feel', text: '손목을 풀면 편함', club: '6i', at: at(17, 20) },
+        { kind: 'fix', text: '오른쪽으로 밀림\n어드레스 확인', club: 'dr', at: at(17, 50) },
+      ],
+    };
+    expect(exportText(s)).toBe(`${journalRow(s)}\n\n> 느낀 점(6번 아이언): 손목을 풀면 편함\n> 고칠 점(드라이버): 오른쪽으로 밀림 / 어드레스 확인\n> 오늘 찾은 큐: 어드레스 견고히`);
+  });
+
+  it('keeps the row alone when there are no notes and no cue, and labels the two kinds', () => {
+    expect(exportText({ ...practice(), notes: [] })).toBe(journalRow(practice()));
+    expect(NOTE_LABEL).toEqual({ feel: '느낀 점', fix: '고칠 점' });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addBalls, addDirection, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, parseHistory,
-  parseSession, played, setBalls, switchClub, totals, type Session,
+  addBalls, addDirection, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
+  parseHistory, parseSession, played, removeNote, setBalls, switchClub, totals, type Session,
 } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m);
@@ -10,7 +10,7 @@ const start = () => newSession(at(17, 2), '인도어 연습장', '7i', 's1');
 describe('a new session', () => {
   it('starts on the chosen club with no balls, dated by the local day', () => {
     const s = start();
-    expect(s).toMatchObject({ version: 1, id: 's1', date: '2026-12-03', place: '인도어 연습장', startedAt: at(17, 2).getTime(), lastBallAt: null, endedAt: null });
+    expect(s).toMatchObject({ version: 2, id: 's1', date: '2026-12-03', place: '인도어 연습장', startedAt: at(17, 2).getTime(), lastBallAt: null, endedAt: null, notes: [] });
     expect(s.blocks).toEqual([{ club: '7i', balls: 0, left: 0, center: 0, right: 0 }]);
   });
 
@@ -97,8 +97,48 @@ describe('notes', () => {
   });
 });
 
+describe('notes while practising (v3)', () => {
+  it('keep what was felt or what to fix, folded, with the club in hand and the time', () => {
+    const felt = addNote(start(), 'feel', '  손목을   풀었더니 \n\n 편함 ', 100)!;
+    expect(felt.notes).toEqual([{ kind: 'feel', text: '손목을 풀었더니\n편함', club: '7i', at: 100 }]);
+    const fixed = addNote(switchClub(addBalls(felt, 10, 150), 'dr'), 'fix', '오른쪽으로 밀림', 200)!;
+    expect(fixed.notes.map((n) => [n.kind, n.club, n.at])).toEqual([['feel', '7i', 100], ['fix', 'dr', 200]]);
+  });
+
+  it('never touch the balls, the clubs or the practice time', () => {
+    const s = addBalls(start(), 10, 100);
+    const noted = addNote(s, 'fix', '백스윙이 짧음', 500)!;
+    expect(noted.blocks).toEqual(s.blocks);
+    expect(noted.lastBallAt).toBe(100);
+  });
+
+  it('refuse an empty note, and stop at the cap', () => {
+    expect(addNote(start(), 'feel', '  \n  ', 1)).toBeNull();
+    let s = start();
+    for (let i = 0; i < NOTES_MAX; i++) s = addNote(s, 'feel', `메모 ${i}`, 1000 + i)!;
+    expect(s.notes).toHaveLength(NOTES_MAX);
+    expect(addNote(s, 'fix', '하나 더', 5000)).toBeNull();
+  });
+
+  it('give each note its own time, also two written in the same millisecond', () => {
+    const s = addNote(addNote(start(), 'feel', '하나', 100)!, 'fix', '둘', 100)!;
+    expect(s.notes.map((n) => n.at)).toEqual([100, 101]);
+  });
+
+  it('take one away by its time, leaving the rest', () => {
+    const s = addNote(addNote(start(), 'feel', '하나', 100)!, 'fix', '둘', 200)!;
+    expect(removeNote(s, 100).notes.map((n) => n.text)).toEqual(['둘']);
+    expect(removeNote(s, 999).notes).toHaveLength(2);
+  });
+});
+
 describe('reading a stored session', () => {
-  const good = (): Session => ({ ...addDirection(addBalls(start(), 10, 5), 'center', 6), feel: '편함' });
+  const good = (): Session => ({ ...addNote(addDirection(addBalls(start(), 10, 5), 'center', 6), 'feel', '편함', 7)!, feel: '편함' });
+
+  it('reads a session written before notes (version 1) as one with none', () => {
+    const { notes: _notes, ...rest } = good();
+    expect(parseSession({ ...rest, version: 1 })).toEqual({ ...good(), notes: [] });
+  });
 
   it('reads back what it wrote', () => {
     const s = good();
@@ -106,7 +146,13 @@ describe('reading a stored session', () => {
   });
 
   it.each([
-    ['another version', { version: 2 }],
+    ['another version', { version: 3 }],
+    ['a note of another kind', { notes: [{ kind: 'mood', text: '편함', club: '7i', at: 1 }] }],
+    ['an empty note', { notes: [{ kind: 'feel', text: '', club: '7i', at: 1 }] }],
+    ['a note by an unknown club', { notes: [{ kind: 'fix', text: '밀림', club: 'x', at: 1 }] }],
+    ['two notes at one time', { notes: [{ kind: 'feel', text: 'a', club: '7i', at: 1 }, { kind: 'fix', text: 'b', club: '7i', at: 1 }] }],
+    ['no notes list', { notes: undefined }],
+    ['notes in a session written before notes', { version: 1, notes: [] }],
     ['no blocks', { blocks: [] }],
     ['an unknown club', { blocks: [{ club: 'x', balls: 1, left: 0, center: 0, right: 0 }] }],
     ['more checked balls than balls', { blocks: [{ club: 'dr', balls: 1, left: 1, center: 1, right: 0 }] }],

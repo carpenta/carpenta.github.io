@@ -1,7 +1,7 @@
 // The words a session is shown and copied with: dates, times, and one row of the golf journal's practice table
 // (| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |).
 import { clubName } from './clubs';
-import { minutes, played, totals, type Block, type Session } from './session';
+import { minutes, played, totals, type Block, type NoteKind, type Session } from './session';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -84,8 +84,19 @@ export function journalRow(session: Session): string {
   return `| ${cells.join(' | ')} |`;
 }
 
-/** What 일지용 복사 copies: the row, and the cue found that day as a quote under it. */
+/** The two kinds of note written while practising, as the app names them (v3). */
+export const NOTE_LABEL: Record<NoteKind, string> = { feel: '느낀 점', fix: '고칠 점' };
+
+/** A note on one line: its lines joined by " / ". */
+const oneLine = (text: string) => text.replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean).join(' / ');
+
+/**
+ * What 일지용 복사 copies: the row, then as quotes under it the notes written while practising, in the order written,
+ * each with its club, and the cue found that day last. The row's six columns stay the journal table's.
+ */
 export function exportText(session: Session): string {
-  const cue = session.cue.replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean).join(' / ');
-  return cue ? `${journalRow(session)}\n\n> 오늘 찾은 큐: ${cue}` : journalRow(session);
+  const lines = session.notes.map((note) => `> ${NOTE_LABEL[note.kind]}(${clubName(note.club)}): ${oneLine(note.text)}`);
+  const cue = oneLine(session.cue);
+  if (cue) lines.push(`> 오늘 찾은 큐: ${cue}`);
+  return lines.length ? `${journalRow(session)}\n\n${lines.join('\n')}` : journalRow(session);
 }

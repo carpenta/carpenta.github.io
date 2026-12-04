@@ -100,6 +100,7 @@
       <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="title" id="finish-summary"></p>
+        <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
           <label class="field"><span>끝</span><input id="f-end" type="time" /></label>
@@ -148,6 +149,19 @@
         <p class="hint error" id="cue-error" role="alert" hidden></p>
         <button class="btn" type="button" data-close>취소</button>
         <button class="btn primary" id="cue-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- 느낀 점 or 고칠 점, written while practising (v3): kept with the club in hand and the time. -->
+    <dialog class="sheet" id="note-sheet" aria-labelledby="note-title">
+      <header class="sheet-head"><h2 id="note-title">느낀 점</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <div class="field"><span id="note-hint"></span><textarea id="note-text" rows="3" maxlength="400" aria-labelledby="note-title note-hint"></textarea></div>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="note-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="note-save" type="button">저장</button>
       </footer>
     </dialog>
 

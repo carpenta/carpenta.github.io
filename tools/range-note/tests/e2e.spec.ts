@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const SESSION = 'range-note:session:v1';
-const HISTORY = 'range-note:history:v1';
+const SESSION = 'range-note:session:v2';
+const HISTORY = 'range-note:history:v2';
 const CUES = 'range-note:cues:v1';
 
 // Any console error or uncaught exception (CSP violations are reported as console errors) fails the test.
@@ -252,7 +252,8 @@ test('backs up to a file and adds it on another device without replacing anythin
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 저장' }).click()]);
   expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
-  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 1, history: [{ id: 'a' }], cues: [{ id: 'c1' }] });
+  // Version 2 since v3 (sessions carry notes); the session seeded as version 1 is written back as version 2.
+  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 2, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }] });
   await expect(page.locator('#backup-status')).toContainText(`마지막 백업: ${iso}`);
 
   const other = await browser.newContext();
@@ -538,7 +539,8 @@ const DESIGN_SEED = () => {
   const [y, m, d] = iso.split('-').map(Number);
   const startedAt = new Date(y, m - 1, d, 10, 0).getTime();
   return {
-    [SESSION]: { version: 1, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
+    [SESSION]: { version: 2, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
+      notes: [{ kind: 'fix', text: '드라이버가 오른쪽으로 밀림', club: 'dr', at: startedAt + 600_000 }, { kind: 'feel', text: '손목을 풀었더니 편함', club: '7i', at: startedAt + 1_800_000 }],
       blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5 }] },
     [HISTORY]: [
       done('b', `${month}-02`, [{ club: '7i', balls: 60, left: 6, center: 20, right: 8 }, { club: 'pw', balls: 40 }], { feel: '허리 뻐근함', stuck: '드라이버 슬라이스', next: '7번 아이언 정타 50개', cue: '어드레스 견고히 → 힘 빼기' }),
@@ -557,6 +559,7 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
+  ['메모', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '고칠 점', exact: true }).click(); }],
   ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
@@ -732,4 +735,98 @@ test('shows the distance boards only where the range lies open: a session\'s 연
   await tab(page, '지난 연습').click();
   await expect(page.locator('#app')).toHaveClass(/veiled/);
   await expect(marks).toBeHidden();
+});
+
+// ---------- v3: notes while practising, what was felt and what to fix ----------
+
+test('keeps what was felt and what to fix while practising, with the club and the time, into the past session and the journal copy', async ({ page }) => {
+  await start(page, '7번 아이언');
+  await add10(page);
+  const sheet = page.locator('#note-sheet');
+  await page.getByRole('button', { name: '느낀 점', exact: true }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('#note-title')).toHaveText('느낀 점');
+  await expect(sheet.locator('#note-hint')).toContainText('7번 아이언');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  await expect(sheet.locator('#note-error')).toHaveText('한 글자 이상 적어 주세요.');
+  await sheet.locator('#note-text').fill('손목을 풀었더니 편함');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  await expect(sheet).toBeHidden();
+
+  await switchTo(page, '드라이버');
+  await add10(page);
+  await page.getByRole('button', { name: '고칠 점', exact: true }).click();
+  await sheet.locator('#note-text').fill('오른쪽으로 밀림');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  const notes = page.locator('#note-list > li');
+  await expect(notes).toHaveCount(2);
+  // Newest first, each with its kind, the club in hand and what was written.
+  await expect(notes.first()).toContainText('고칠 점');
+  await expect(notes.first()).toContainText('드라이버');
+  await expect(notes.first()).toContainText('오른쪽으로 밀림');
+  await expect(notes.last()).toContainText('7번 아이언');
+
+  // 되돌리기 takes back the last ten balls, never a note written since.
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('0');
+  await expect(notes).toHaveCount(2);
+
+  await page.reload();
+  await expect(notes).toHaveCount(2);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await notes.first().getByRole('button', { name: '고칠 점 지우기' }).click();
+  await expect(notes).toHaveCount(1);
+
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#f-notes > li')).toHaveCount(1);
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-facts')).toContainText('손목을 풀었더니 편함');
+  await expect(page.locator('#detail-export')).toHaveValue(/\n\n> 느낀 점\(7번 아이언\): 손목을 풀었더니 편함$/);
+  expect((await stored(page, HISTORY))[0].notes).toEqual([expect.objectContaining({ kind: 'feel', club: '7i', text: '손목을 풀었더니 편함' })]);
+});
+
+test('keeps the finish sheet\'s words when 되돌리기 takes back a count after them', async ({ page }) => {
+  await start(page);
+  await add10(page);
+  await add10(page);
+  await page.getByRole('button', { name: '마치기' }).click();
+  await page.locator('#finish-sheet').getByLabel('몸의 느낌').fill('어깨가 편함');
+  await page.locator('#finish-sheet').getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('10');
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-sheet').getByLabel('몸의 느낌')).toHaveValue('어깨가 편함');
+});
+
+test('reads sessions an earlier version kept under the v1 keys, and leaves those keys as they were', async ({ page }) => {
+  const { iso } = today();
+  const old = done('old', `${iso.slice(0, 7)}-01`, [{ club: '7i', balls: 40 }]);
+  const open = { ...done('open', iso, [{ club: 'dr', balls: 20 }]), endedAt: null };
+  await page.goto('/');
+  await page.evaluate(([history, session]) => {
+    localStorage.setItem('range-note:history:v1', JSON.stringify(history));
+    localStorage.setItem('range-note:session:v1', JSON.stringify(session));
+  }, [[old], open] as const);
+  await page.reload();
+  await expect(count(page)).toHaveText('20');
+  await tab(page, '지난 연습').click();
+  await expect(page.locator('#history-list .item')).toHaveCount(1);
+  expect((await stored(page, SESSION)).version).toBe(2);
+  expect((await stored(page, HISTORY)).map((s: { id: string; notes: unknown[] }) => [s.id, s.notes])).toEqual([['old', []]]);
+  expect(await page.evaluate(() => [localStorage.getItem('range-note:session:v1') !== null, localStorage.getItem('range-note:history:v1') !== null])).toEqual([true, true]);
+});
+
+test('puts the targets aside while a session\'s view is scrolled, and back at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seeded = DESIGN_SEED();
+  const session = seeded[SESSION] as { blocks: unknown[] };
+  // Enough clubs that 연습 scrolls under the dock.
+  session.blocks = ['dr', '3w', '5w', 'ut', '4i', '5i', '6i', '7i'].map((club) => ({ club, balls: 10, left: 0, center: 0, right: 0 }));
+  await seed(page, seeded);
+  const opacity = () => page.locator('#marks').evaluate((c) => getComputedStyle(c).opacity);
+  await expect.poll(opacity).toBe('1');
+  await page.locator('#views').evaluate((el) => el.scrollTo(0, 200));
+  await expect.poll(opacity).toBe('0');
+  await page.locator('#views').evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(opacity).toBe('1');
 });

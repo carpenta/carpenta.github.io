@@ -13,8 +13,24 @@ export interface Block {
   right: number;
 }
 
+/** 느낀 점 (what was felt) or 고칠 점 (what to fix): a note written while practising (v3). */
+export type NoteKind = 'feel' | 'fix';
+
+export interface Note {
+  kind: NoteKind;
+  text: string;
+  /** The club in hand when it was written. */
+  club: ClubId;
+  /** ms, when it was written: also its name within the session, so no two share one. */
+  at: number;
+}
+
+/**
+ * Version 2 (v3 of the app) adds `notes`. A version 1 record, written before notes, reads as one with none; this
+ * version writes only version 2, under new keys (storage.ts), so an earlier copy of the app never drops them.
+ */
 export interface Session {
-  version: 1;
+  version: 2;
   id: string;
   /** Local date the session started, YYYY-MM-DD. */
   date: string;
@@ -30,11 +46,14 @@ export interface Session {
   stuck: string;
   next: string;
   cue: string;
+  /** Written while practising, in the order written. */
+  notes: Note[];
 }
 
 export const MAX_BALLS = 999;
 export const PLACE_MAX = 40;
 export const NOTE_MAX = 400;
+export const NOTES_MAX = 50;
 export const DEFAULT_PLACE = '인도어 연습장';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -49,7 +68,7 @@ export const cleanNote = (text: string): string =>
 
 export function newSession(now: Date, place: string, club: ClubId, id: string): Session {
   return {
-    version: 1,
+    version: 2,
     id,
     date: localDate(now),
     place: clean(place, PLACE_MAX) || DEFAULT_PLACE,
@@ -61,8 +80,23 @@ export function newSession(now: Date, place: string, club: ClubId, id: string): 
     stuck: '',
     next: '',
     cue: '',
+    notes: [],
   };
 }
+
+/**
+ * Keeps what was felt or what to fix, folded as notes are, with the club in hand and the time; null for an empty note
+ * or past the cap. Balls, clubs and the practice time stay as they were. Two notes in one millisecond get two times.
+ */
+export function addNote(session: Session, kind: NoteKind, text: string, now: number): Session | null {
+  const written = cleanNote(text);
+  if (!written || session.notes.length >= NOTES_MAX) return null;
+  const at = Math.max(now, ...session.notes.map((note) => note.at + 1));
+  return { ...session, notes: [...session.notes, { kind, text: written, club: current(session).club, at }] };
+}
+
+/** Takes away the note written at `at`. */
+export const removeNote = (session: Session, at: number): Session => ({ ...session, notes: session.notes.filter((note) => note.at !== at) });
 
 export const current = (session: Session): Block => session.blocks[session.blocks.length - 1];
 
@@ -156,17 +190,36 @@ export function parseBlock(value: unknown): Block | null {
   return { club: b.club, balls: b.balls, left: b.left, center: b.center, right: b.right };
 }
 
+export function parseNote(value: unknown): Note | null {
+  if (!value || typeof value !== 'object') return null;
+  const n = value as Record<string, unknown>;
+  if ((n.kind !== 'feel' && n.kind !== 'fix') || !isText(n.text, NOTE_MAX) || !n.text || !isClub(n.club) || !isTime(n.at)) return null;
+  return { kind: n.kind, text: n.text, club: n.club, at: n.at };
+}
+
+/** A version 2 record's notes, or [] for a version 1 record (written before notes, so it may carry none). */
+function parseNotes(s: Record<string, unknown>): Note[] | null {
+  if (s.version === 1) return 'notes' in s ? null : [];
+  if (!Array.isArray(s.notes) || s.notes.length > NOTES_MAX) return null;
+  const notes = s.notes.map(parseNote);
+  if (notes.some((note) => note === null)) return null;
+  if (new Set(notes.map((note) => note!.at)).size !== notes.length) return null;
+  return notes as Note[];
+}
+
 export function parseSession(value: unknown): Session | null {
   if (!value || typeof value !== 'object') return null;
   const s = value as Record<string, unknown>;
-  if (s.version !== 1 || !isText(s.id, 64) || !s.id || !isDate(s.date) || !isText(s.place, PLACE_MAX)) return null;
+  if ((s.version !== 1 && s.version !== 2) || !isText(s.id, 64) || !s.id || !isDate(s.date) || !isText(s.place, PLACE_MAX)) return null;
   if (!isTime(s.startedAt) || !(s.lastBallAt === null || isTime(s.lastBallAt)) || !(s.endedAt === null || isTime(s.endedAt))) return null;
   if (!Array.isArray(s.blocks) || s.blocks.length === 0 || s.blocks.length > 60) return null;
   const blocks = s.blocks.map(parseBlock);
   if (blocks.some((block) => block === null)) return null;
   for (const key of ['feel', 'stuck', 'next', 'cue'] as const) if (!isText(s[key], NOTE_MAX)) return null;
+  const notes = parseNotes(s);
+  if (!notes) return null;
   return {
-    version: 1,
+    version: 2,
     id: s.id,
     date: s.date,
     place: s.place,
@@ -178,6 +231,7 @@ export function parseSession(value: unknown): Session | null {
     stuck: s.stuck as string,
     next: s.next as string,
     cue: s.cue as string,
+    notes,
   };
 }
 

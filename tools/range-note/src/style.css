@@ -94,6 +94,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 
 /* ---------- The ground: the painted range, fixed under everything; a veil over it off a session's screen. ---------- */
 #ground, #marks { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; pointer-events: none; }
+#marks { transition: opacity 150ms ease-out; }
+body.scrolled #marks { opacity: 0; }
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .app.veiled { background: var(--veil); }
 
@@ -365,6 +367,18 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }
 .tab:active, .bar-menu:active { background: var(--fill); }
 
+/* ---------- Notes while practising (v3): two buttons over the range, the notes in a card, newest first ---------- */
+.note-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.note-add .btn { min-height: 44px; }
+.note-list { display: grid; gap: 0; }
+.note-list > li + li { border-top: 1px solid var(--line); }
+.note { display: grid; gap: 4px; padding: 10px 0; }
+.note-top { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.note-kind { font-size: var(--t-s); font-weight: var(--w-value); }
+.note-top .meta { flex: 1; min-width: 0; font-size: var(--t-s); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
+.note-top .icon-btn { margin: -10px -12px -10px 0; }
+.note-text { font-size: var(--t-m); white-space: pre-line; }
+
 /* ---------- 지난 연습 ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stats div { display: grid; gap: 2px; min-width: 0; }
@@ -516,5 +530,5 @@ dialog.menu-sheet {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .club, .tab .ti, .bar-menu .ti { transition: none; }
+  .btn, .club, .tab .ti, .bar-menu .ti, #marks { transition: none; }
 }
