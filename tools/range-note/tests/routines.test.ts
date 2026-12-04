@@ -55,6 +55,21 @@ describe('practice routines (v5)', () => {
     expect(low.steps.every((s) => s.club.endsWith('i') || s.club === 'pw')).toBe(true);
     expect(low.notes?.fix).toContain('공 뒤');
   });
+
+  it('make the direction one aim before it swings: a stick by the feet, the face on a spot before the feet, the ball started over it, the fairway as 가운데, a new target each ball', () => {
+    const direction = findRoutine('direction-80')!;
+    const focus = direction.steps.map((s) => s.focus);
+    expect(focus[0]).toContain('평행');
+    const aim = focus.findIndex((f) => f.includes('페이스 먼저'));
+    const start = focus.findIndex((f) => f.includes('출발'));
+    expect(aim).toBeGreaterThanOrEqual(0);
+    expect(start).toBeGreaterThan(aim);
+    expect(direction.steps.find((s) => s.club === 'dr')?.focus).toContain('가운데');
+    expect(focus.at(-1)).toContain('목표를 바꾸');
+    // The note asks how the ball started and how it bent, which a path drill would need to know.
+    expect(direction.notes?.feel).toContain('출발');
+    expect(direction.notes?.fix).toContain('휨');
+  });
 });
 
 describe('routines made on the phone (v8)', () => {

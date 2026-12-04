@@ -55,6 +55,24 @@ export const ROUTINES: readonly Routine[] = [
     notes: { feel: '예: 동전까지 쓸고 지나감, 손이 공 앞에 있었음', fix: '예: 수건을 두 번 건드림, 스친 자리가 공 뒤' },
   },
   {
+    // Direction (v13): the aim, then the start line, then the fairway, through what coaches give for it (sources in
+    // docs/DESIGN.md). The face is aimed over a spot ahead of the ball before the feet are set, and the ball is started
+    // over that spot, as the face at impact mostly sets where a ball starts. The driver's fairway between two flags is
+    // what 가운데 means, and the last step changes the target every ball. There is no path drill: a slice and a hook want
+    // opposite ones, and a preset cannot know which the player has. Each step's note asks how the ball started and bent.
+    id: 'direction-80',
+    title: '방향성 80구',
+    summary: '스틱과 스팟으로 조준하고, 공이 출발하는 방향부터 바로잡기',
+    steps: [
+      { club: 'pw', balls: 15, focus: '스틱이나 클럽을 발끝 앞에, 목표선과 평행하게' },
+      { club: '9i', balls: 15, focus: '공 앞 50cm 스팟에 페이스 먼저, 발은 그다음' },
+      { club: '8i', balls: 15, focus: '9시-3시 스윙, 공이 스팟 위로 출발하게' },
+      { club: 'dr', balls: 15, focus: '두 깃발 사이를 가운데로 정하고 치기' },
+      { club: '7i', balls: 20, focus: '매 공 목표를 바꾸고, 스팟부터 다시 잡기' },
+    ],
+    notes: { feel: '예: 스팟에 페이스를 먼저 맞추니 곧게 출발', fix: '예: 출발은 곧은데 끝에서 오른쪽으로 휨' },
+  },
+  {
     id: 'short-70',
     title: '숏게임 70구',
     summary: '웨지 거리 맞추기 위주, 아이언은 리듬만',
