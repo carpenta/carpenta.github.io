@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { buildId, CACHE_PREFIX, precacheFiles, serviceWorkerSource } from '../scripts/service-worker';
+import { devCsp, fillIcons } from '../vite.config';
+
+describe('the offline worker', () => {
+  it('precaches every built file but itself, source maps and dot files, in order', () => {
+    expect(precacheFiles(['sw.js', 'index.html', 'assets\\a.js', 'assets/a.js.map', '.DS_Store', 'assets/.hidden/x', 'icon-192.png'])).toEqual(['assets/a.js', 'icon-192.png', 'index.html']);
+  });
+
+  it('gets a new id when any file changes, whatever the order', () => {
+    const a = [{ path: 'a', content: '1' }, { path: 'b', content: '2' }];
+    expect(buildId(a)).toBe(buildId([...a].reverse()));
+    expect(buildId(a)).not.toBe(buildId([{ path: 'a', content: '1' }, { path: 'b', content: '3' }]));
+  });
+
+  it('names its cache after the app and waits for the page to say when to take over', () => {
+    const source = serviceWorkerSource({ files: ['index.html'], buildId: 'abc' });
+    expect(CACHE_PREFIX).toBe('range-note-');
+    expect(source).toContain('const CACHE = "range-note-abc";');
+    expect(source).toContain("event.data.type === 'SKIP_WAITING'");
+    // Installing never takes over by itself: skipWaiting runs only on the page's message.
+    expect(source.split("self.addEventListener('activate'")[0]).not.toContain('skipWaiting');
+  });
+});
+
+describe('the page build', () => {
+  const page = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self'; object-src 'none'" />`;
+
+  it('relaxes the CSP for vite dev only where vite needs it', () => {
+    expect(devCsp(page)).toContain("style-src 'self' 'unsafe-inline'");
+    expect(devCsp(page)).toContain("connect-src 'self' ws: wss:");
+    expect(devCsp(page)).toContain("object-src 'none'");
+  });
+
+  it('draws each icon placeholder, and refuses an unknown icon or one without a size', () => {
+    expect(fillIcons('<svg data-icon="home" data-size="m"></svg>')).toMatch(/^<svg data-icon="home" data-size="m" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*><path /);
+    expect(fillIcons('<svg class="x"></svg>')).toBe('<svg class="x"></svg>');
+    expect(() => fillIcons('<svg data-icon="nope" data-size="m"></svg>')).toThrow('no icon "nope"');
+    expect(() => fillIcons('<svg data-icon="home"></svg>')).toThrow('names no size role');
+  });
+});

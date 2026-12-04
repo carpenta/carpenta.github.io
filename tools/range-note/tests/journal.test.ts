@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { blockLabel, cell, clock, dateLabel, durationLabel, exportText, journalRow, shortDate, timeLabel } from '../src/journal';
+import { addBalls, addDirection, newSession, switchClub, type Session } from '../src/session';
+
+const at = (h: number, m: number) => new Date(2026, 11, 3, h, m).getTime();
+
+/** The 2026-12-03 practice the journal recorded: irons then the driver, 300 balls. */
+function practice(): Session {
+  let s = newSession(new Date(at(17, 2)), '인도어 연습장', '6i', 's1');
+  s = addBalls(s, 200, at(17, 40));
+  s = switchClub(s, 'dr');
+  s = addBalls(s, 90, at(18, 0));
+  for (const d of ['center', 'left', 'center', 'right', 'right', 'center', 'left', 'center', 'right', 'center'] as const) s = addDirection(s, d, at(18, 5));
+  return { ...s, endedAt: at(18, 5), feel: '손목을 풀면서 스윙이 편해짐', stuck: '드라이버가 가운데로 안 감', next: '' };
+}
+
+describe('labels', () => {
+  it('names the day of the week', () => {
+    expect(dateLabel('2026-12-03')).toBe('2026-12-03 (목)');
+    expect(shortDate('2026-12-06')).toBe('12월 6일 (일)');
+  });
+
+  it('writes times and durations the way the journal does', () => {
+    expect(clock(at(7, 5))).toBe('07:05');
+    expect(durationLabel(45)).toBe('45분');
+    expect(durationLabel(60)).toBe('1시간');
+    expect(durationLabel(63)).toBe('1시간 3분');
+    expect(timeLabel(newSession(new Date(at(17, 2)), '', 'dr', 'x'))).toBe('17:02 시작');
+    expect(timeLabel(practice())).toBe('17:02~18:05 (1시간 3분)');
+  });
+
+  it('shows how many checked balls went to the middle', () => {
+    expect(blockLabel({ club: 'dr', balls: 100, left: 5, center: 12, right: 8 })).toBe('드라이버 100(가운데 12/25)');
+    expect(blockLabel({ club: '7i', balls: 200, left: 0, center: 0, right: 0 })).toBe('7번 아이언 200');
+  });
+});
+
+describe('a journal cell', () => {
+  it('is one line with pipes escaped, and — when empty', () => {
+    expect(cell('a | b\n\n c ')).toBe('a \\| b / c');
+    expect(cell('  \n ')).toBe('—');
+    expect(cell('C:\\temp')).toBe('C:\\\\temp');
+  });
+});
+
+describe('the journal row', () => {
+  it('fills the practice table\'s six columns', () => {
+    expect(journalRow(practice())).toBe(
+      '| 2026-12-03 (목) | 인도어 연습장 · 17:02~18:05 (1시간 3분) | 300구 · 6번 아이언 200 → 드라이버 100(가운데 5/10) | 손목을 풀면서 스윙이 편해짐 | 드라이버가 가운데로 안 감 | — |',
+    );
+  });
+
+  it('leaves out a club with no balls and puts the cue under the row', () => {
+    const s = { ...switchClub(practice(), 'pw'), cue: '어드레스 견고히\n힘 빼기' };
+    const text = exportText(s);
+    expect(text.split('\n')[0]).not.toContain('피칭');
+    expect(text).toMatch(/\n\n> 오늘 찾은 큐: 어드레스 견고히 \/ 힘 빼기$/);
+  });
+
+  it('copies only the row when no cue was found', () => {
+    expect(exportText(practice())).toBe(journalRow(practice()));
+  });
+});

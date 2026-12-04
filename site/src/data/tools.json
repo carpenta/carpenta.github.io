@@ -28,5 +28,15 @@
       "en": "Pick a course to start from its official pars, then tap to count drives, approaches, putts, OBs and mulligans on each hole, with live totals and a round analysis."
     },
     "tags": ["Golf", "Scorecard"]
+  },
+  {
+    "slug": "range-note",
+    "kind": "built",
+    "title": { "ko": "Range Note — 연습장 노트", "en": "Range Note — driving range log" },
+    "description": {
+      "ko": "인도어 연습장에서 클럽을 바꿔 가며 공 수와 방향을 탭으로 세고, 느낌·막힌 것·다음 연습과 스윙 큐를 남겨 골프 일지용 한 줄로 복사합니다.",
+      "en": "Count balls and where they went club by club at the driving range, note how it felt, what got stuck and what to practise next, keep swing cues, and copy the session as one line for a golf journal."
+    },
+    "tags": ["Golf", "Practice"]
   }
 ]

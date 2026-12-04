@@ -1,0 +1,91 @@
+// The words a session is shown and copied with: dates, times, and one row of the golf journal's practice table
+// (| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |).
+import { clubName } from './clubs';
+import { minutes, played, totals, type Block, type Session } from './session';
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+const parts = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return { y, m, d, weekday: WEEKDAYS[new Date(y, m - 1, d).getDay()] };
+};
+
+/** 2026-12-03 (목), the journal's date cell. */
+export function dateLabel(date: string): string {
+  return `${date} (${parts(date).weekday})`;
+}
+
+/** 12월 3일 (목), for the screen. */
+export function shortDate(date: string): string {
+  const { m, d, weekday } = parts(date);
+  return `${m}월 ${d}일 (${weekday})`;
+}
+
+/** 17:02, local time. */
+export function clock(ms: number): string {
+  const date = new Date(ms);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** 45분, 1시간, 1시간 3분. */
+export function durationLabel(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m}분`;
+  return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+}
+
+/** 17:02~18:05 (1시간 3분), or 17:02 시작 before any ball. */
+export function timeLabel(session: Session): string {
+  const mins = minutes(session);
+  const end = session.endedAt ?? session.lastBallAt;
+  if (mins === null || end === null) return `${clock(session.startedAt)} 시작`;
+  return `${clock(session.startedAt)}~${clock(end)} (${durationLabel(mins)})`;
+}
+
+/** 방향: 가운데 12 · 왼쪽 5 · 오른쪽 8, or '' when no flight was checked. */
+export function directionLabel(block: Pick<Block, 'left' | 'center' | 'right'>): string {
+  const checked = block.left + block.center + block.right;
+  if (checked === 0) return '';
+  return `가운데 ${block.center}/${checked}`;
+}
+
+/** 드라이버 100(가운데 12/25). */
+export function blockLabel(block: Block): string {
+  const direction = directionLabel(block);
+  return `${clubName(block.club)} ${block.balls}${direction ? `(${direction})` : ''}`;
+}
+
+/** 300구 · 7번 아이언 200 → 드라이버 100(가운데 12/25), or '' with no balls. */
+export function ballsLabel(session: Session): string {
+  const blocks = played(session);
+  if (blocks.length === 0) return '';
+  return `${totals(blocks).balls}구 · ${blocks.map(blockLabel).join(' → ')}`;
+}
+
+/** A table cell: one line, pipes escaped, empty as —. */
+export function cell(text: string): string {
+  const line = text.replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean).join(' / ');
+  return line ? line.replace(/\\/g, '\\\\').replace(/\|/g, '\\|') : '—';
+}
+
+export const JOURNAL_HEADER = '| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |';
+
+export function journalRow(session: Session): string {
+  const cells = [
+    dateLabel(session.date),
+    `${session.place} · ${timeLabel(session)}`,
+    ballsLabel(session),
+    session.feel,
+    session.stuck,
+    session.next,
+  ].map(cell);
+  return `| ${cells.join(' | ')} |`;
+}
+
+/** What 일지용 복사 copies: the row, and the cue found that day as a quote under it. */
+export function exportText(session: Session): string {
+  const cue = session.cue.replace(/\r\n?/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean).join(' / ');
+  return cue ? `${journalRow(session)}\n\n> 오늘 찾은 큐: ${cue}` : journalRow(session);
+}
