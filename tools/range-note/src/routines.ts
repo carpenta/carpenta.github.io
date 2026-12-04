@@ -20,6 +20,8 @@ export interface Routine {
   /** One line under the title in the picker. */
   summary: string;
   steps: RoutineStep[];
+  /** The examples in the note asked at each step's end, by kind (v6): what this routine wants written down. */
+  notes?: { feel: string; fix: string };
 }
 
 export const ROUTINES: readonly Routine[] = [
@@ -35,6 +37,22 @@ export const ROUTINES: readonly Routine[] = [
       { club: 'ut', balls: 15, focus: '쓸어 치는 정타' },
       { club: 'sw', balls: 20, focus: '75·50·25m로 거리 줄이며 마무리' },
     ],
+  },
+  {
+    // Low point (v6): the club's lowest point just ahead of the ball and in the same place every time, through the
+    // drills coaches give for it (sources in docs/DESIGN.md). A towel behind the ball and a coin ahead of it show, on a
+    // mat, the heavy strike a mat hides; each step's note asks where the club met the mat.
+    id: 'low-point-80',
+    title: '로우포인트 80구',
+    summary: '수건과 동전으로 매트가 숨기는 뒤땅을 드러내고, 최저점을 공 앞으로',
+    steps: [
+      { club: 'pw', balls: 15, focus: '9시-3시 펀치, 손을 공 앞에 두고 끊어 치기' },
+      { club: '9i', balls: 15, focus: '접은 수건을 공 뒤 20cm에, 건드리지 않기' },
+      { club: '7i', balls: 15, focus: '공 앞 5cm 동전까지 쓸고 지나가기' },
+      { club: '8i', balls: 10, focus: '오른발을 뒤로 빼 발끝만, 압력은 왼발로' },
+      { club: '7i', balls: 25, focus: '풀스윙, 임팩트 때 왼골반을 왼발목 앞으로' },
+    ],
+    notes: { feel: '예: 동전까지 쓸고 지나감, 손이 공 앞에 있었음', fix: '예: 수건을 두 번 건드림, 스친 자리가 공 뒤' },
   },
   {
     id: 'short-70',
