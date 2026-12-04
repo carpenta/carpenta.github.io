@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { setMyRoutines } from '../src/routines';
 import {
   addBalls, addDirection, addMiss, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
-  nextStep, parseHistory, parseSession, played, removeNote, routineStep, setBalls, switchClub, totals, type Session,
+  goalResult, nextStep, parseHistory, parseSession, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Session,
 } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m);
@@ -137,7 +137,7 @@ describe('reading a stored session', () => {
   const good = (): Session => ({ ...addNote(addDirection(addBalls(start(), 10, 5), 'center', 6), 'feel', '편함', 7)!, feel: '편함' });
 
   it('reads a session written before notes and mishits (version 1) as one with none of either', () => {
-    const { notes: _notes, routine: _routine, ...rest } = good();
+    const { notes: _notes, routine: _routine, goal: _goal, ...rest } = good();
     const blocks = rest.blocks.map(({ fat: _f, top: _t, shank: _s, ...block }) => block);
     expect(parseSession({ ...rest, blocks, version: 1 })).toEqual({ ...good(), notes: [] });
     // A version 1 record never carried mishits, so one that claims them is refused.
@@ -208,7 +208,7 @@ describe('mishits (v4)', () => {
 
   it('read a block written before mishits (version 1) as one with none', () => {
     const v1 = { ...start(), version: 1, notes: undefined, blocks: [{ club: '7i', balls: 3, left: 1, center: 0, right: 0 }] };
-    const { notes: _drop, routine: _none, ...record } = v1;
+    const { notes: _drop, routine: _none, goal: _noGoal, ...record } = v1;
     expect(parseSession(record)?.blocks).toEqual([{ club: '7i', balls: 3, left: 1, center: 0, right: 0, fat: 0, top: 0, shank: 0 }]);
   });
 });
@@ -265,5 +265,29 @@ describe('a routine made on the phone (v8)', () => {
     expect(s.blocks.map((b) => [b.club, b.balls])).toEqual([['sw', 20], ['sw', 0]]);
     expect(routineStep(s)).toMatchObject({ index: 1, club: 'sw', balls: 0, target: 10, done: false });
     setMyRoutines([]);
+  });
+});
+
+describe('a goal for the session (v9)', () => {
+  const fresh = () => newSession(at(9, 0), '연습장', '7i', 'g1');
+
+  it('counts mishits per ball for its club or every club, or the middle\'s share of the checked balls', () => {
+    let s = addMiss(addMiss(addBalls(fresh(), 18, 1), 'fat', 2), 'top', 3);
+    s = addDirection(switchClub(s, 'dr'), 'center', 4);
+    expect(goalResult(s.blocks, { kind: 'miss', club: '7i', target: 10 })).toEqual({ count: 2, of: 20, value: 10, met: true });
+    expect(goalResult(s.blocks, { kind: 'miss', club: '', target: 5 })).toEqual({ count: 2, of: 21, value: 10, met: false });
+    expect(goalResult(s.blocks, { kind: 'center', club: '', target: 50 })).toEqual({ count: 1, of: 1, value: 100, met: true });
+    expect(goalResult(s.blocks, { kind: 'center', club: '7i', target: 50 })).toEqual({ count: 0, of: 0, value: null, met: null });
+  });
+
+  it('is kept and read back, taken away, and a record from before goals (v3 to v8) has none; a bad one is refused', () => {
+    const s = setGoal(fresh(), { kind: 'center', club: '', target: 40 });
+    expect(parseSession(JSON.parse(JSON.stringify(s)))?.goal).toEqual({ kind: 'center', club: '', target: 40 });
+    expect(setGoal(s, null).goal).toBeNull();
+    const { goal: _goal, ...before } = s;
+    expect(parseSession(before)?.goal).toBeNull();
+    for (const goal of [{ kind: 'far', club: '', target: 1 }, { kind: 'miss', club: 'x', target: 1 }, { kind: 'miss', club: '7i', target: 101 }, { kind: 'miss', club: '7i', target: 2.5 }, 'miss']) {
+      expect(parseSession({ ...s, goal }), JSON.stringify(goal)).toBeNull();
+    }
   });
 });

@@ -109,6 +109,7 @@
       <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="title" id="finish-summary"></p>
+        <p class="hint" id="finish-goal" hidden></p>
         <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
@@ -202,6 +203,26 @@
         <p class="hint error" id="r-error" role="alert" hidden></p>
         <button class="btn" type="button" data-close>취소</button>
         <button class="btn primary" id="r-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- One goal for the session (v9): fewer mishits or more to the middle, for a club or every club. -->
+    <dialog class="sheet" id="goal-sheet" aria-labelledby="goal-title">
+      <header class="sheet-head"><h2 id="goal-title">오늘의 목표</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">하나만 정해요. 연습하는 동안 지금 비율이 보이고, 마치기와 일지 복사에 결과가 남아요.</p>
+        <div class="kind" role="group" aria-label="목표 종류">
+          <button class="btn" id="goal-miss" type="button" aria-pressed="true">실수 줄이기</button>
+          <button class="btn" id="goal-center" type="button" aria-pressed="false">가운데 늘리기</button>
+        </div>
+        <div class="field"><span id="goal-club-label">클럽</span><button class="btn pick" id="goal-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button></div>
+        <label class="field"><span id="goal-target-label">실수 비율, 이 % 이하로</span><input id="goal-target" type="number" inputmode="numeric" min="0" max="100" step="1" enterkeyhint="done" /></label>
+        <button class="btn danger" id="goal-clear" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>목표 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="goal-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="goal-save" type="button">정하기</button>
       </footer>
     </dialog>
 

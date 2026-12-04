@@ -7,7 +7,7 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
-import { ballsLabel, clock, durationLabel, exportText, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
+import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
 import {
   buildRoutine, findRoutine, FOCUS_MAX, isMyRoutine, MY_ROUTINES_MAX, parseMyRoutines, routineBalls, ROUTINES, setMyRoutines, STEP_BALLS_MAX,
@@ -15,10 +15,10 @@ import {
 } from './routines';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
-  nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, switchClub, totals, type Block, type Note,
-  type NoteKind, type Session,
+  goalResult, nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Block, type Note,
+  type GoalKind, type NoteKind, type Session,
 } from './session';
-import { clubTotals, monthOf, monthSummary } from './stats';
+import { clubTotals, clubTrends, monthOf, monthSummary, type TrendMetric } from './stats';
 import { KEYS, LEGACY_KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
 import { VERSION_LABEL } from './version';
 import { screenKeeper } from './wake';
@@ -143,12 +143,12 @@ let picked: ((club: ClubId | '' | null) => void) | null = null;
  * The club sheet as a picker: resolves with the club tapped, '' for 공통 when offered, or null when closed. It opens over
  * another sheet where one is open (the finish and cue sheets), in place of a <select>.
  */
-function pickClub(title: string, hint: string, chosen: ClubId | '', common: boolean): Promise<ClubId | '' | null> {
+function pickClub(title: string, hint: string, chosen: ClubId | '', common: boolean, commonLabel = '공통'): Promise<ClubId | '' | null> {
   setText($('club-sheet-title'), title);
   setText($('club-sheet-hint'), hint);
   const buttons = clubButtons(chosen || null, (club) => answer(club));
   if (common) {
-    const any = h('button', { class: 'club', type: 'button', 'data-club': '', 'aria-pressed': String(chosen === '') }, '공통');
+    const any = h('button', { class: 'club', type: 'button', 'data-club': '', 'aria-pressed': String(chosen === '') }, commonLabel);
     any.addEventListener('click', () => answer(''));
     buttons.unshift(any);
   }
@@ -324,15 +324,18 @@ function renderPractice(): void {
       h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
     const strip = routineStrip(s);
     if (strip) nodes.push(strip);
+    // The day's goal (v9), under the routine and over the cue.
+    const goal = goalStrip(s);
+    if (goal) nodes.push(goal);
     const cue = cueFor(cues, current(s).club);
     if (cue) nodes.push(cueCard(cue));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
-    nodes.push(h('div', { class: 'note-add', role: 'group', 'aria-label': '연습 메모 남기기' },
+    nodes.push(h('div', { class: 'note-add', role: 'group', 'aria-label': '메모와 목표' },
       ...(['feel', 'fix'] as const).map((kind) => {
         const add = h('button', { class: 'btn map', type: 'button', 'aria-haspopup': 'dialog' }, icon('plus', 'ctl'), NOTE_LABEL[kind]);
         add.addEventListener('click', () => openNote(kind));
         return add;
-      })));
+      }), goalButton()));
     // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
     nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
       ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1)).reverse()));
@@ -405,6 +408,7 @@ function renderHistory(): void {
         return h('li', {}, h('span', {}, clubName(total.club)), h('span', { class: 'track', 'aria-hidden': 'true' }, fill), h('b', {}, String(total.balls)));
       }))));
   }
+  nodes.push(trendCard());
   nodes.push(h('h2', { class: 'label', id: 'list-title' }, '지난 연습'));
   nodes.push(h('ol', { class: 'list card', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
     const item = h('button', { class: 'item', type: 'button', 'data-id': s.id },
@@ -661,6 +665,122 @@ $('step-fix').addEventListener('click', () => setStepKind('fix'));
 $('step-save').addEventListener('click', () => endStep(true));
 $('step-skip').addEventListener('click', () => endStep(false));
 
+// ---------- A goal for the session (v9) ----------
+
+/** The session's goal over the range: what it is, where it stands, and a bar filled to now with the target marked. */
+function goalStrip(s: Session): HTMLElement | null {
+  if (!s.goal) return null;
+  const result = goalResult(s.blocks, s.goal);
+  const change = h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'dialog' }, '바꾸기');
+  change.addEventListener('click', openGoal);
+  const fill = h('i', {});
+  fill.style.width = `${result.value ?? 0}%`;
+  const mark = h('b', {});
+  mark.style.left = `${s.goal.target}%`;
+  return h('section', { class: 'goal-now', id: 'goal-now', 'aria-label': '오늘의 목표' },
+    h('div', { class: 'goal-head' }, icon('center', 'pill'), h('p', { class: 'title' }, goalLabel(s.goal)),
+      h('span', { class: 'tag' }, result.met === null ? '기록 전' : result.met ? '달성' : '아직'), change),
+    h('p', { class: 'goal-line' }, h('b', {}, result.value === null ? '—' : `${result.value}%`),
+      h('span', {}, `${s.goal.kind === 'miss' ? '실수' : '가운데'} ${result.count} / ${result.of}구`)),
+    h('span', { class: 'goal-bar', 'aria-hidden': 'true' }, fill, mark));
+}
+
+/** 목표 beside the notes' buttons: the goal sheet, to set the day's one goal or change it. */
+function goalButton(): HTMLButtonElement {
+  const button = h('button', { class: 'btn map', type: 'button', id: 'goal-open', 'aria-haspopup': 'dialog' }, icon('center', 'ctl'), '목표');
+  button.addEventListener('click', openGoal);
+  return button;
+}
+
+let goalKind: GoalKind = 'miss';
+
+function setGoalKind(kind: GoalKind): void {
+  goalKind = kind;
+  $('goal-miss').setAttribute('aria-pressed', String(kind === 'miss'));
+  $('goal-center').setAttribute('aria-pressed', String(kind === 'center'));
+  setText($('goal-target-label'), kind === 'miss' ? '실수 비율, 이 % 이하로' : '가운데 비율, 이 % 이상으로');
+  $<HTMLInputElement>('goal-target').value = kind === 'miss' ? '10' : '50';
+}
+
+function setGoalClub(club: ClubId | ''): void {
+  const button = $('goal-club');
+  button.dataset.club = club;
+  setText(button.querySelector('span')!, club ? clubName(club) : '모든 클럽');
+  button.setAttribute('aria-label', `목표의 클럽 ${club ? clubName(club) : '모든 클럽'}, 바꾸기`);
+}
+
+function openGoal(): void {
+  if (!session) return;
+  const goal = session.goal;
+  setGoalKind(goal?.kind ?? 'miss');
+  if (goal) $<HTMLInputElement>('goal-target').value = String(goal.target);
+  setGoalClub(goal ? goal.club : current(session).club);
+  $('goal-clear').hidden = !goal;
+  $('goal-error').hidden = true;
+  openSheet('goal-sheet');
+}
+
+$('goal-miss').addEventListener('click', () => setGoalKind('miss'));
+$('goal-center').addEventListener('click', () => setGoalKind('center'));
+$('goal-club').addEventListener('click', async () => {
+  const club = await pickClub('목표의 클럽', '이 클럽의 공만 셉니다. 모든 클럽을 고르면 오늘 친 공을 다 셉니다.', pickerClub('goal-club'), true, '모든 클럽');
+  if (club !== null) setGoalClub(club);
+});
+$('goal-save').addEventListener('click', () => {
+  if (!session) return;
+  const typed = $<HTMLInputElement>('goal-target').value.trim();
+  if (!/^\d{1,3}$/.test(typed) || Number(typed) > 100) {
+    setText($('goal-error'), '0부터 100 사이의 숫자로 적어 주세요.');
+    $('goal-error').hidden = false;
+    return;
+  }
+  closeSheet('goal-sheet');
+  // Not a count: 되돌리기 never takes a goal back, so setting one does not join the undo list.
+  setSession(setGoal(session, { kind: goalKind, club: pickerClub('goal-club'), target: Number(typed) }), false);
+  toast('오늘의 목표를 정했어요.');
+});
+$('goal-clear').addEventListener('click', () => {
+  if (!session) return;
+  closeSheet('goal-sheet');
+  setSession(setGoal(session, null), false);
+  toast('목표를 지웠어요.');
+});
+
+// ---------- Each club's trend on 지난 연습 (v9) ----------
+
+/** Which rate the trend card shows: mishits per ball, or the middle's share of the checked balls. */
+let trendMetric: TrendMetric = 'miss';
+
+/** Each club's rate over its last sessions: a bar a session, oldest first, and where it went from and to. */
+function trendCard(): HTMLElement {
+  const trends = clubTrends(history, trendMetric);
+  const toggle = h('div', { class: 'kind', role: 'group', 'aria-label': '추이 기준' }, ...(['miss', 'center'] as const).map((metric) => {
+    const button = h('button', { class: 'btn', type: 'button', 'aria-pressed': String(metric === trendMetric) }, metric === 'miss' ? '실수' : '가운데');
+    button.addEventListener('click', () => {
+      trendMetric = metric;
+      renderHistory();
+    });
+    return button;
+  }));
+  const rows = trends.slice(0, 8).map((trend) => {
+    // A row to its own highest value (10% at least), so a fall from 23% to 5% reads as one; the numbers say the rates.
+    const top = Math.max(10, ...trend.points.map((point) => point.value));
+    const bars = h('span', { class: 'spark', 'aria-hidden': 'true' }, ...trend.points.map((point) => {
+      const bar = h('i', {});
+      bar.style.height = `${Math.max(6, (point.value / top) * 100)}%`;
+      return bar;
+    }));
+    const first = trend.points[0].value;
+    const last = trend.points[trend.points.length - 1].value;
+    return h('li', {}, h('span', { class: 'name' }, clubName(trend.club)), bars, h('b', {}, `${first}% → ${last}%`));
+  });
+  return h('section', { class: 'card', id: 'trend', 'aria-labelledby': 'trend-title' },
+    h('h2', { class: 'label', id: 'trend-title' }, '클럽별 추이'),
+    toggle,
+    h('p', { class: 'hint' }, trendMetric === 'miss' ? '뒤땅·탑볼·생크가 친 공에서 차지한 비율, 낮을수록 좋아요. 연습 한 번이 막대 하나예요.' : '방향을 누른 공 중 가운데 비율, 높을수록 좋아요. 연습 한 번이 막대 하나예요.'),
+    rows.length ? h('ol', { class: 'trends', id: 'trend-list' }, ...rows) : h('p', { class: 'hint', id: 'trend-empty' }, '같은 클럽을 두 번 이상 연습하면 추이가 보여요.'));
+}
+
 // ---------- Routines made on the phone (v8) ----------
 
 /** The routine in the editor (null for a new one) and its steps as typed. */
@@ -816,6 +936,10 @@ function openFinish(): void {
   if (!session) return;
   const s = session;
   setText($('finish-summary'), together(ballsLabel(s)) || '아직 친 공이 없어요.');
+  // The day's goal and where it ended (v9).
+  const goalLine = $('finish-goal');
+  goalLine.hidden = !s.goal;
+  if (s.goal) setText(goalLine, `오늘의 목표 · ${goalLabel(s.goal)} → ${goalOutcome(goalResult(s.blocks, s.goal))}`);
   // What was written while practising, to look at while writing how it went (v3).
   $('f-notes').replaceChildren(...s.notes.map((note) => noteRow(note, false)));
   $('f-notes-row').hidden = s.notes.length === 0;
@@ -925,6 +1049,7 @@ function openDetail(id: string): void {
   setText($('detail-title'), `${shortDate(s.date)} 연습`);
   const facts: [string, string][] = [
     ['장소 · 시간', `${s.place} · ${timeLabel(s)}`],
+    ['오늘의 목표', s.goal ? `${goalLabel(s.goal)} → ${goalOutcome(goalResult(s.blocks, s.goal))}` : ''],
     ['몸의 느낌', s.feel],
     ['막힌 것', s.stuck],
     ['다음 연습', s.next],
