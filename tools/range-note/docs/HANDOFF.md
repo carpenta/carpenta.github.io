@@ -12,7 +12,7 @@
 
 ## 지금 상태 (2026-12-04)
 
-- v2: Fairway Note의 유리 체계로 옮김. 칠한 연습장 바탕, 섬 탭바, 라임 테두리, 골프 아이콘 세트이며 `IMPROVEMENTS.md`에 기록했습니다. 버전은 `src/version.ts`의 `VERSION` 하나이고 메뉴 › 앱 정보에만 보입니다. 개선 묶음마다 하나씩 올립니다.
+- v3: 연습 메모(느낀 점·고칠 점)와 그에 따른 저장 키 v2(연습·지난 연습) 이전. v2: Fairway Note의 유리 체계로 옮김. 칠한 연습장 바탕, 섬 탭바, 라임 테두리, 골프 아이콘 세트이며 `IMPROVEMENTS.md`에 기록했습니다. 버전은 `src/version.ts`의 `VERSION` 하나이고 메뉴 › 앱 정보에만 보입니다. 개선 묶음마다 하나씩 올립니다.
 - Fairway Note와 같은 구조와 검사(bun, Vite, Vitest, Playwright Chromium·WebKit)를 씁니다. 두 앱은 코드를 공유하지 않고, 글꼴 파일·서비스 워커 생성기·Wake Lock·dev CSP 플러그인을 복사해 왔습니다.
 
 ## 일하는 방식
