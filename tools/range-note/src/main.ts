@@ -572,7 +572,9 @@ function setStepKind(kind: NoteKind): void {
   stepKind = kind;
   $('step-feel').setAttribute('aria-pressed', String(kind === 'feel'));
   $('step-fix').setAttribute('aria-pressed', String(kind === 'fix'));
-  $<HTMLTextAreaElement>('step-text').placeholder = NOTE_EXAMPLE[kind];
+  // A routine may give its own examples (v6: 로우포인트 asks where the club met the mat).
+  const routine = session?.routine ? findRoutine(session.routine.id) : null;
+  $<HTMLTextAreaElement>('step-text').placeholder = routine?.notes?.[kind] ?? NOTE_EXAMPLE[kind];
 }
 
 /** A step's end, at its number or by 다음 단계: a note on the club that ended, then the next club (after the last, 마치기). */

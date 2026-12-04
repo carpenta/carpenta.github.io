@@ -949,7 +949,7 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await page.goto('/');
   await page.getByRole('button', { name: '루틴으로 시작' }).click();
   const picker = page.locator('#routine-sheet');
-  await expect(picker.locator('.routine')).toHaveCount(4);
+  await expect(picker.locator('.routine')).toHaveCount(5);
   await expect(picker.getByRole('button', { name: /숏게임 70구/ })).toContainText('샌드 20 → 어프로치 20 → 피칭 15 → 7번 아이언 15');
   await picker.getByRole('button', { name: /숏게임 70구/ }).click();
   await expect(picker).toBeHidden();
@@ -966,6 +966,8 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await expect(step).toBeVisible();
   await expect(step.locator('#step-title')).toHaveText('샌드 20구 끝');
   await expect(step.locator('#step-next')).toContainText('어프로치 20구');
+  // A routine with no examples of its own keeps the notes' own.
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /손목을 풀었더니/);
   await step.getByRole('button', { name: '고칠 점', exact: true }).click();
   await expect(step.getByRole('button', { name: '고칠 점', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await step.locator('#step-text').fill('50m가 짧음');
@@ -1007,4 +1009,31 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await page.keyboard.press('Escape');
   await expect(now).toContainText('루틴을 다 쳤어요');
   await expect(now.getByRole('button', { name: '다음 단계' })).toHaveCount(0);
+});
+
+// ---------- v6: a low point routine, its notes asking where the club met the mat ----------
+
+test('runs the low point routine: its drill on the strip, and the note at each club\'s end asks where the club met the mat', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /로우포인트 80구/ }).click();
+  await expect(page.locator('#club-name')).toHaveText('피칭');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/5');
+  await expect(now).toContainText('9시-3시 펀치');
+  await typeCount(page, '15');
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-hint')).toContainText('9시-3시 펀치');
+  await expect(step.locator('#step-next')).toContainText('9번 아이언 15구');
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /동전까지 쓸고 지나감/);
+  await step.locator('#step-fix').click();
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /스친 자리가 공 뒤/);
+  await step.locator('#step-text').fill('수건을 한 번 건드림, 스친 자리가 공 바로 뒤');
+  await step.getByRole('button', { name: '저장하고 다음' }).click();
+  await expect(step).toBeHidden();
+  await expect(page.locator('#club-name')).toHaveText('9번 아이언');
+  await expect(now).toContainText('2/5');
+  await expect(now).toContainText('수건');
+  expect((await stored(page, SESSION)).notes).toEqual([expect.objectContaining({ kind: 'fix', club: 'pw', text: '수건을 한 번 건드림, 스친 자리가 공 바로 뒤' })]);
 });

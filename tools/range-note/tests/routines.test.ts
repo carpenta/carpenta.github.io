@@ -40,4 +40,24 @@ describe('practice routines (v5)', () => {
   it('say their balls in their titles, which the picker shows with only the steps\' number', () => {
     for (const routine of ROUTINES) expect(routine.title, routine.id).toContain(`${routineBalls(routine)}구`);
   });
+
+  it('give their own note examples, when they do, for both kinds', () => {
+    for (const routine of ROUTINES.filter((r) => r.notes)) {
+      expect(routine.notes!.feel, routine.id).toMatch(/^예: ./);
+      expect(routine.notes!.fix, routine.id).toMatch(/^예: ./);
+    }
+  });
+
+  it('make the low point one of its drills: a punch first, a towel behind and a coin ahead, the lead foot, full swings last', () => {
+    const low = findRoutine('low-point-80')!;
+    const focus = low.steps.map((s) => s.focus);
+    expect(focus[0]).toContain('펀치');
+    expect(focus.some((f) => f.includes('수건'))).toBe(true);
+    expect(focus.some((f) => f.includes('동전'))).toBe(true);
+    expect(focus.some((f) => f.includes('왼발'))).toBe(true);
+    expect(focus.at(-1)).toContain('풀스윙');
+    // Irons and the pitching wedge, the clubs hit off the mat, whose low point is ahead of the ball.
+    expect(low.steps.every((s) => s.club.endsWith('i') || s.club === 'pw')).toBe(true);
+    expect(low.notes?.fix).toContain('공 뒤');
+  });
 });
