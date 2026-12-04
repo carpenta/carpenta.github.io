@@ -7,13 +7,14 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
-import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, missParts, NOTE_LABEL, roundLine, shortDate, timeLabel } from './journal';
+import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, MISS_LABEL, missParts, NOTE_LABEL, roundLine, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
 import {
   buildRoutine, findRoutine, FOCUS_MAX, isMyRoutine, MY_ROUTINES_MAX, parseMyRoutines, routineBalls, ROUTINES, setMyRoutines, STEP_BALLS_MAX,
   STEPS_MAX, type Routine, type StepDraft,
 } from './routines';
 import { NINE, NINE_SHOTS, shuffle } from './round';
+import { HINT_TEXT, missHint, showsAgain } from './hints';
 import { play as playTempo, playing as tempoPlaying, stop as stopTempo } from './metronome';
 import { DEFAULT_TEMPO, EVERY, PACES, tempoLabel, tempoSeconds, type Tempo } from './tempo';
 import {
@@ -348,6 +349,9 @@ function renderPractice(): void {
     // The tempo while it repeats (v11).
     const beat = tempoStrip();
     if (beat) nodes.push(beat);
+    // A mishit piling up on the row in hand (v12), with what usually causes it.
+    const pattern = hintCard(s);
+    if (pattern) nodes.push(pattern);
     const cue = cueFor(cues, inHand(s));
     if (cue) nodes.push(cueCard(cue));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
@@ -746,6 +750,32 @@ function handRow(s: Session): number {
   if (!shot || !s.round) return s.blocks.length - 1;
   for (let i = s.blocks.length - 1; i >= s.round.from; i--) if (s.blocks[i].club === shot.club && s.blocks[i].balls > 0) return i;
   return -1;
+}
+
+// ---------- Mishit patterns (v12) ----------
+
+/** Hints closed on this page: the row and the mishit, with how many there were when closed. */
+const closedHints = new Map<string, number>();
+
+/**
+ * A mishit piling up on the row in hand: the club, the mishit and its count, what usually causes it and what to try,
+ * and 닫기. Closed, it comes back once 3 more of the same mishit come on the row.
+ */
+function hintCard(s: Session): HTMLElement | null {
+  const row = handRow(s);
+  const block = s.blocks[row];
+  const hint = block ? missHint(block) : null;
+  if (!block || !hint) return null;
+  const key = `${s.id}:${row}:${hint.miss}`;
+  if (!showsAgain(hint, closedHints.get(key))) return null;
+  const close = h('button', { class: 'btn small', type: 'button' }, '닫기');
+  close.addEventListener('click', () => {
+    closedHints.set(key, hint.count);
+    render();
+  });
+  return h('section', { class: 'routine-now', id: 'hint-now', 'aria-label': '실수 패턴' },
+    h('div', { class: 'routine-head' }, icon('cue', 'pill'), h('p', { class: 'title' }, `${clubName(block.club)} ${MISS_LABEL[hint.miss]} ${hint.count}/${hint.of}구`), close),
+    h('p', { class: 'hint-text' }, HINT_TEXT[hint.miss]));
 }
 
 // ---------- The tempo sound (v11) ----------

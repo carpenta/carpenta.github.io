@@ -2,6 +2,24 @@
 
 버전마다 무엇을 왜 바꿨는지 쌓아 두는 기록입니다(Fairway Note의 `docs/IMPROVEMENTS.md`를 따름). 새 버전이 맨 위에 옵니다. 앱 안의 버전 표시는 `src/version.ts` 한 곳에서 옵니다.
 
+## v12 (실수 패턴 힌트) — 2026-12-05
+
+- **왜.** 사용자는 "실수 패턴 힌트도 만들어줘"라고 했습니다. v9 때 제안한 다섯 가지 중 마지막인 5번입니다.
+- **규칙.** 지금 칠 줄에서 같은 실수가 3개 이상이고 그 줄 공의 20% 이상이면 띠 하나가 뜹니다(그 줄이 5구 이상일 때). 실전 중에는 이번 샷 클럽의 줄을 봅니다(`src/hints.ts`).
+  - 줄은 공의 순서가 아니라 수만 가지고 있어서, 제안했던 '최근 10구 중'은 셀 수 없습니다. 그래서 줄 전체의 비율로 정했습니다.
+  - 실수가 둘 이상이면 많은 쪽을 말합니다. 같으면 뒤땅, 탑볼, 생크 순입니다.
+  - `닫기`로 닫으면, 같은 실수가 3개 더 나올 때 다시 뜹니다. 닫은 기록은 이 페이지에만 둡니다.
+- **문구.** 띠 제목은 "7번 아이언 뒤땅 4/14구"이고, 아래에 흔한 원인과 해 볼 것 한 줄이 옵니다.
+  - 뒤땅: 최저점이 공 뒤 → 왼발에 먼저 압력, 손은 공 앞, 공 뒤 20cm 수건. 로우포인트 조사 노트의 [HackMotion](https://hackmotion.com/low-point-control-drill/), [Golf.com, Jake Thurm](https://golf.com/instruction/3-ball-striking-drills-low-point-jake-thurm/)을 따랐습니다.
+  - 탑볼: 몸이 일찍 펴지거나 체중이 오른발에 남아 최저점이 들림 → 숙인 자세 그대로 왼발로, 공 앞 동전까지 쓸고 지나가기. [GOLFTEC](https://www.golftec.com/blog-posts/why-you-top-the-ball-on-your-golf-swing), [MyGolfSpy](https://mygolfspy.com/news-opinion/why-am-i-topping-the-ball-common-causes-and-quick-fixes/)를 따랐습니다.
+  - 생크: 내려오며 체중이 발끝으로 쏠림 → 발바닥 가운데 체중, 너무 가까이 서지 않기. [Golf Digest(David Leadbetter)](https://www.golfdigest.com/story/oh--no--you-ve-got-the-shanks--here-s-how-you-can-get-rid-of-the), [Golf.com(Jim Murphy)](https://golf.com/instruction/3-moves-stop-shanking-golf-ball-jim-murphy/)를 따랐습니다.
+- **잰 결과.** 단위 144개, Chromium · WebKit(iPhone 13) e2e 각 44개가 통과합니다.
+  - 단위: 규칙의 세 문턱(5구, 3개, 20%), 많은 쪽 · 같을 때의 순서, 닫은 뒤 3개 더.
+  - e2e 흐름: 3구에서는 조용함 → 5구에 3개로 뜸 → 닫기 → 2개 더에도 조용함 → 3개째에 다시 뜸 → 다른 클럽은 새로 → 드라이버 탑볼 문구.
+  - e2e는 코드를 쓴 뒤에 만들었습니다. 그래서 닫은 힌트가 다시 뜨지 않게 바꿨을 때 실패하는 것을 따로 확인했습니다.
+  - 디자인 검사에 힌트가 뜬 화면을 더해 19개 화면이 되었습니다. WebKit 360×640 스크린샷으로 띠를 봤습니다.
+- **이 세션이 정한 것(상위 세션이 바꿀 수 있음).** 문턱(5구 · 3개 · 20%, 다시 3개), 세 문구, 방향(좌우 치우침) 힌트는 넣지 않음.
+
 ## v11 (템포 소리) — 2026-12-04
 
 - **왜.** 사용자는 "템포 소리 기능도 만들어줘"라고 했습니다. v9 때 제안한 다섯 가지 중 4번입니다.
