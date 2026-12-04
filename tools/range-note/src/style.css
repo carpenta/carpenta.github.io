@@ -206,7 +206,9 @@ body.scrolled #marks { opacity: 0; }
 /* The place under the question: a field-chip, its pencil saying it can be changed. */
 .place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin-top: 8px; padding: 0 14px; border-radius: var(--r-ctl); background: var(--field); text-shadow: none; }
 .place span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; }
-.place input { flex: 1; min-width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--on-glass); font-size: var(--t-l); font-weight: var(--w-label); }
+/* No width of its own (v7): WebKit counted the field's natural width (328px here: its default 20 characters in this
+   face) into the start screen's, which grew to 430px and scrolled sideways inside #views. The row gives it what is left. */
+.place input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--on-glass); font-size: var(--t-l); font-weight: var(--w-label); }
 .place input::placeholder { color: var(--on-glass-soft); }
 .place svg { color: var(--on-glass-soft); }
 .place:focus-within { box-shadow: var(--chosen-edge); }

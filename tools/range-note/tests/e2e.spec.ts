@@ -340,7 +340,9 @@ for (const size of [{ width: 360, height: 640 }, { width: 375, height: 553 }, { 
   test(`fits a ${size.width}×${size.height} phone: no sideways scroll, the counters whole and on screen`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto('/');
-    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    // The page and the view that scrolls (#views): a view wider than the screen scrolls sideways inside it, which the
+    // page's own width does not show (until v7 WebKit sized the start screen's place field by its font, 430px wide).
+    const sideways = () => page.evaluate(() => Math.max(...[document.documentElement, document.getElementById('views')!].map((el) => el.scrollWidth - el.clientWidth)));
     expect(await sideways()).toBe(0);
     // No club name spills out of its button.
     expect(await page.locator('#start-clubs button').evaluateAll((buttons) => buttons.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent))).toEqual([]);
@@ -624,6 +626,19 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
         faults.push(...(await page.evaluate(contrastFaults)).map((f) => `${name}: ${f}`));
       }
       expect(faults).toEqual([]);
+    });
+
+    test('no screen scrolls sideways: the page, the view and an open sheet each as wide as the screen (v7)', async ({ page }) => {
+      const spills: string[] = [];
+      for (const [name, go] of DESIGN_SCREENS) {
+        await go(page);
+        await settle(page);
+        spills.push(...(await page.evaluate(() => {
+          const boxes = [document.documentElement, document.getElementById('views')!, ...document.querySelectorAll('dialog[open] .sheet-body')];
+          return boxes.filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${el.id || el.className || el.tagName} ${el.scrollWidth} > ${el.clientWidth}`);
+        })).map((s) => `${name}: ${s}`));
+      }
+      expect(spills).toEqual([]);
     });
   });
 }
