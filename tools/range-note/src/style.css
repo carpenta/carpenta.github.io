@@ -51,7 +51,7 @@
   --icon-btn: 44px;
   --island: 62px;     /* the tab bar's height */
   --ring: 80px;
-  --open: clamp(8px, 100dvh - 690px, 132px);   /* the range left open above the ring on a tall phone */
+  --open: clamp(8px, 100dvh - 670px, 156px);   /* the range left open above the ring on a tall phone */
   /* ---------- Icons (Fairway Note v54's family) ---------- */
   --ic-line: 1.75; --ic-detail: 1.2;
   --ic-pill: 16px; --ic-ctl: 20px; --ic-nav: 22px; --ic-card: 24px; --ic-home: 26px;
@@ -94,6 +94,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 
 /* ---------- The ground: the painted range, fixed under everything; a veil over it off a session's screen. ---------- */
 #ground, #marks { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; pointer-events: none; }
+#marks { transition: opacity 150ms ease-out; }
+body.scrolled #marks { opacity: 0; }
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .app.veiled { background: var(--veil); }
 
@@ -105,12 +107,15 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   align-items: center;
   gap: 4px;
   min-height: calc(var(--bar) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(7px, env(safe-area-inset-left));   /* the icon and 마치기 on the panels' 16px edge */
+  /* 16px each side, so the title is centred on the screen (v4: 7px on the left set it 4.5px off); 홈's 44px target
+     reaches 9px into the margin, so its 26px drawing stands on the panels' 16px edge. */
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   color: var(--on-glass);
   text-shadow: var(--text-shade);
 }
 .home-link {
   justify-self: start;
+  margin-left: -9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -187,7 +192,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .card { display: grid; gap: 10px; padding: var(--m); }
 .hint.warn { color: var(--red-on-glass); }
 .label { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); }
-.view > .label { color: var(--on-glass); text-shadow: var(--text-shade); padding: 4px 4px 0; }
+.view > .label { color: var(--on-glass); text-shadow: var(--text-shade); padding: 4px 0 0; }   /* on the panels' 16px edge (v4) */
 .hint { font-size: var(--t-m); color: var(--on-glass-soft); }
 .error { color: var(--red-on-glass); }
 .title { font-size: var(--t-l); font-weight: var(--w-value); }
@@ -195,7 +200,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .notice p { flex: 1 1 12rem; }
 
 /* ---------- 연습, before a session: the question as the screen's title, the clubs, the place ---------- */
-.hero { display: grid; gap: 6px; padding: 8px 4px 4px; text-shadow: var(--text-shade); }
+.hero { display: grid; gap: 6px; padding: 8px 0 4px; text-shadow: var(--text-shade); }   /* on the panels' 16px edge, as Fairway Note's picker (v4) */
 .hero h2 { font-size: var(--t-2xl); font-weight: var(--w-value); line-height: 1.2; letter-spacing: -.01em; }
 .hero p { font-size: var(--t-m); }
 /* The place under the question: a field-chip, its pencil saying it can be changed. */
@@ -261,7 +266,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .cue-strip {
   display: grid;
   gap: 6px;
-  padding: 10px 14px;
+  padding: 10px var(--m);   /* its words 16px in, as every panel's (v4) */
   border-radius: var(--r-ctl);
   background: var(--map-glass);
   -webkit-backdrop-filter: var(--map-blur);
@@ -308,28 +313,32 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   display: grid;
   gap: 8px;
   margin: 0 max(var(--m), env(safe-area-inset-right)) 10px max(var(--m), env(safe-area-inset-left));
-  padding: 12px;
+  padding: 8px;   /* the controls' 8px corners concentric with the dock's 16px (v4) */
   border-radius: var(--r-card);
   background: var(--deep-glass);
   -webkit-backdrop-filter: var(--deep-blur);
   backdrop-filter: var(--deep-blur);
   box-shadow: var(--panel-line), var(--glass-drop);
 }
-.dock .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+/* Every row on the same three columns (v4): the club spans two, +10 spans two, 되돌리기 and +1 share the first. */
+.dock .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Controls in the tile radius, concentric with the dock's 16px corners over its 8px inset. */
+.dock .btn { border-radius: var(--r-tile); }
+.dock .club-btn { grid-column: span 2; }
 .club-btn { justify-content: flex-start; gap: 8px; padding: 0 12px; font-weight: var(--w-value); min-width: 0; }
 .club-btn .glyph { display: inline-flex; color: var(--on-glass-soft); }
 .club-btn .name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.count-btn { min-width: 6.5rem; }
+.count-btn { min-width: 0; }
 .count-btn .n { display: inline-flex; align-items: baseline; gap: 2px; }
 .count-btn b { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1; font-variant-numeric: tabular-nums; }
 .count-btn span { font-size: var(--t-m); font-weight: var(--w-label); }
-.dock .dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dock .misses .btn { min-height: 44px; padding: 0 6px; font-size: var(--t-m); }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
-.dock .adds { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) minmax(0, 1.8fr); gap: 8px; }
+
 
 .dock .adds .btn { min-height: 56px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 /* +10, the control tapped most: the largest, its figure in lime, findable in the sun without looking (the critique). */
-.dock .adds #add-10 { font-size: var(--t-2xl); color: var(--lime); }
+.dock .adds #add-10 { grid-column: span 2; font-size: var(--t-2xl); color: var(--lime); }
 
 /* ---------- The island (Fairway Note v39): the views and 메뉴, the chosen one white with a lime icon and dot ---------- */
 .tabbar {
@@ -364,6 +373,67 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .tab[aria-selected='true'] .ti, .bar-menu[aria-expanded='true'] .ti { color: var(--lime); }
 .tab[aria-selected='true']::after { content: ''; position: absolute; bottom: 5px; left: 50%; translate: -50% 0; width: 4px; height: 4px; border-radius: var(--r-round); background: var(--lime); }
 .tab:active, .bar-menu:active { background: var(--fill); }
+
+/* ---------- Notes while practising (v3): two buttons over the range, the notes in a card, newest first ---------- */
+.note-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.note-add .btn { min-height: 44px; }
+.note-list { display: grid; gap: 0; }
+.note-list > li + li { border-top: 1px solid var(--line); }
+.note { display: grid; gap: 4px; padding: 10px 0; }
+.note-top { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.note-kind { font-size: var(--t-s); font-weight: var(--w-value); }
+.note-top .meta { flex: 1; min-width: 0; font-size: var(--t-s); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
+.note-top .icon-btn { margin: -10px -12px -10px 0; }
+.note-text { font-size: var(--t-m); white-space: pre-line; }
+
+/* ---------- A routine (v5): where it stands over the range, as a treadmill shows its program ---------- */
+.routine-now {
+  display: grid;
+  gap: 8px;
+  padding: 10px var(--m) 12px;
+  border-radius: var(--r-ctl);
+  background: var(--map-glass);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.routine-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--on-glass-soft); }
+.routine-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--on-glass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-head .btn { margin: -4px 0; }
+.routine-step { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; font-size: var(--t-m); line-height: 1.4; }
+.routine-step b { font-weight: var(--w-value); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.routine-step span { color: var(--on-glass-soft); }
+/* The program: a segment a step, as long as its balls; the ones done filled, the one under way filling, its edge lime. */
+.routine-bar { display: flex; gap: 4px; }
+.routine-bar li { flex: 1 1 0; min-width: 6px; height: 6px; border-radius: var(--r-ctl); background: var(--track); overflow: hidden; }
+.routine-bar li.done { background: var(--data); }
+.routine-bar li.now { box-shadow: var(--chosen-edge); }
+.routine-bar li i { display: block; height: 100%; background: var(--data); }
+/* 루틴으로 시작 on the start screen, in the cards' deep glass; the presets in its sheet, each a button. */
+.routine-open {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 var(--m);
+  background: var(--deep-glass);
+  -webkit-backdrop-filter: var(--deep-blur);
+  backdrop-filter: var(--deep-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.routine-open .name { flex: 1; text-align: left; }
+.routine-open .meta { font-size: var(--t-s); color: var(--on-glass-soft); }
+.routine-list { display: grid; gap: 8px; }
+.routine { display: grid; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; border-radius: var(--r-ctl); background: var(--fill); color: var(--on-glass); transition: background-color 120ms ease; }
+.routine:active { background: var(--fill-press); }
+.routine-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.routine .name { font-size: var(--t-l); font-weight: var(--w-value); }
+.routine .meta { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.routine .line { font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.4; }
+.routine .line span { white-space: nowrap; }
+.routine .summary { font-size: var(--t-s); color: var(--on-glass-soft); }
+/* A step's end: 느낀 점 or 고칠 점 as two buttons, the one chosen pressed; the next club under the note. */
+.kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kind .btn { min-height: 44px; font-size: var(--t-m); }
+.step-next { font-size: var(--t-m); font-weight: var(--w-label); }
 
 /* ---------- 지난 연습 ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -420,7 +490,7 @@ dialog.menu-sheet {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 8px 0 var(--m);
+  padding: 8px 4px 0 var(--m);   /* the ×'s drawing on the body's 16px edge: 4px + (44px − 20px) / 2 (v4) */
 }
 .sheet-head h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; }
 .sheet-body {
@@ -500,8 +570,8 @@ dialog.menu-sheet {
 @media (max-height: 699px) {
   :root { --island: 54px; }
   .tabbar { margin-bottom: calc(10px + env(safe-area-inset-bottom)); }
-  .dock { padding: 10px; gap: 6px; margin-bottom: 8px; }
-  .dock .dirs, .dock .adds, .dock .now { gap: 6px; }
+  .dock { margin-bottom: 8px; }
+
 }
 
 /* ---------- More contrast, when the phone asks (Fairway Note v51): every glass solid, nothing blurred, no glow ---------- */
@@ -516,5 +586,5 @@ dialog.menu-sheet {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .club, .tab .ti, .bar-menu .ti { transition: none; }
+  .btn, .club, .tab .ti, .bar-menu .ti, #marks { transition: none; }
 }

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const SESSION = 'range-note:session:v1';
-const HISTORY = 'range-note:history:v1';
+const SESSION = 'range-note:session:v2';
+const HISTORY = 'range-note:history:v2';
 const CUES = 'range-note:cues:v1';
 
 // Any console error or uncaught exception (CSP violations are reported as console errors) fails the test.
@@ -97,7 +97,7 @@ test('counts balls by ten and one, checks directions, and keeps them over a relo
   await expect(page.locator('#blocks .dir .txt')).toHaveText('왼쪽 1 · 가운데 2 · 오른쪽 0');
   await page.reload();
   await expect(count(page)).toHaveText('24');
-  expect((await stored(page, SESSION)).blocks).toEqual([{ club: '7i', balls: 24, left: 1, center: 2, right: 0 }]);
+  expect((await stored(page, SESSION)).blocks).toEqual([{ club: '7i', balls: 24, left: 1, center: 2, right: 0, fat: 0, top: 0, shank: 0 }]);
 });
 
 test('undoes taps and club changes one by one', async ({ page }) => {
@@ -252,7 +252,8 @@ test('backs up to a file and adds it on another device without replacing anythin
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 저장' }).click()]);
   expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
-  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 1, history: [{ id: 'a' }], cues: [{ id: 'c1' }] });
+  // Version 2 since v3 (sessions carry notes); the session seeded as version 1 is written back as version 2.
+  expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 2, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }] });
   await expect(page.locator('#backup-status')).toContainText(`마지막 백업: ${iso}`);
 
   const other = await browser.newContext();
@@ -538,8 +539,10 @@ const DESIGN_SEED = () => {
   const [y, m, d] = iso.split('-').map(Number);
   const startedAt = new Date(y, m - 1, d, 10, 0).getTime();
   return {
-    [SESSION]: { version: 1, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
-      blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5 }] },
+    [SESSION]: { version: 2, id: 'now', date: iso, place: '인도어 연습장', startedAt, lastBallAt: startedAt + 2_520_000, endedAt: null, feel: '', stuck: '', next: '', cue: '',
+      routine: null,
+      notes: [{ kind: 'fix', text: '드라이버가 오른쪽으로 밀림', club: 'dr', at: startedAt + 600_000 }, { kind: 'feel', text: '손목을 풀었더니 편함', club: '7i', at: startedAt + 1_800_000 }],
+      blocks: [{ club: 'dr', balls: 20, left: 4, center: 9, right: 3, fat: 0, top: 1, shank: 0 }, { club: '7i', balls: 30, left: 3, center: 12, right: 5, fat: 2, top: 0, shank: 0 }] },
     [HISTORY]: [
       done('b', `${month}-02`, [{ club: '7i', balls: 60, left: 6, center: 20, right: 8 }, { club: 'pw', balls: 40 }], { feel: '허리 뻐근함', stuck: '드라이버 슬라이스', next: '7번 아이언 정타 50개', cue: '어드레스 견고히 → 힘 빼기' }),
       done('a', `${month}-01`, [{ club: '5i', balls: 50, left: 5, center: 15, right: 10 }]),
@@ -554,9 +557,14 @@ const DESIGN_SEED = () => {
 /** The screens measured, in order, each reached from the one before it. */
 const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['시작', (page) => page.goto('/')],
+  // A routine (v5): the presets' sheet over the start, a step under way, and the sheet at its end.
+  ['루틴 고르기', (page) => page.getByRole('button', { name: '루틴으로 시작' }).click()],
+  ['루틴 중', async (page) => { await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
+  ['단계 끝', (page) => add10(page)],
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
+  ['메모', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '고칠 점', exact: true }).click(); }],
   ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
@@ -648,9 +656,14 @@ test('paints the range under every screen: a canvas the size of the screen, turf
       for (let x = 0; x < rowWidth; x++) s += lum(column, (y * rowWidth + x) * 4);
       rows.push(s / rowWidth);
     }
+    // Under the bar, where its words stand on the painting with nothing between: 8px rows across the bar's height.
+    const bar = document.querySelector('.top')!.getBoundingClientRect();
+    const under = g.getImageData(0, 0, c.width, Math.round(bar.bottom * (c.width / r.width))).data;
+    let barLight = 0;
+    for (let i = 0; i < under.length; i += 4) barLight += lum(under, i) / 255;
     return {
       left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width,
-      mean: light / 576, grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
+      mean: light / 576, barMean: barLight / (under.length / 4), grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
     };
   });
   // The whole screen: no gap at any edge (width and height are the canvas's less the screen's).
@@ -660,7 +673,10 @@ test('paints the range under every screen: a canvas the size of the screen, turf
   // a patch (a flat fill gives 0) and stripes down a column (a flat or blank canvas gives 0).
   expect(painted.grain).toBeGreaterThan(3);
   expect(painted.bands).toBeGreaterThan(6);
-  expect(painted.mean).toBeLessThan(0.3);
+  // v4's sky lightened the painting as a whole (0.32 against v3's 0.24), so "dark enough for white words" is read where
+  // words stand on it bare: under the bar, the sky's deepest part. Every word on the glass is the contrast test's.
+  expect(painted.barMean).toBeLessThan(0.2);
+  expect(painted.mean).toBeLessThan(0.4);
 });
 
 test('floats the counters and the island off the screen\'s edges, the ring centred on the screen', async ({ page }) => {
@@ -732,4 +748,263 @@ test('shows the distance boards only where the range lies open: a session\'s 연
   await tab(page, '지난 연습').click();
   await expect(page.locator('#app')).toHaveClass(/veiled/);
   await expect(marks).toBeHidden();
+});
+
+// ---------- v3: notes while practising, what was felt and what to fix ----------
+
+test('keeps what was felt and what to fix while practising, with the club and the time, into the past session and the journal copy', async ({ page }) => {
+  await start(page, '7번 아이언');
+  await add10(page);
+  const sheet = page.locator('#note-sheet');
+  await page.getByRole('button', { name: '느낀 점', exact: true }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('#note-title')).toHaveText('느낀 점');
+  await expect(sheet.locator('#note-hint')).toContainText('7번 아이언');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  await expect(sheet.locator('#note-error')).toHaveText('한 글자 이상 적어 주세요.');
+  await sheet.locator('#note-text').fill('손목을 풀었더니 편함');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  await expect(sheet).toBeHidden();
+
+  await switchTo(page, '드라이버');
+  await add10(page);
+  await page.getByRole('button', { name: '고칠 점', exact: true }).click();
+  await sheet.locator('#note-text').fill('오른쪽으로 밀림');
+  await sheet.getByRole('button', { name: '저장' }).click();
+  const notes = page.locator('#note-list > li');
+  await expect(notes).toHaveCount(2);
+  // Newest first, each with its kind, the club in hand and what was written.
+  await expect(notes.first()).toContainText('고칠 점');
+  await expect(notes.first()).toContainText('드라이버');
+  await expect(notes.first()).toContainText('오른쪽으로 밀림');
+  await expect(notes.last()).toContainText('7번 아이언');
+
+  // 되돌리기 takes back the last ten balls, never a note written since.
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('0');
+  await expect(notes).toHaveCount(2);
+
+  await page.reload();
+  await expect(notes).toHaveCount(2);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await notes.first().getByRole('button', { name: '고칠 점 지우기' }).click();
+  await expect(notes).toHaveCount(1);
+
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#f-notes > li')).toHaveCount(1);
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-facts')).toContainText('손목을 풀었더니 편함');
+  await expect(page.locator('#detail-export')).toHaveValue(/\n\n> 느낀 점\(7번 아이언\): 손목을 풀었더니 편함$/);
+  expect((await stored(page, HISTORY))[0].notes).toEqual([expect.objectContaining({ kind: 'feel', club: '7i', text: '손목을 풀었더니 편함' })]);
+});
+
+test('keeps the finish sheet\'s words when 되돌리기 takes back a count after them', async ({ page }) => {
+  await start(page);
+  await add10(page);
+  await add10(page);
+  await page.getByRole('button', { name: '마치기' }).click();
+  await page.locator('#finish-sheet').getByLabel('몸의 느낌').fill('어깨가 편함');
+  await page.locator('#finish-sheet').getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('10');
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-sheet').getByLabel('몸의 느낌')).toHaveValue('어깨가 편함');
+});
+
+test('reads sessions an earlier version kept under the v1 keys, and leaves those keys as they were', async ({ page }) => {
+  const { iso } = today();
+  const old = done('old', `${iso.slice(0, 7)}-01`, [{ club: '7i', balls: 40 }]);
+  const open = { ...done('open', iso, [{ club: 'dr', balls: 20 }]), endedAt: null };
+  await page.goto('/');
+  await page.evaluate(([history, session]) => {
+    localStorage.setItem('range-note:history:v1', JSON.stringify(history));
+    localStorage.setItem('range-note:session:v1', JSON.stringify(session));
+  }, [[old], open] as const);
+  await page.reload();
+  await expect(count(page)).toHaveText('20');
+  await tab(page, '지난 연습').click();
+  await expect(page.locator('#history-list .item')).toHaveCount(1);
+  expect((await stored(page, SESSION)).version).toBe(2);
+  expect((await stored(page, HISTORY)).map((s: { id: string; notes: unknown[] }) => [s.id, s.notes])).toEqual([['old', []]]);
+  expect(await page.evaluate(() => [localStorage.getItem('range-note:session:v1') !== null, localStorage.getItem('range-note:history:v1') !== null])).toEqual([true, true]);
+});
+
+test('puts the targets aside while a session\'s view is scrolled, and back at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seeded = DESIGN_SEED();
+  const session = seeded[SESSION] as { blocks: unknown[] };
+  // Enough clubs that 연습 scrolls under the dock.
+  session.blocks = ['dr', '3w', '5w', 'ut', '4i', '5i', '6i', '7i'].map((club) => ({ club, balls: 10, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 }));
+  await seed(page, seeded);
+  const opacity = () => page.locator('#marks').evaluate((c) => getComputedStyle(c).opacity);
+  await expect.poll(opacity).toBe('1');
+  await page.locator('#views').evaluate((el) => el.scrollTo(0, 200));
+  await expect.poll(opacity).toBe('0');
+  await page.locator('#views').evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(opacity).toBe('1');
+});
+
+// ---------- v4: mishits, the view from the bay, and alignment as numbers ----------
+
+test('counts a mishit as a ball and what went wrong with it, into the block, through 되돌리기 and into the journal copy', async ({ page }) => {
+  await start(page, '7번 아이언');
+  const fat = page.getByRole('button', { name: '뒤땅 친 공 하나 더하기' });
+  await fat.click();
+  await fat.click();
+  await page.getByRole('button', { name: '탑볼 친 공 하나 더하기' }).click();
+  await expect(count(page)).toHaveText('3');
+  await expect(page.locator('#blocks .miss')).toHaveText('뒤땅 2 · 탑볼 1');
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(count(page)).toHaveText('2');
+  await expect(page.locator('#blocks .miss')).toHaveText('뒤땅 2');
+  await add10(page);
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-summary')).toHaveText('12구 · 7번 아이언 12(뒤땅 2)');
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-export')).toHaveValue(/ 12구 · 7번 아이언 12\(뒤땅 2\) /);
+  expect((await stored(page, HISTORY))[0].blocks).toEqual([{ club: '7i', balls: 12, left: 0, center: 0, right: 0, fat: 2, top: 0, shank: 0 }]);
+});
+
+test('paints the view from the bay: sky above the horizon, field below it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, DESIGN_SEED());
+  await expect.poll(() => page.locator('#ground').evaluate((c: HTMLCanvasElement) => c.dataset.painted)).toBe('true');
+  const [sky, field] = await page.locator('#ground').evaluate((c: HTMLCanvasElement) => {
+    const g = c.getContext('2d')!;
+    const k = c.width / innerWidth;
+    // The mean of a 9px square, so a cloud's edge or a blade of grass does not decide it.
+    const mean = (x: number, y: number) => {
+      const d = g.getImageData(Math.round((x - 4) * k), Math.round((y - 4) * k), Math.round(9 * k), Math.round(9 * k)).data;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; }
+      return sum.map((v) => v / (d.length / 4));
+    };
+    return [mean(innerWidth * 0.2, 72), mean(innerWidth / 2, innerHeight * 0.6)];
+  });
+  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[1] + 8);
+  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[0] + 20);
+  expect(field[1], 'the field is green').toBeGreaterThan(field[2] + 8);
+  expect(field[1], 'the field is green').toBeGreaterThan(field[0] + 8);
+});
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) {
+  test(`lines things up on a ${width}×${height} phone: one 16px edge, text 16px inside it, the dock on three columns, the bar centred`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await seed(page, DESIGN_SEED());
+    const box = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { l: r.left, r: r.right, c: r.left + r.width / 2, m: r.top + r.height / 2 };
+    });
+    const off: string[] = [];
+    const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
+
+    // Every panel on the one 16px edge, both sides.
+    for (const selector of ['.today', '#cue-now', '.note-add', '#blocks', '.notes', '#dock', '.tabbar']) {
+      const b = await box(selector);
+      near(b.l, 16, `${selector} left`);
+      near(b.r, width - 16, `${selector} right`);
+    }
+    // The words in the panels 16px inside that edge.
+    for (const selector of ['#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
+    // The dock on three columns: every row's edges on the same three lines.
+    const one = await box('#dir-left');
+    const two = await box('#dir-center');
+    const three = await box('#dir-right');
+    for (const [selector, from, to] of [
+      ['#club-btn', one, two], ['#count-btn', three, three], ['#miss-fat', one, one], ['#miss-top', two, two], ['#miss-shank', three, three],
+      ['#undo-btn', one, null], ['#add-1', null, one], ['#add-10', two, three],
+    ] as const) {
+      const b = await box(selector);
+      if (from) near(b.l, from.l, `${selector} left`);
+      if (to) near(b.r, to.r, `${selector} right`);
+    }
+    // The words and their icons on one middle line in the buttons.
+    for (const id of ['dir-left', 'dir-center', 'dir-right']) near((await box(`#${id} svg`)).m, (await box(`#${id} span`)).m, `#${id} icon middle`);
+    // The bar: its title centred on the screen, 홈's drawing and 마치기 on the panels' edge.
+    near((await box('.heading')).c, width / 2, 'title centre');
+    near((await box('#home-link svg')).l, 16, '홈 drawing left');
+    near((await box('#finish-btn')).r, width - 16, '마치기 right');
+
+    // A sheet: its title, its field and its × on the sheet's 16px edges.
+    await page.getByRole('button', { name: '고칠 점', exact: true }).click();
+    const sheet = await box('#note-sheet');
+    near((await box('#note-title')).l, sheet.l + 16, 'sheet title left');
+    near((await box('#note-text')).l, sheet.l + 16, 'sheet field left');
+    near((await box('#note-sheet [data-close] svg')).r, sheet.r - 16, 'sheet × right');
+    await page.keyboard.press('Escape');
+
+    // The start screen's question and place, and a list's section label, on the same 16px edge as the panels.
+    await page.evaluate(() => localStorage.removeItem('range-note:session:v2'));
+    await page.reload();
+    for (const selector of ['.hero h2', '.hero p', '.place', '#start-clubs']) near((await box(selector)).l, selector === '#start-clubs' ? 32 : 16, `${selector} left`);
+    await tab(page, '지난 연습').click();
+    near((await box('#view-history > .label')).l, 16, '지난 연습 label left');
+    expect(off).toEqual([]);
+  });
+}
+
+// ---------- v5: preset routines, a treadmill's programs: each club to its number, a note on it, then the next ----------
+
+test('runs a preset routine: each club to its number, a note on that club as it ends, then the next club', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  const picker = page.locator('#routine-sheet');
+  await expect(picker.locator('.routine')).toHaveCount(4);
+  await expect(picker.getByRole('button', { name: /숏게임 70구/ })).toContainText('샌드 20 → 어프로치 20 → 피칭 15 → 7번 아이언 15');
+  await picker.getByRole('button', { name: /숏게임 70구/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator('#club-name')).toHaveText('샌드');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/4');
+  await expect(now).toContainText('샌드 0/20구');
+  await expect(now).toContainText('30·50m 거리 맞추기');
+  await add10(page);
+  await expect(now).toContainText('10/20');
+  await add10(page);
+  // The step is done: its sheet asks for a note on the club that ended, and says what comes next.
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-title')).toHaveText('샌드 20구 끝');
+  await expect(step.locator('#step-next')).toContainText('어프로치 20구');
+  await step.getByRole('button', { name: '고칠 점', exact: true }).click();
+  await expect(step.getByRole('button', { name: '고칠 점', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await step.locator('#step-text').fill('50m가 짧음');
+  await step.getByRole('button', { name: '저장하고 다음' }).click();
+  await expect(step).toBeHidden();
+  await expect(page.locator('#club-name')).toHaveText('어프로치');
+  await expect(now).toContainText('2/4');
+  expect((await stored(page, SESSION)).notes).toEqual([expect.objectContaining({ kind: 'fix', club: 'sw', text: '50m가 짧음' })]);
+  // 되돌리기 takes the move back as a club change, without asking again; below the number, the step asks again.
+  const undo = page.getByRole('button', { name: '되돌리기' });
+  await undo.click();
+  await expect(page.locator('#club-name')).toHaveText('샌드');
+  await expect(now).toContainText('1/4');
+  await expect(step).toBeHidden();
+  await undo.click();
+  await expect(now).toContainText('10/20');
+  await add10(page);
+  await expect(step).toBeVisible();
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/4');
+  expect((await stored(page, SESSION)).notes).toHaveLength(1);
+  // 다음 단계 moves on early, without a note.
+  await now.getByRole('button', { name: '다음 단계' }).click();
+  await expect(step.locator('#step-title')).toHaveText('어프로치 0/20구에서 넘어가기');
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(page.locator('#club-name')).toHaveText('피칭');
+  await expect(now).toContainText('3/4');
+  await now.getByRole('button', { name: '다음 단계' }).click();
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('4/4');
+  // The last club's note ends the routine and opens 마치기, the notes in it.
+  await now.getByRole('button', { name: '다음 단계' }).click();
+  await expect(step.locator('#step-next')).toContainText('마지막 클럽');
+  await step.locator('#step-text').fill('힘 빼니 리듬이 좋음');
+  await step.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#finish-sheet')).toBeVisible();
+  await expect(page.locator('#f-notes .note')).toHaveCount(2);
+  expect((await stored(page, SESSION)).routine).toEqual({ id: 'short-70', step: 4 });
+  await page.keyboard.press('Escape');
+  await expect(now).toContainText('루틴을 다 쳤어요');
+  await expect(now.getByRole('button', { name: '다음 단계' })).toHaveCount(0);
 });

@@ -44,21 +44,30 @@
         <section class="view" id="view-cues" role="tabpanel" aria-labelledby="tab-cues" hidden></section>
       </main>
 
-      <!-- The counters, at the thumb while a session is open on 연습: a glass card over the range. -->
+      <!-- The counters, at the thumb while a session is open on 연습: a glass card over the range. Every row stands on
+           the same three columns (v4), so each control's edges line up with the ones above and below it. -->
       <div class="dock" id="dock" hidden>
-        <div class="now">
+        <div class="row now">
           <button class="btn club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
           <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="n"><b id="count">0</b><span>구</span></span></button>
         </div>
-        <div class="dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
+        <div class="row dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
           <button class="btn" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="nav"></svg><span>왼쪽</span></button>
           <button class="btn" id="dir-center" type="button" aria-label="가운데로 간 공 하나 더하기"><svg data-icon="center" data-size="nav"></svg><span>가운데</span></button>
           <button class="btn" id="dir-right" type="button" aria-label="오른쪽으로 간 공 하나 더하기"><span>오른쪽</span><svg data-icon="right" data-size="nav"></svg></button>
         </div>
-        <div class="adds">
-          <!-- 되돌리기 as its arrow alone (its name stays for screen readers), so +10 can be the largest control. -->
-          <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg></button>
-          <button class="btn" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
+        <!-- Mishits (v4): each tap a ball and what went wrong with it, as a direction is. -->
+        <div class="row misses" role="group" aria-label="실수 체크: 누를 때마다 공 하나와 그 실수">
+          <button class="btn" id="miss-fat" type="button" aria-label="뒤땅 친 공 하나 더하기">뒤땅</button>
+          <button class="btn" id="miss-top" type="button" aria-label="탑볼 친 공 하나 더하기">탑볼</button>
+          <button class="btn" id="miss-shank" type="button" aria-label="생크 친 공 하나 더하기">생크</button>
+        </div>
+        <div class="row adds">
+          <!-- 되돌리기 as its arrow alone (its name stays for screen readers) and +1 share the first column; +10 spans two. -->
+          <div class="pair">
+            <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg></button>
+            <button class="btn" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
+          </div>
           <button class="btn primary" id="add-10" type="button" aria-label="공 10개 더하기">+10</button>
         </div>
       </div>
@@ -100,6 +109,7 @@
       <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="title" id="finish-summary"></p>
+        <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
           <label class="field"><span>끝</span><input id="f-end" type="time" /></label>
@@ -148,6 +158,47 @@
         <p class="hint error" id="cue-error" role="alert" hidden></p>
         <button class="btn" type="button" data-close>취소</button>
         <button class="btn primary" id="cue-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- 느낀 점 or 고칠 점, written while practising (v3): kept with the club in hand and the time. -->
+    <dialog class="sheet" id="note-sheet" aria-labelledby="note-title">
+      <header class="sheet-head"><h2 id="note-title">느낀 점</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <div class="field"><span id="note-hint"></span><textarea id="note-text" rows="3" maxlength="400" aria-labelledby="note-title note-hint"></textarea></div>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="note-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="note-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- Preset routines (v5), chosen as a treadmill's programs are. -->
+    <dialog class="sheet" id="routine-sheet" aria-labelledby="routine-sheet-title">
+      <header class="sheet-head"><h2 id="routine-sheet-title">연습 루틴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">고르면 첫 클럽부터 시작해요. 클럽마다 정한 공을 다 치면 그 클럽 메모를 남기고 다음 클럽으로 넘어가요.</p>
+        <ol class="routine-list" id="routine-list"></ol>
+      </div>
+    </dialog>
+
+    <!-- A routine's step done (v5): a note on the club that ended, then the next club. -->
+    <dialog class="sheet" id="step-sheet" aria-labelledby="step-title">
+      <header class="sheet-head"><h2 id="step-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="step-hint"></p>
+        <div class="kind" role="group" aria-label="메모 종류">
+          <button class="btn" id="step-feel" type="button" aria-pressed="true">느낀 점</button>
+          <button class="btn" id="step-fix" type="button" aria-pressed="false">고칠 점</button>
+        </div>
+        <div class="field"><span id="step-label">이 클럽 메모 (비워 두어도 돼요)</span><textarea id="step-text" rows="3" maxlength="400" aria-labelledby="step-title step-label"></textarea></div>
+        <p class="step-next" id="step-next"></p>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="step-error" role="alert" hidden></p>
+        <button class="btn" id="step-skip" type="button">메모 없이 다음</button>
+        <button class="btn primary" id="step-save" type="button">저장하고 다음</button>
       </footer>
     </dialog>
 

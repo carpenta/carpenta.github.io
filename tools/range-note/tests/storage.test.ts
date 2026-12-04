@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORRUPT_PREFIX, parsePrefs, Store, type StorageLike } from '../src/storage';
+import { CORRUPT_PREFIX, KEYS, LEGACY_KEYS, parsePrefs, Store, type StorageLike } from '../src/storage';
 
 class Memory implements StorageLike {
   map = new Map<string, string>();
@@ -74,5 +74,34 @@ describe('prefs', () => {
     expect(parsePrefs({ place: '연습장', backedUpAt: '2026-12-04' })).toEqual({ place: '연습장', backedUpAt: '2026-12-04' });
     expect(parsePrefs({ place: 3, backedUpAt: null })).toBeNull();
     expect(parsePrefs({ place: '', backedUpAt: 'yesterday' })).toBeNull();
+  });
+});
+
+describe('a new storage format (v3)', () => {
+  it('keeps sessions under new keys, the cues and prefs where they were', () => {
+    expect(KEYS).toEqual({ session: 'range-note:session:v2', history: 'range-note:history:v2', cues: 'range-note:cues:v1', prefs: 'range-note:prefs:v1' });
+    expect(LEGACY_KEYS).toEqual({ session: 'range-note:session:v1', history: 'range-note:history:v1' });
+  });
+
+  it('carries an earlier key\'s value into the new key once, and leaves the earlier key as it was', () => {
+    const memory = new Memory();
+    const store = new Store(memory);
+    expect(store.upgrade('old', 'new', num)).toBe(false);
+    memory.setItem('old', '5');
+    expect(store.upgrade('old', 'new', num)).toBe(true);
+    expect(memory.getItem('new')).toBe('5');
+    expect(memory.getItem('old')).toBe('5');
+    memory.setItem('new', '9');
+    expect(store.upgrade('old', 'new', num)).toBe(false);
+    expect(memory.getItem('new')).toBe('9');
+  });
+
+  it('copies an unreadable earlier value aside, as any unreadable value, and writes nothing new', () => {
+    const memory = new Memory();
+    memory.setItem('old', '"text"');
+    const store = new Store(memory, () => 42);
+    expect(store.upgrade('old', 'new', num)).toBe(false);
+    expect(memory.getItem('new')).toBeNull();
+    expect(memory.getItem(`${CORRUPT_PREFIX}42`)).toBe('"text"');
   });
 });

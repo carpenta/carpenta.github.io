@@ -7,14 +7,16 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
-import { ballsLabel, clock, durationLabel, exportText, shortDate, timeLabel } from './journal';
+import { ballsLabel, clock, durationLabel, exportText, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
+import { findRoutine, ROUTINES } from './routines';
 import {
-  addBalls, addDirection, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, newSession, parseHistory,
-  parseSession, PLACE_MAX, played, setBalls, switchClub, totals, type Block, type Session,
+  addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
+  nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, switchClub, totals, type Block, type Note,
+  type NoteKind, type Session,
 } from './session';
 import { clubTotals, monthOf, monthSummary } from './stats';
-import { KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
+import { KEYS, LEGACY_KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
 import { VERSION_LABEL } from './version';
 import { screenKeeper } from './wake';
 
@@ -36,6 +38,8 @@ let undo: Session[] = [];
 let persistAsked = false;
 let detailId: string | null = null;
 let editingCue: string | null = null;
+/** The routine step (the session's id and the step) whose note was last asked for, so a step asks once (v5). */
+let promptedStep = '';
 
 function newId(): string {
   try {
@@ -59,10 +63,14 @@ function readAll(): void {
     }
     return null;
   };
-  session = read(KEYS.session, (value) => {
+  const open = (value: unknown) => {
     const s = parseSession(value);
     return s && s.endedAt === null ? s : null;
-  }, '진행 중인 연습');
+  };
+  // v3 keeps sessions, now with notes, under new keys: what an earlier version kept is read into them once.
+  store.upgrade(LEGACY_KEYS.session, KEYS.session, open);
+  store.upgrade(LEGACY_KEYS.history, KEYS.history, parseHistory);
+  session = read(KEYS.session, open, '진행 중인 연습');
   history = read(KEYS.history, parseHistory, '지난 연습') ?? [];
   cues = read(KEYS.cues, parseCues, '스윙 큐 목록') ?? [];
   prefs = read(KEYS.prefs, parsePrefs, '설정') ?? { place: DEFAULT_PLACE, backedUpAt: null };
@@ -88,6 +96,7 @@ function setSession(next: Session | null, undoable = true): void {
   session = next;
   save(KEYS.session, session);
   render();
+  askStep();
 }
 
 // ---------- Small parts ----------
@@ -184,11 +193,37 @@ function directionView(block: Block): HTMLElement | null {
   return h('span', { class: 'dir' }, bar, h('span', { class: 'txt' }, `왼쪽 ${block.left} · 가운데 ${block.center} · 오른쪽 ${block.right}`));
 }
 
+/** A note as a row: its kind, the club and the time, what was written; on 연습 with a way to take it away. */
+function noteRow(note: Note, removable: boolean): HTMLElement {
+  const top = h('div', { class: 'note-top' },
+    h('b', { class: `note-kind ${note.kind}` }, NOTE_LABEL[note.kind]),
+    h('span', { class: 'meta' }, `${clubName(note.club)} · ${clock(note.at)}`));
+  if (removable) {
+    const remove = h('button', { class: 'icon-btn small', type: 'button', 'aria-label': `${NOTE_LABEL[note.kind]} 지우기` }, icon('trash', 'pill'));
+    remove.addEventListener('click', () => {
+      if (!session || !window.confirm(`이 ${NOTE_LABEL[note.kind]}을 지울까요?`)) return;
+      setSession(removeNote(session, note.at), false);
+    });
+    top.append(remove);
+  }
+  return h('li', { class: 'note' }, top, h('p', { class: 'note-text' }, note.text));
+}
+
 function blockRow(block: Block, now: boolean): HTMLElement {
   return h('li', { class: 'block-row' },
     h('span', { class: 'b-club' }, clubName(block.club), now ? h('small', {}, '지금') : null),
     h('b', { class: 'b-balls' }, `${block.balls}구`),
-    directionView(block));
+    directionView(block),
+    // The mishits (v4) on a line of their own under the direction: 뒤땅 2 · 탑볼 1.
+    missParts(block).length ? h('span', { class: 'miss' }, missParts(block).join(' · ')) : null);
+}
+
+/** What a typed count may not fall below: the balls tagged with a direction or a mishit, said as they were tagged. */
+function floorText(block: Block): string | null {
+  const directions = block.left + block.center + block.right;
+  const misses = block.fat + block.top + block.shank;
+  if (directions + misses === 0) return null;
+  return `${misses ? '방향·실수를' : '방향을'} 센 공 ${directions + misses}개보다 적게는 줄일 수 없어요.`;
 }
 
 // ---------- Rendering ----------
@@ -279,11 +314,25 @@ function renderPractice(): void {
       h('p', { class: 'stat-n' }, h('b', {}, String(Math.max(1, played(s).length))), h('span', {}, '클럽')),
       h('div', { class: 'ring', id: 'ring' }, h('b', { id: 'total', ...(sum.balls >= 1000 ? { class: 'long' } : {}) }, String(sum.balls)), h('span', {}, '오늘 친 공')),
       h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
+    const strip = routineStrip(s);
+    if (strip) nodes.push(strip);
     const cue = cueFor(cues, current(s).club);
     if (cue) nodes.push(cueCard(cue));
+    // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
+    nodes.push(h('div', { class: 'note-add', role: 'group', 'aria-label': '연습 메모 남기기' },
+      ...(['feel', 'fix'] as const).map((kind) => {
+        const add = h('button', { class: 'btn map', type: 'button', 'aria-haspopup': 'dialog' }, icon('plus', 'ctl'), NOTE_LABEL[kind]);
+        add.addEventListener('click', () => openNote(kind));
+        return add;
+      })));
     // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
     nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
       ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1)).reverse()));
+    if (s.notes.length) {
+      nodes.push(h('section', { class: 'card notes', 'aria-labelledby': 'notes-title' },
+        h('h2', { class: 'label', id: 'notes-title' }, `연습 메모 ${s.notes.length}`),
+        h('ol', { class: 'note-list', id: 'note-list' }, ...[...s.notes].reverse().map((note) => noteRow(note, true)))));
+    }
     // How to count, while nothing is counted yet: a hint just over the counters, as Fairway Note's coach mark.
     if (sum.balls === 0) nodes.push(h('p', { class: 'coach', id: 'how' }, '+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요'));
   } else {
@@ -297,7 +346,10 @@ function renderPractice(): void {
       h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만'),
       h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
     const pinned = cueFor(cues, null);
-    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null,
+    // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
+    const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, `프리셋 ${ROUTINES.length}개`));
+    routines.addEventListener('click', openRoutines);
+    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null, routines,
       h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
   }
   root.classList.toggle('start', !session);
@@ -397,7 +449,7 @@ function cueItem(cue: Cue): HTMLElement {
 
 // ---------- Starting and counting ----------
 
-function start(club: ClubId): void {
+function start(club: ClubId, routineId?: string): void {
   const typed = document.getElementById('place-input') as HTMLInputElement | null;
   const place = clean(typed?.value ?? '', PLACE_MAX) || DEFAULT_PLACE;
   if (place !== prefs.place) {
@@ -405,7 +457,7 @@ function start(club: ClubId): void {
     save(KEYS.prefs, prefs);
   }
   undo = [];
-  setSession(newSession(new Date(), place, club, newId()), false);
+  setSession(newSession(new Date(), place, club, newId(), routineId), false);
 }
 
 const counter = (change: (s: Session, now: number) => Session) => () => {
@@ -415,13 +467,172 @@ const counter = (change: (s: Session, now: number) => Session) => () => {
 $('add-10').addEventListener('click', counter((s, now) => addBalls(s, 10, now)));
 $('add-1').addEventListener('click', counter((s, now) => addBalls(s, 1, now)));
 for (const direction of DIRECTIONS) $(`dir-${direction}`).addEventListener('click', counter((s, now) => addDirection(s, direction, now)));
+// A mishit is a ball and what went wrong with it (v4), counted as a direction is.
+for (const miss of MISSES) $(`miss-${miss}`).addEventListener('click', counter((s, now) => addMiss(s, miss, now)));
 $('undo-btn').addEventListener('click', () => {
   const previous = undo.pop();
   if (!previous || !session) return;
-  session = previous;
+  // 되돌리기 takes back counts, club changes and a routine's moves only: notes and the finish sheet's words written since
+  // stay (v3; until then the whole earlier session came back, and words typed after the count went with it).
+  session = { ...session, blocks: previous.blocks, lastBallAt: previous.lastBallAt, routine: previous.routine };
   save(KEYS.session, session);
   render();
+  askStep();
 });
+
+// ---------- Notes while practising (v3) ----------
+
+let noteKind: NoteKind = 'feel';
+const NOTE_EXAMPLE: Record<NoteKind, string> = { feel: '예: 손목을 풀었더니 스윙이 편함', fix: '예: 드라이버가 오른쪽으로 밀림, 어드레스 확인' };
+
+function openNote(kind: NoteKind): void {
+  if (!session) return;
+  noteKind = kind;
+  setText($('note-title'), NOTE_LABEL[kind]);
+  setText($('note-hint'), `${clubName(current(session).club)} 칠 때 · ${clock(Date.now())}`);
+  const text = $<HTMLTextAreaElement>('note-text');
+  text.value = '';
+  text.placeholder = NOTE_EXAMPLE[kind];
+  $('note-error').hidden = true;
+  openSheet('note-sheet');
+  text.focus();
+}
+
+function saveNote(): void {
+  if (!session) return;
+  const next = addNote(session, noteKind, $<HTMLTextAreaElement>('note-text').value, Date.now());
+  if (!next) {
+    const error = $('note-error');
+    setText(error, session.notes.length >= NOTES_MAX ? `메모는 한 연습에 ${NOTES_MAX}개까지 남길 수 있어요.` : '한 글자 이상 적어 주세요.');
+    error.hidden = false;
+    return;
+  }
+  closeSheet('note-sheet');
+  // Not a count: 되돌리기 never takes a note back, so it does not join the undo list.
+  setSession(next, false);
+  toast(`${NOTE_LABEL[noteKind]}을 남겼어요.`);
+}
+
+$('note-save').addEventListener('click', saveNote);
+
+// ---------- Routines (v5) ----------
+
+/** The routines as a treadmill offers its programs: each with its balls, its steps and what it is for. */
+function openRoutines(): void {
+  $('routine-list').replaceChildren(...ROUTINES.map((routine) => {
+    const pick = h('button', { class: 'routine', type: 'button' },
+      h('span', { class: 'routine-top' }, h('b', { class: 'name' }, routine.title), h('span', { class: 'meta' }, `${routine.steps.length}단계`)),
+      // Each step a piece that never breaks, its arrow leading it, so a wrapped line starts with → as the cue strip's do.
+      h('span', { class: 'line' }, ...routine.steps.flatMap((step, i) => [...(i ? [' '] : []), h('span', {}, `${i ? '→ ' : ''}${clubName(step.club)} ${step.balls}`)])),
+      h('span', { class: 'summary' }, routine.summary));
+    pick.addEventListener('click', () => {
+      closeSheet('routine-sheet');
+      start(routine.steps[0].club, routine.id);
+    });
+    return h('li', {}, pick);
+  }));
+  openSheet('routine-sheet');
+}
+
+/**
+ * Where a routine stands, over the cue: its title and step with 다음 단계, the club and the count it asks for with what
+ * to work on, and its steps as a treadmill draws its program, each as long as its balls, the one under way filling.
+ */
+function routineStrip(s: Session): HTMLElement | null {
+  const routine = s.routine ? findRoutine(s.routine.id) : null;
+  if (!routine || !s.routine) return null;
+  const at = s.routine.step;
+  const step = routineStep(s);
+  const bar = h('ol', { class: 'routine-bar', 'aria-hidden': 'true' }, ...routine.steps.map((x, i) => {
+    const part = h('li', i < at ? { class: 'done' } : i === at ? { class: 'now' } : {});
+    part.style.flexGrow = String(x.balls);
+    if (i === at && step) {
+      const fill = h('i', {});
+      fill.style.width = `${Math.min(100, (step.balls / step.target) * 100)}%`;
+      part.append(fill);
+    }
+    return part;
+  }));
+  const head = h('div', { class: 'routine-head' }, icon('routine', 'pill'), h('p', { class: 'title' }, routine.title),
+    h('span', { class: 'tag' }, step ? `${step.index + 1}/${step.count}` : '끝'));
+  if (step) {
+    const next = h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'dialog' }, '다음 단계');
+    next.addEventListener('click', openStep);
+    head.append(next);
+  }
+  const line = step
+    ? h('p', { class: 'routine-step' }, h('b', {}, `${clubName(step.club)} ${step.balls}/${step.target}구`), h('span', {}, step.focus))
+    : h('p', { class: 'routine-step' }, h('span', {}, '루틴을 다 쳤어요. 마치기로 오늘 연습을 저장하세요.'));
+  return h('section', { class: 'routine-now', id: 'routine-now', 'aria-label': '연습 루틴' }, head, line, bar);
+}
+
+let stepKind: NoteKind = 'feel';
+
+function setStepKind(kind: NoteKind): void {
+  stepKind = kind;
+  $('step-feel').setAttribute('aria-pressed', String(kind === 'feel'));
+  $('step-fix').setAttribute('aria-pressed', String(kind === 'fix'));
+  $<HTMLTextAreaElement>('step-text').placeholder = NOTE_EXAMPLE[kind];
+}
+
+/** A step's end, at its number or by 다음 단계: a note on the club that ended, then the next club (after the last, 마치기). */
+function openStep(): void {
+  const s = session;
+  const step = s ? routineStep(s) : null;
+  const routine = s?.routine ? findRoutine(s.routine.id) : null;
+  if (!s || !step || !routine) return;
+  promptedStep = `${s.id}:${step.index}`;
+  const name = clubName(step.club);
+  const next = routine.steps[step.index + 1];
+  setText($('step-title'), step.done ? `${name} ${step.balls}구 끝` : `${name} ${step.balls}/${step.target}구에서 넘어가기`);
+  setText($('step-hint'), `이번 목표 · ${step.focus}`);
+  setText($('step-next'), next ? `다음 · ${clubName(next.club)} ${next.balls}구, ${next.focus}` : '마지막 클럽이에요. 이어서 오늘 연습을 마쳐요.');
+  setText($('step-skip'), next ? '메모 없이 다음' : '메모 없이 마치기');
+  setText($('step-save'), next ? '저장하고 다음' : '저장하고 마치기');
+  $<HTMLTextAreaElement>('step-text').value = '';
+  setStepKind('feel');
+  $('step-error').hidden = true;
+  openSheet('step-sheet');
+}
+
+/** After a change: a step that has just reached its number asks for its note, once; one taken back below it may again. */
+function askStep(): void {
+  const step = session ? routineStep(session) : null;
+  const key = session && step ? `${session.id}:${step.index}` : '';
+  if (!step?.done) {
+    if (key && promptedStep === key) promptedStep = '';
+    return;
+  }
+  if (promptedStep !== key && !document.querySelector('dialog[open]')) openStep();
+}
+
+/** Ends the step: the note when one was written, then the next club; after the last step, the finish sheet. */
+function endStep(withNote: boolean): void {
+  if (!session) return;
+  let s = session;
+  const text = $<HTMLTextAreaElement>('step-text').value;
+  const noted = withNote && text.trim() !== '';
+  if (noted) {
+    const next = addNote(s, stepKind, text, Date.now());
+    if (!next) {
+      setText($('step-error'), `메모는 한 연습에 ${NOTES_MAX}개까지 남길 수 있어요. 메모 없이 넘어가 주세요.`);
+      $('step-error').hidden = false;
+      return;
+    }
+    s = next;
+  }
+  closeSheet('step-sheet');
+  // Moving on is undone as a club change is: 되돌리기 brings back the step and its club, and the note stays (v3).
+  const moved = nextStep(s);
+  setSession(moved);
+  if (!routineStep(moved)) openFinish();
+  else if (noted) toast(`${NOTE_LABEL[stepKind]}을 남겼어요.`);
+}
+
+$('step-feel').addEventListener('click', () => setStepKind('feel'));
+$('step-fix').addEventListener('click', () => setStepKind('fix'));
+$('step-save').addEventListener('click', () => endStep(true));
+$('step-skip').addEventListener('click', () => endStep(false));
 
 $('club-btn').addEventListener('click', async () => {
   if (!session) return;
@@ -438,11 +649,10 @@ function countError(text: string): void {
 $('count-btn').addEventListener('click', () => {
   if (!session) return;
   const block = current(session);
-  const checked = block.left + block.center + block.right;
   setText($('count-label'), `${clubName(block.club)} 공 수`);
   const hint = $('count-hint');
   hint.classList.remove('error');
-  setText(hint, checked ? `방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.` : '0부터 999까지 적을 수 있어요.');
+  setText(hint, floorText(block) ?? '0부터 999까지 적을 수 있어요.');
   const input = $<HTMLInputElement>('count-input');
   input.value = String(block.balls);
   openSheet('count-sheet');
@@ -453,9 +663,9 @@ function saveCount(): void {
   if (!session) return;
   const text = $<HTMLInputElement>('count-input').value.trim();
   const block = current(session);
-  const checked = block.left + block.center + block.right;
+  const tagged = block.left + block.center + block.right + block.fat + block.top + block.shank;
   if (!/^\d{1,3}$/.test(text)) return countError('0부터 999 사이의 숫자로 적어 주세요.');
-  if (Number(text) < checked) return countError(`방향을 센 공 ${checked}개보다 적게는 줄일 수 없어요.`);
+  if (Number(text) < tagged) return countError(floorText(block)!);
   closeSheet('count-sheet');
   setSession(setBalls(session, Number(text), Date.now()));
 }
@@ -475,6 +685,9 @@ function openFinish(): void {
   if (!session) return;
   const s = session;
   setText($('finish-summary'), together(ballsLabel(s)) || '아직 친 공이 없어요.');
+  // What was written while practising, to look at while writing how it went (v3).
+  $('f-notes').replaceChildren(...s.notes.map((note) => noteRow(note, false)));
+  $('f-notes-row').hidden = s.notes.length === 0;
   $<HTMLInputElement>('f-start').value = clock(s.startedAt);
   $<HTMLInputElement>('f-end').value = clock(s.lastBallAt ?? Date.now());
   $<HTMLInputElement>('f-place').value = s.place;
@@ -585,6 +798,7 @@ function openDetail(id: string): void {
     ['막힌 것', s.stuck],
     ['다음 연습', s.next],
     ['오늘 찾은 큐', s.cue],
+    ['연습 중 메모', s.notes.map((note) => `${NOTE_LABEL[note.kind]}(${clubName(note.club)} · ${clock(note.at)}) ${note.text.replace(/\n/g, ' / ')}`).join('\n')],
   ];
   $('detail-facts').replaceChildren(...facts.filter(([, value]) => value).map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
   $('detail-blocks').replaceChildren(...s.blocks.map((block) => blockRow(block, false)));
@@ -803,15 +1017,21 @@ async function paintGround(): Promise<void> {
   const { openHeight, paintMarks, paintRange } = await import('./range-paint');
   if (stale()) return;
   const ratio = Math.min(2, window.devicePixelRatio || 1);
-  paintRange(ground, width, height, ratio);
+  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open). The
+  // horizon crosses it (v4), so the sky shows there; the targets stand in its field.
+  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
+  const strip = { top: bar, bottom: bar + 4 + openHeight(height) };
+  paintRange(ground, width, height, ratio, strip);
   ground.dataset.painted = 'true';
   // The boards' numbers are in the bundled face: wait for it a moment, else the system's font stands in.
   await Promise.race([document.fonts.load('800 11px Pretendard'), new Promise((resolve) => window.setTimeout(resolve, 1500))]).catch(() => undefined);
   if (stale()) return;
-  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open).
-  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
-  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, { top: bar, bottom: bar + 4 + openHeight(height) });
+  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, strip);
 }
+
+// At rest the targets stand in the open strip; once a session's view scrolls, its cards pass over the strip, so the
+// boards and greens step aside rather than peek between them (v3, with the notes card making 연습 scroll more).
+$('views').addEventListener('scroll', () => document.body.classList.toggle('scrolled', $('views').scrollTop > 4), { passive: true });
 
 let resizeTimer = 0;
 window.addEventListener('resize', () => {

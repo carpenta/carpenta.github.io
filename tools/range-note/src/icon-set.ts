@@ -42,6 +42,8 @@ export const putter = '<path d="M15.4 3 13.8 15.4"/><rect x="4.5" y="15.4" width
 export const tee = '<circle cx="12" cy="8" r="4.5"/><path class="ic-d" d="M9.9 7.1a2.4 2.4 0 0 1 1.9-1.7"/><path d="M8.25 14.5h7.5l-2.5 2.5v3.75h-2.5V17z"/>';
 /** 스윙 큐: a card of steps, a solid mark at each. */
 export const cue = '<rect x="4.25" y="3.5" width="15.5" height="17" rx="2.25"/><circle class="ic-s" cx="8.5" cy="8.25" r="1.15"/><circle class="ic-s" cx="8.5" cy="12" r="1.15"/><circle class="ic-s" cx="8.5" cy="15.75" r="1.15"/><path class="ic-d" d="M11.25 8.25h5M11.25 12h5M11.25 15.75h3.5"/>';
+/** 루틴 (v5): a treadmill's program on its display, the steps as bars of light, one club each. */
+export const routine = '<rect x="3.25" y="4.75" width="17.5" height="14.5" rx="2.25"/><rect class="ic-s" x="5.62" y="12.75" width="2.25" height="3.75" rx=".6"/><rect class="ic-s" x="9.12" y="10.25" width="2.25" height="6.25" rx=".6"/><rect class="ic-s" x="12.62" y="8.25" width="2.25" height="8.25" rx=".6"/><rect class="ic-s" x="16.12" y="11.25" width="2.25" height="5.25" rx=".6"/>';
 /** 왼쪽: an arrow to the left. */
 export const left = '<path d="M19.25 12H5"/><path d="M10.5 6.5 5 12l5.5 5.5"/>';
 /** 오른쪽: an arrow to the right. */
@@ -56,7 +58,7 @@ export const trash = '<path d="M4.75 6.75h14.5M9.5 6.75V4.25h5v2.5"/><path d="M6
 /** Every drawing by the name index.html's placeholders and the scripts use (`data-icon`). */
 export const SHAPES = {
   home, history, menu, 'chevron-down': chevronDown, close, plus, undo, share, copy, pencil, driver, approach, putter,
-  tee, cue, left, right, center, pin, trash,
+  tee, cue, routine, left, right, center, pin, trash,
 } as const;
 
 export type ShapeName = keyof typeof SHAPES;

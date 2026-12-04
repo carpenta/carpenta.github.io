@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { openHeight, seeded, stripTargets } from '../src/range-paint';
+import { horizonY, openHeight, seeded, stripTargets, targetExtent } from '../src/range-paint';
 
 describe('the painted range', () => {
   it('draws from a seed, so every visit paints the same range', () => {
@@ -19,31 +19,40 @@ describe('the painted range', () => {
   });
 });
 
-describe('the targets', () => {
+describe('the view from the bay (v4)', () => {
   const strip = (height: number) => ({ top: 56, bottom: 56 + 4 + openHeight(height) });
 
-  it('stand the 200 and the 150 in a tall phone\'s open strip, the farther one higher and smaller', () => {
-    const [far, near] = stripTargets(390, strip(844));
+  it('lays the horizon across the open strip, the sky above it and the field below, on a tall phone', () => {
+    const s = strip(844);
+    const y = horizonY(s);
+    expect(y).toBeGreaterThan(s.top + 40);
+    expect(y).toBeLessThan(s.bottom - 50);
+  });
+
+  it('stands the 200 and the 150 on the field below the horizon, the farther one higher and smaller', () => {
+    const s = strip(844);
+    const [far, near] = stripTargets(390, s);
     expect([far.distance, near.distance]).toEqual([200, 150]);
-    expect(far.y).toBeLessThan(near.y);
-    expect(far.r).toBeLessThan(near.r);
-    for (const t of [far, near]) {
-      expect(t.x - t.r * 1.2).toBeGreaterThan(0);
-      expect(t.x + t.r * 1.2).toBeLessThan(390);
-    }
+    expect(far.y).toBeGreaterThan(horizonY(s));
+    expect(near.y).toBeGreaterThan(far.y);
+    expect(near.r).toBeGreaterThan(far.r);
   });
 
-  it('stand the 200 alone in a shorter strip, and none where the strip cannot hold one whole', () => {
-    expect(stripTargets(390, { top: 56, bottom: 56 + 90 }).map((t) => t.distance)).toEqual([200]);
-    for (const height of [553, 640, 664, 700]) expect(stripTargets(375, strip(height)), String(height)).toEqual([]);
-  });
-
-  it('keep every flag and board 4px clear of the strip, at every width', () => {
+  it('keeps every flag and board whole in the strip and on the screen, 4px clear, at every width', () => {
     for (const width of [320, 360, 390, 430, 768]) {
-      for (const t of stripTargets(width, strip(844))) {
-        expect(t.y - Math.max(16, t.r * 0.9)).toBeGreaterThanOrEqual(60);
-        expect(t.y + t.r * 0.95 + 10).toBeLessThanOrEqual(56 + 4 + 132 - 4);
+      const s = strip(844);
+      for (const t of stripTargets(width, s)) {
+        const e = targetExtent(t);
+        expect(e.top, `${width} ${t.distance} top`).toBeGreaterThanOrEqual(s.top + 4);
+        expect(e.bottom, `${width} ${t.distance} bottom`).toBeLessThanOrEqual(s.bottom - 4);
+        expect(e.left, `${width} ${t.distance} left`).toBeGreaterThanOrEqual(4);
+        expect(e.right, `${width} ${t.distance} right`).toBeLessThanOrEqual(width - 4);
       }
     }
+  });
+
+  it('stands none where the strip cannot hold one whole: a short phone shows the sky only behind the bar', () => {
+    for (const height of [553, 640, 664, 700]) expect(stripTargets(375, strip(height)), String(height)).toEqual([]);
+    expect(horizonY(strip(553))).toBeLessThan(80);
   });
 });

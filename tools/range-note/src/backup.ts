@@ -14,7 +14,7 @@ export interface BackupData {
 export const backupName = (now: Date): string => `range-note-backup-${localDate(now)}.json`;
 
 export function backupText(data: BackupData, now: Date): string {
-  return `${JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: now.toISOString(), history: data.history, cues: data.cues }, null, 2)}\n`;
+  return `${JSON.stringify({ app: BACKUP_APP, version: 2, exportedAt: now.toISOString(), history: data.history, cues: data.cues }, null, 2)}\n`;
 }
 
 export function parseBackup(text: string): BackupData | null {
@@ -26,7 +26,8 @@ export function parseBackup(text: string): BackupData | null {
   }
   if (!value || typeof value !== 'object') return null;
   const file = value as Record<string, unknown>;
-  if (file.app !== BACKUP_APP || file.version !== 1) return null;
+  // Version 2 (v3 of the app) carries notes; a version 1 file, written before notes, still imports.
+  if (file.app !== BACKUP_APP || (file.version !== 1 && file.version !== 2)) return null;
   const history = parseHistory(file.history);
   const cues = parseCues(file.cues);
   if (!history || !cues) return null;

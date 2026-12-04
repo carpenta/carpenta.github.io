@@ -10,11 +10,18 @@ export interface StorageLike {
   readonly length: number;
 }
 
+/** v3 of the app moved sessions to v2 keys, their records carrying notes; cues and prefs kept their format and keys. */
 export const KEYS = {
-  session: 'range-note:session:v1',
-  history: 'range-note:history:v1',
+  session: 'range-note:session:v2',
+  history: 'range-note:history:v2',
   cues: 'range-note:cues:v1',
   prefs: 'range-note:prefs:v1',
+} as const;
+
+/** The keys earlier versions wrote sessions under: read once into the new keys, and left as they are. */
+export const LEGACY_KEYS = {
+  session: 'range-note:session:v1',
+  history: 'range-note:history:v1',
 } as const;
 
 export const CORRUPT_PREFIX = 'range-note:corrupt:';
@@ -78,6 +85,22 @@ export class Store {
       this.locked.add(key);
     }
     return { state: 'unreadable', copied };
+  }
+
+  /**
+   * Carries an earlier version's value into its new key, once: only while the new key is empty and the earlier value
+   * reads. The earlier key is left as it is, for an earlier copy of the app still open somewhere; an unreadable earlier
+   * value is copied aside like any other. True when the new key was written.
+   */
+  upgrade<T>(from: string, to: string, parse: (value: unknown) => T | null): boolean {
+    if (!this.storage) return false;
+    try {
+      if (this.storage.getItem(to) !== null) return false;
+    } catch {
+      return false;
+    }
+    const earlier = this.read(from, parse);
+    return earlier.state === 'ok' && this.write(to, earlier.value);
   }
 
   /** Writes a value; false when storage is missing or full, or the key is locked. */

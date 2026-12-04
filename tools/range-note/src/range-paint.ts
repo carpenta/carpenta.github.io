@@ -1,13 +1,13 @@
 /**
- * The painted range (v2, after Fairway Note's painted hole, its v39), seen from above with its far end at the top.
+ * The painted range (v4: the view from a 인도어 연습장's bay, after Fairway Note's painted hole, its v39).
  *
- * - The ground (`#ground`), under every screen: turf mown in stripes across the range, mottled and grained, a tree line
- *   at the far end, shaded towards the top and the edges so white words over it keep their contrast. Texture only:
- *   nothing crisp for a panel to slice through.
- * - The targets (`#marks`), only where the range lies open, a session's 연습, in the strip above the day's ring: greens
- *   in their fringes, flags and distance boards, each whole in the strip. A crisp board or flag peeking between a title
- *   and a card, or under a panel's edge, read as a badge of the page's own (v2's first looks and its critique); mats,
- *   side nets and loose balls read as a second tab bar, a double border and dust, and went.
+ * - The ground (`#ground`), under every screen: the sky, deep at the top for the bar's words and paler toward the
+ *   horizon, a few soft clouds; the far net on its poles over the lower sky, a low line of trees behind it; and the
+ *   field below, mown in stripes that widen toward the bay, mottled and grained. The horizon lies across the open
+ *   strip above the day's ring, so on a tall phone the sky shows there; on a short one it shows behind the bar alone.
+ * - The targets (`#marks`), only where the range lies open, a session's 연습: greens seen from the bay, flags and
+ *   distance boards, each whole in the strip's field. A crisp board peeking between a title and a card read as the
+ *   page's own badge (v2), so they never stand where a panel could cut them.
  *
  * Loaded on demand (main.ts imports it after the first render), so the page shows at once. Numbers only: nothing is
  * fetched or stored, and one seed paints the same range on every visit.
@@ -28,7 +28,7 @@ export function seeded(seed: number): () => number {
 }
 
 export interface Target {
-  /** Metres from the mats, on its board. */
+  /** Metres from the bay, on its board. */
   distance: number;
   /** The green's centre and radius, in CSS pixels. */
   x: number;
@@ -42,40 +42,64 @@ export interface Strip {
   bottom: number;
 }
 
-/** The range left open above the day's ring on 연습, for a screen this tall: 8px on a short phone, up to 132px. */
-export const openHeight = (height: number): number => Math.min(132, Math.max(8, height - 690));
+/** The range left open above the day's ring on 연습, for a screen this tall: 8px on a short phone, up to 156px (v4: 132). */
+export const openHeight = (height: number): number => Math.min(156, Math.max(8, height - 670));
 
-const SQUASH = 0.74;
-const stick = (t: Target) => Math.max(16, t.r * 0.9);
-const boardAt = (t: Target) => ({ x: t.x - t.r * 1.05, y: t.y + t.r * 0.95 });
+/** The horizon: across the middle of the open strip, the sky above it and the targets' field below. */
+export const horizonY = (strip: Strip): number => Math.round(strip.top + (strip.bottom - strip.top) * 0.5);
 
-/** How far a target reaches up (its flag) and down (its fringe's shade, its board's shade). */
-function extent(t: Target): Strip {
-  return { top: t.y - stick(t), bottom: Math.max(t.y + t.r * 1.16 * SQUASH + 3, boardAt(t).y + 10) };
+/** A green seen from the bay, flattened by distance. */
+const SQUASH = 0.42;
+/** A distance board's width: room for three digits. */
+const BOARD_W = 34;
+const stick = (t: Target) => Math.max(12, t.r * 0.9);
+/** A target's board: beside its green on the left, on the green's middle line. */
+const boardAt = (t: Target) => ({ x: t.x - t.r * 1.16 - 4 - BOARD_W / 2, y: t.y });
+
+/** How far a target reaches: its flag up, its green's shade and its board down, its board left, its flag's cloth right. */
+export function targetExtent(t: Target): { top: number; bottom: number; left: number; right: number } {
+  const board = boardAt(t);
+  return {
+    top: Math.min(t.y - stick(t), board.y - 8.5),
+    bottom: Math.max(t.y + t.r * 1.16 * SQUASH + 3, board.y + 10),
+    left: board.x - BOARD_W / 2,
+    right: Math.max(t.x + t.r * 1.16, t.x + 0.6 + stick(t) * 0.5),
+  };
 }
 
 /**
- * The targets standing in the open strip: on a tall phone the 200, small and high on the right, and the 150, larger and
- * lower on the left; on a shorter strip the 200 alone; none where even it would not stand whole and at a readable size.
- * Each is whole in the strip, its flag and its board 4px clear of the edges.
+ * The targets standing in the open strip's field, below the horizon: on a tall phone the 200, small and high on the
+ * right, and the 150, larger and lower on the left; on a shorter strip the 200 alone; none where even it would not
+ * stand whole, 4px clear of the strip and the screen, at a readable size.
  */
 export function stripTargets(width: number, strip: Strip): Target[] {
-  const h = strip.bottom - strip.top;
+  const horizon = horizonY(strip);
+  const band = strip.bottom - horizon;
   const unit = Math.min(width, 520);
-  const far: Target = { distance: 200, x: 0.66 * width, y: strip.top + 0.34 * h, r: Math.min(0.055 * unit, 0.17 * h) };
-  const near: Target = { distance: 150, x: 0.3 * width, y: strip.top + 0.62 * h, r: Math.min(0.07 * unit, 0.21 * h) };
-  return (h >= 110 ? [far, near] : [far]).filter((t) => t.r >= 9 && extent(t).top >= strip.top + 4 && extent(t).bottom <= strip.bottom - 4);
+  const far: Target = { distance: 200, x: 0.64 * width, y: horizon + 0.3 * band, r: Math.min(0.05 * unit, 0.24 * band) };
+  const near: Target = { distance: 150, x: 0.3 * width, y: horizon + 0.66 * band, r: Math.min(0.068 * unit, 0.34 * band) };
+  const whole = (t: Target) => {
+    const e = targetExtent(t);
+    return t.r >= 8 && e.top >= strip.top + 4 && e.bottom <= strip.bottom - 4 && e.left >= 4 && e.right <= width - 4;
+  };
+  return (band >= 56 ? [far, near] : [far]).filter(whole);
 }
 
 const C = {
-  trees: '#0d1f15',
-  crowns: '#14301f',
-  turfTop: '#24492c',
-  turfBottom: '#305f37',
-  stripeLight: 'rgb(195 213 90 / .075)',
-  stripeDark: 'rgb(4 14 8 / .12)',
+  skyTop: '#10263f',
+  skyMid: '#2c5f8c',
+  skyLow: '#a3c6dc',
+  trees: '#183626',
+  fieldFar: '#6d9b63',
+  fieldMid: '#41774a',
+  fieldNear: '#244d2d',
+  stripeLight: 'rgb(195 213 90 / .08)',
+  stripeDark: 'rgb(4 14 8 / .13)',
   mottleLight: [150, 190, 90],
   mottleDark: [0, 10, 4],
+  net: 'rgb(16 30 26 / .17)',
+  netRope: 'rgb(14 26 22 / .5)',
+  pole: 'rgb(16 26 24 / .6)',
   fringe: '#3c7637',
   green: '#4f8c40',
   greenLight: '#62a04d',
@@ -86,7 +110,7 @@ const C = {
   boardInk: '#142b20',
 };
 
-/** A soft, round, slightly uneven outline: a green or its fringe. */
+/** A soft, round, slightly uneven outline, flattened by distance: a green or its fringe. */
 function blob(ctx: Ctx, x: number, y: number, r: number, phase: number): void {
   ctx.beginPath();
   for (let i = 0; i <= 48; i++) {
@@ -100,7 +124,7 @@ function blob(ctx: Ctx, x: number, y: number, r: number, phase: number): void {
   ctx.closePath();
 }
 
-/** A tile of grain: light and dark specks, laid over the turf as a pattern. */
+/** A tile of grain: light and dark specks, laid over the field as a pattern. */
 function grain(random: () => number, ratio: number): HTMLCanvasElement {
   const tile = document.createElement('canvas');
   tile.width = Math.round(128 * ratio);
@@ -114,23 +138,72 @@ function grain(random: () => number, ratio: number): HTMLCanvasElement {
   return tile;
 }
 
-/** The tree line's lower edge at x: a few waves of different lengths. */
-const treeEdge = (x: number, width: number, height: number) =>
-  height * 0.062 + height * 0.011 * Math.sin((x / width) * Math.PI * 6 + 1.3) + height * 0.007 * Math.sin((x / width) * Math.PI * 14 + 0.4) + height * 0.004 * Math.sin((x / width) * Math.PI * 27 + 2.1);
+/** Soft clouds in the open sky, on its right half, between `top` and `bottom`. */
+function clouds(ctx: Ctx, random: () => number, width: number, top: number, bottom: number): void {
+  if (bottom - top < 16) return;
+  for (let i = 0; i < 3; i++) {
+    const x = width * (0.5 + random() * 0.42);
+    const y = top + (bottom - top) * (0.25 + random() * 0.5);
+    const r = 34 + random() * 46;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.3);
+    const puff = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    puff.addColorStop(0, 'rgb(255 255 255 / .34)');
+    puff.addColorStop(1, 'rgb(255 255 255 / 0)');
+    ctx.fillStyle = puff;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
 
-function treeLine(ctx: Ctx, width: number, height: number, drop: number, shift: number, colour: string): void {
+/** The far net over the lower sky: a fine mesh, its top rope and its poles; a low line of trees behind it. */
+function farNet(ctx: Ctx, width: number, horizon: number, strip: Strip): void {
+  const top = horizon - Math.max(14, (horizon - strip.top) * 0.42);
+  ctx.fillStyle = C.trees;
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  for (let x = 0; x <= width; x += 4) ctx.lineTo(x, treeEdge(x + shift, width, height) + drop);
-  ctx.lineTo(width, 0);
+  ctx.moveTo(0, horizon);
+  for (let x = 0; x <= width; x += 6) ctx.lineTo(x, horizon - 4 - 3 * (1 + Math.sin(x / 23) * Math.cos(x / 41)));
+  ctx.lineTo(width, horizon);
   ctx.closePath();
-  ctx.fillStyle = colour;
   ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, top, width, horizon - top);
+  ctx.clip();
+  ctx.strokeStyle = C.net;
+  ctx.lineWidth = 0.6;
+  const h = horizon - top;
+  for (let x = -h; x < width + h; x += 4) {
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x + h, horizon);
+    ctx.moveTo(x, horizon);
+    ctx.lineTo(x + h, top);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = C.netRope;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, top);
+  ctx.lineTo(width, top);
+  ctx.stroke();
+  ctx.strokeStyle = C.pole;
+  ctx.lineWidth = 1.4;
+  for (let x = width * 0.07; x < width; x += width / 5.4) {
+    ctx.beginPath();
+    ctx.moveTo(x, top - 6);
+    ctx.lineTo(x, horizon);
+    ctx.stroke();
+  }
 }
 
 function board(ctx: Ctx, text: string, x: number, y: number): void {
   ctx.font = '800 11px Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif';
-  const w = Math.ceil(ctx.measureText(text).width) + 12;
+  const w = Math.min(BOARD_W, Math.ceil(ctx.measureText(text).width) + 12);
   const h = 17;
   ctx.fillStyle = 'rgb(0 0 0 / .3)';
   ctx.beginPath();
@@ -146,15 +219,15 @@ function board(ctx: Ctx, text: string, x: number, y: number): void {
   ctx.fillText(text, x, y + 0.5);
 }
 
-/** A green in its fringe with its shade, the cup, the flag standing from it, and its board. */
+/** A green seen from the bay in its fringe with its shade, the cup, the flag standing from it, and its board. */
 function target(ctx: Ctx, t: Target, phase: number): void {
   ctx.fillStyle = 'rgb(0 0 0 / .18)';
-  blob(ctx, t.x + 1.5, t.y + 3, t.r * 1.16, phase);
+  blob(ctx, t.x + 1.5, t.y + 2, t.r * 1.16, phase);
   ctx.fill();
   ctx.fillStyle = C.fringe;
   blob(ctx, t.x, t.y, t.r * 1.16, phase);
   ctx.fill();
-  const lit = ctx.createRadialGradient(t.x - t.r * 0.3, t.y - t.r * 0.35, t.r * 0.1, t.x, t.y, t.r * 1.1);
+  const lit = ctx.createRadialGradient(t.x - t.r * 0.3, t.y - t.r * 0.15, t.r * 0.1, t.x, t.y, t.r * 1.1);
   lit.addColorStop(0, C.greenLight);
   lit.addColorStop(1, C.green);
   ctx.fillStyle = lit;
@@ -162,11 +235,11 @@ function target(ctx: Ctx, t: Target, phase: number): void {
   ctx.fill();
   ctx.fillStyle = C.cup;
   ctx.beginPath();
-  ctx.ellipse(t.x, t.y, 2.2, 1.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(t.x, t.y, 2, 0.9, 0, 0, Math.PI * 2);
   ctx.fill();
   const s = stick(t);
   ctx.strokeStyle = C.stick;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(t.x, t.y);
@@ -191,20 +264,39 @@ function sized(canvas: HTMLCanvasElement, width: number, height: number, ratio: 
 }
 
 /** Paints the ground onto `canvas` for a screen of `width` × `height` CSS pixels at `ratio` device pixels each. */
-export function paintRange(canvas: HTMLCanvasElement, width: number, height: number, ratio: number): void {
+export function paintRange(canvas: HTMLCanvasElement, width: number, height: number, ratio: number, strip: Strip): void {
   const ctx = sized(canvas, width, height, ratio);
   const random = seeded(20261204);
+  const horizon = horizonY(strip);
 
-  const turf = ctx.createLinearGradient(0, 0, 0, height);
-  turf.addColorStop(0, C.turfTop);
-  turf.addColorStop(1, C.turfBottom);
-  ctx.fillStyle = turf;
-  ctx.fillRect(0, 0, width, height);
+  // The sky: deep at the top for the bar's words, paler toward the horizon, a little warmth at it.
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, C.skyTop);
+  sky.addColorStop(0.5, C.skyMid);
+  sky.addColorStop(1, C.skyLow);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, horizon);
+  const warm = ctx.createLinearGradient(0, horizon - 28, 0, horizon);
+  warm.addColorStop(0, 'rgb(255 228 196 / 0)');
+  warm.addColorStop(1, 'rgb(255 228 196 / .2)');
+  ctx.fillStyle = warm;
+  ctx.fillRect(0, horizon - 28, width, 28);
+  clouds(ctx, random, width, strip.top + 6, horizon - 20);
 
-  // Mottled turf: soft patches of lighter and darker grass, as a range's turf is never one green.
+  // The field: hazy near the horizon, deeper toward the bay; mottled, mown in stripes that widen toward the bay.
+  const field = ctx.createLinearGradient(0, horizon, 0, height);
+  field.addColorStop(0, C.fieldFar);
+  field.addColorStop(0.15, C.fieldMid);
+  field.addColorStop(1, C.fieldNear);
+  ctx.fillStyle = field;
+  ctx.fillRect(0, horizon, width, height - horizon);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, horizon, width, height - horizon);
+  ctx.clip();
   for (let i = 0; i < 48; i++) {
     const x = random() * width;
-    const y = random() * height;
+    const y = horizon + random() * (height - horizon);
     const r = 30 + random() * 90;
     const [cr, cg, cb] = random() < 0.5 ? C.mottleLight : C.mottleDark;
     const alpha = random() < 0.5 ? 0.07 : 0.12;
@@ -214,37 +306,33 @@ export function paintRange(canvas: HTMLCanvasElement, width: number, height: num
     ctx.fillStyle = patch;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-
-  // Mown stripes across the range.
-  const stripe = Math.max(26, height * 0.05);
-  for (let y = height * 0.04, k = 0; y < height; y += stripe, k++) {
+  const bands = 16;
+  for (let k = 0; k < bands; k++) {
+    const y0 = horizon + (height - horizon) * (k / bands) ** 1.7;
+    const y1 = horizon + (height - horizon) * ((k + 1) / bands) ** 1.7;
     ctx.fillStyle = k % 2 ? C.stripeDark : C.stripeLight;
-    ctx.fillRect(0, y, width, stripe);
+    ctx.fillRect(0, y0, width, y1 - y0);
   }
-
-  // The tree line at the far end, with its shade on the grass and lighter crowns along it.
-  treeLine(ctx, width, height, 7, 0, 'rgb(0 0 0 / .22)');
-  treeLine(ctx, width, height, 0, 0, C.trees);
-  ctx.save();
-  ctx.globalAlpha = 0.9;
-  treeLine(ctx, width, height, -height * 0.016, width * 0.13, C.crowns);
-  ctx.restore();
-
-  // Grain over everything painted so far.
   const pattern = ctx.createPattern(grain(random, ratio), 'repeat')!;
   pattern.setTransform(new DOMMatrix().scale(1 / ratio));
   ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, horizon, width, height - horizon);
+  ctx.restore();
 
-  // Shade: the top darker for the words in the bar, the edges a little.
-  const top = ctx.createLinearGradient(0, 0, 0, height * 0.2);
-  top.addColorStop(0, 'rgb(5 13 8 / .6)');
-  top.addColorStop(1, 'rgb(5 13 8 / 0)');
-  ctx.fillStyle = top;
-  ctx.fillRect(0, 0, width, height * 0.2);
-  const edge = ctx.createRadialGradient(width / 2, height * 0.42, Math.min(width, height) * 0.25, width / 2, height * 0.42, Math.max(width, height) * 0.75);
-  edge.addColorStop(0, 'rgb(4 12 8 / 0)');
-  edge.addColorStop(1, 'rgb(4 12 8 / .5)');
+  farNet(ctx, width, horizon, strip);
+
+  // Shade: the bar's whole height darker for its words, fading out 24px under it, and the edges a little. On a short
+  // phone the horizon sits just under the bar, so its pale sky would reach the words without the shade's full depth.
+  const fade = strip.top + 24;
+  const topShade = ctx.createLinearGradient(0, 0, 0, fade);
+  topShade.addColorStop(0, 'rgb(5 10 20 / .55)');
+  topShade.addColorStop(strip.top / fade, 'rgb(5 10 20 / .45)');
+  topShade.addColorStop(1, 'rgb(5 10 20 / 0)');
+  ctx.fillStyle = topShade;
+  ctx.fillRect(0, 0, width, fade);
+  const edge = ctx.createRadialGradient(width / 2, height * 0.45, Math.min(width, height) * 0.3, width / 2, height * 0.45, Math.max(width, height) * 0.75);
+  edge.addColorStop(0, 'rgb(4 10 12 / 0)');
+  edge.addColorStop(1, 'rgb(4 10 12 / .45)');
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, width, height);
 }
