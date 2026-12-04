@@ -32,43 +32,55 @@ TypeScript + Vite, no UI framework. The one runtime dependency is a bundled font
 - `src/wake.ts` — the wake lock, wanted only while a session is open.
 - `src/offline.ts`, `scripts/service-worker.ts` — the offline worker (precache with a content hash, cache-first, an update prompt), as in Fairway Note.
 - `src/icon-set.ts`, `src/icons.ts` — the icons: Fairway Note's golf set (its v54) and this app's own in the same family, on a 24-unit grid; the build fills `index.html`'s `<svg data-icon data-size>` placeholders with the same drawings.
-- `src/range-paint.ts` — the painted range under every screen and the distance boards over it, on two canvases; loaded on demand, numbers only, one seed.
+- `src/range-paint.ts` — the ground under every screen (turf, texture only) and the targets in the open strip above the ring (greens, flags, boards), on two canvases; loaded on demand, numbers only, one seed.
 - `src/main.ts` — the page: state, rendering from nodes (never HTML strings), sheets and handlers, and painting the range for the screen's size.
 - `scripts/make-icons.mjs` — renders the app icons from `scripts/app-icon.svg` with Playwright Chromium and checks the maskable safe zone.
 
 ## UI (v2: Fairway Note's glass)
 
-The user asked for this app's design to be improved "like Fairway Note" (2026-12-04). v1 was built on Fairway Note's v30 system: paper, a dark bar, lime slabs. Fairway Note itself has since moved to glass (its v39–v54: `tools/fairway-note/docs/DESIGN.md`). v2 moves this app onto the same glass; `docs/IMPROVEMENTS.md` records what changed and why.
+The user asked for this app's design to be improved "like Fairway Note" (2026-12-04). v1 was built on Fairway Note's v30 system: paper, a dark bar, lime slabs. Fairway Note itself has since moved to glass (its v39–v54: `tools/fairway-note/docs/DESIGN.md`). v2 moves this app onto the same glass, then takes in an independent critique of the result. `docs/IMPROVEMENTS.md` records what changed, what the critique asked, and what was kept and why.
 
-- **The ground.** A painted driving range lies under every screen, on a fixed canvas the size of the screen (`#ground`). It is seen from above, the far end at the top. It shows a tree line, turf mown in stripes with a grain, and four target greens with flags at 200, 150, 100 and 50. Balls lie out on the grass, nets on poles run down the sides and the mats run along the bottom. The top and the edges are shaded so white words keep their contrast. The distance boards are on a second canvas (`#marks`), shown only where the range lies open: a session's 연습. Under the veil, a crisp board peeking between a title and a card read as a badge of the page. The painter loads after the first render and uses one seed, so every visit paints the same range. A screen that only grew shorter keeps its painting, cropped from the top.
-- **The veil.** Off a session's 연습, the range lies under a dark veil (55% to 72%), as Fairway Note's course picker does. On it, the range lies open above the day's ring.
-- **The frame.** The top bar is the range itself:
-  - 홈 is its icon alone, the clubhouse, with a shade.
-  - The session's place and time are centred.
-  - 마치기 sits on the right, in the map glass with a hairline.
-
-  The three views and 메뉴 sit on a floating island: deep glass, 16px off the sides and 18px off the bottom. Under 700px tall it is 54px high and 10px off the bottom. The chosen view is white, with a lime icon and a 4px lime dot. 메뉴 opens as a card in the middle of the screen with the screen dimmed behind it. The other sheets rise from the bottom (`<dialog>`) and close on their × or a tap on the backdrop.
+- **The ground.** A painted driving range lies under every screen, on a fixed canvas the size of the screen (`#ground`). It is seen from above, the far end at the top.
+  - It is texture only: turf mown in stripes, mottled and grained, a tree line at the far end, darker at the top and the edges.
+  - There is nothing crisp for a panel to slice through. Mats, side nets and loose balls read as a second tab bar, a double border and dust, so they went.
+  - The painter loads after the first render and uses one seed, so every visit paints the same range. A screen that only grew shorter keeps its painting, cropped from the top.
+- **The targets.** Greens with their flags and distance boards are drawn on a second canvas (`#marks`). It is shown only where the range lies open: a session's 연습, in the strip between the top bar and the day's ring.
+  - Only targets that stand whole in the strip, 4px clear of its edges, are drawn. A tall phone gets the 200, small and high on the right, and the 150, larger and lower on the left. A shorter strip gets the 200 alone, and a short phone gets none.
+  - The strip's height is `--open` in the stylesheet; `openHeight` repeats it, and a unit test holds the two to the same numbers.
+  - A crisp board or flag peeking between a title and a card, or under a panel's edge, read as a badge of the page's own.
+- **The veil.** Off a session's 연습, the range lies under a dark veil (55% to 72%), as Fairway Note's course picker does.
+- **The frame.**
+  - The top bar is the range itself: 홈 as the clubhouse alone, then the middle, then 마치기 in the map glass. The clubhouse glyph and 마치기 line up with the panels' 16px edges.
+  - The middle shows the app's icon and "Range Note" before a session (Fairway Note's picker), and the place and time during one.
+  - The three views and 메뉴 sit on a floating island: deep glass, 16px off the sides and 18px off the bottom; 54px high and 10px off the bottom under 700px tall. The chosen view is white, with a lime icon and a 4px lime dot.
+  - 메뉴 opens as a card in the middle of the screen, as Fairway Note's does, with the screen dimmed behind it. The other sheets rise from the bottom.
 - **연습, before a session.**
   - The question is the screen's title (어떤 클럽부터 칠까요?, 34px), with one line under it.
-  - The clubs sit in a deep-glass card on 8px tiles; the place is in another card.
-  - How to count is not on this screen. It shows on the first session screen while nothing is counted.
+  - Under that sits the place: a field-chip with a pencil.
+  - The clubs stand at the foot, under the thumb, in a deep-glass card with 8px tiles. A pinned cue sits just above them.
 - **연습, in a session.**
-  - The day sits in Fairway Note's hole switcher, on the map glass: clubs, then the ring with today's balls, then the middle's share.
-  - The ring is the one glow on any screen: a 1px lime edge and a 10px lime glow.
-  - Below the ring are the cue for the club in hand and the blocks, in deep glass.
-  - The dock is a deep-glass card above the island. It holds the club in hand (its golf-set drawing, its name), its count, the three directions, 되돌리기, `+1` and `+10`.
+  - The day sits in Fairway Note's hole switcher, on the map glass: clubs, then the ring with today's balls, then the middle's share. The ring is the one glow on any screen: a 1px lime edge and a 10px lime glow.
+  - The cue for the club in hand is a strip over the range: its title and club, then its steps on a line joined by →.
+  - The blocks follow, the club in hand first, so its row is in view between shots.
+  - While nothing is counted, a hint sits just over the counters, as Fairway Note's coach mark: "+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요".
+  - The dock is a deep-glass card above the island. It holds the club in hand (its golf-set drawing, its name), its count, and the three directions. Its foot row (56px) holds 되돌리기 (its arrow alone, its name kept for screen readers), `+1`, and `+10`. `+10` is the largest control, with its figure in lime, so it can be found in the sun without looking.
   - Only the views scroll, so the counters stay under the thumb on every phone size.
+- **지난 연습.** The month's figures are set large with their units small, so "2시간 10분" holds one line. The clubs follow. Past sessions sit in one panel with a hairline between rows. On screen, a club keeps its name and count together ("7번 아이언 30"); the journal row keeps plain spaces.
+- **스윙 큐.** 큐 추가 is the screen's main action. A cue's tag names its club or 공통. Pinned is said once, by the pressed 고정 button.
+- **Sheets.**
+  - The finish and cue sheets keep their actions in a foot that stays in view under the fields. What stops an action (the error) sits just above them.
+  - Fields are 10% white with no edge, as Fairway Note's search field. Focus draws the lime ring, and text areas do not resize.
+  - In the menu, 파일로 저장 is the main action. "마지막 백업" shows in light red until there is one. Where the records live is said once, under 앱 정보.
 - **Glass.**
-  - The map glass (64%, 10px blur) is for things over the range.
+  - The map glass (64%, 10px blur) is for things over the range: the day's pill, the cue strip, the hint, 마치기 and the toast.
   - The deep glass (62% to 74%, 18px blur) is for cards, the dock and the island.
   - The sheets' glass is 82%.
   - Every panel has a 1px white hairline (10%) and the glass drop, and no other outline.
 - **Controls.**
   - At rest: a white tint (8%) with white type.
-  - The main action (`+10`, 저장하고 마치기, 일지용 복사, 확인, 저장) and what is chosen (a club, a pinned cue): light glass (10%) with a 1px lime edge, and no lime slab.
-  - Deleting: light red (`#ffa69b`) with no ground.
+  - The main action (`+10`, 저장하고 마치기, 일지용 복사, 확인, 저장, 큐 추가, 파일로 저장) and what is chosen (a club, a pinned cue): light glass (10%) with a 1px lime edge, and no lime slab.
+  - Deleting and discarding: light red (`#ffa69b`), with no ground, as Fairway Note marks deleting in red. Each asks before it removes anything.
   - Disabled: 40%.
-  - 되돌리기 keeps its words above 340px wide and shows its arrow alone below.
 - **Shapes and type.** Every value comes from a token, and `tests/ui-rules.test.ts` enforces it.
   - Four radii: round only for square things, 12 for controls, 16 for cards, 8 for tiles.
   - Every line is 1px.
@@ -90,7 +102,8 @@ The user asked for this app's design to be improved "like Fairway Note" (2026-12
 - **Unit tests (Vitest).**
   - The model, the journal row, cues, the store, backup and the sums.
   - The wake lock, the offline worker and the build plugins.
-  - The painter's seed and targets, and each club's drawing.
+  - The painter: its seed, which targets stand in the open strip at each size, and the strip's height against the stylesheet's.
+  - Each club's drawing.
   - The stylesheet's and the page's rules.
 - **End to end (Playwright).**
   - The same suite runs on Chromium (port 4176, in CI) and on WebKit with an iPhone 13 profile (port 4186, run locally).
@@ -108,6 +121,6 @@ The user asked for this app's design to be improved "like Fairway Note" (2026-12
     - radii from the four, the glass shadows only, five type sizes;
     - no control filled with lime;
     - the ring's glow the only glow;
-    - every word at 4.5:1 (large words 3:1) on what is really under it: the range's lightest spot under the word, then each glass, veil, backdrop and tint over it, with no help from text shadows.
-  - The painting: a fixed canvas the size of the screen, many colours, dark enough. The boards show only over the open range. The island and dock float off the edges, with the ring centred. More contrast turns the glass solid and puts the glow out.
+    - every word at 4.5:1 (large words 3:1) on what is really under it: the range's lightest spot under the word (the targets laid over it where they show), then each glass, veil, backdrop and tint over it, with no help from text shadows.
+  - The painting: a fixed canvas the size of the screen, turf with grain and stripes, dark enough. The targets are drawn only inside the open strip and never under the veil, and none at all on a short phone. The island and dock float off the edges, with the ring centred. More contrast turns the glass solid and puts the glow out.
 - **On a real phone only.** Safe-area insets, the home-screen app, storage eviction, the wake lock, and backdrop blur and canvas cost on an older iPhone cannot be seen by a test. WEBKIT-QA.md lists them as steps with an empty results table.

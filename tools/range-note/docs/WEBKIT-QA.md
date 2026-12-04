@@ -14,6 +14,7 @@ CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1
 | 날짜 | 결과 |
 |---|---|
 | 2026-12-04 | 18개 통과 (Chromium 18개도 통과) |
+| 2026-12-04 (v2) | 26개 통과 (Chromium 26개도 통과) — 9개 화면의 디자인 체계·실제 대비, 그림과 열린 띠의 그린, 대비 높게 포함 |
 
 ## 찾은 것
 
