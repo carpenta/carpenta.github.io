@@ -379,8 +379,8 @@ body.scrolled #marks { opacity: 0; }
 .tab:active, .bar-menu:active { background: var(--fill); }
 
 /* ---------- Notes while practising (v3): two buttons over the range, the notes in a card, newest first ---------- */
-/* 느낀 점, 고칠 점 and, since v9, 목표: three buttons over the range. */
-.note-add { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* 느낀 점 and 고칠 점, then 목표 (v9) and 템포 (v11): four buttons over the range, two by two. */
+.note-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .note-add .btn { min-height: 44px; padding: 0 8px; }
 .note-list { display: grid; gap: 0; }
 .note-list > li + li { border-top: 1px solid var(--line); }
@@ -438,6 +438,8 @@ body.scrolled #marks { opacity: 0; }
 /* A step's end: 느낀 점 or 고칠 점 as two buttons, the one chosen pressed; the next club under the note. */
 .kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .kind .btn { min-height: 44px; font-size: var(--t-m); }
+/* Three choices in a row (v11: the tempo's pace and how often it sounds). */
+.kind.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .step-next { font-size: var(--t-m); font-weight: var(--w-label); }
 /* Routines made on the phone (v8). In the picker, a way to make one, then the ones made, each with a pencil in its
    corner to change it. In the editor, a row a step (its number, club, balls and a bin) with what to work on under it. */

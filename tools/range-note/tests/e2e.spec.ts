@@ -576,6 +576,9 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
   ['메모', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '고칠 점', exact: true }).click(); }],
   ['목표', async (page) => { await page.keyboard.press('Escape'); await page.locator('#goal-open').click(); }],
+  // The tempo (v11): its sheet, then its strip while it repeats.
+  ['템포', async (page) => { await page.keyboard.press('Escape'); await page.locator('#tempo-open').click(); }],
+  ['템포 중', (page) => page.locator('#tempo-start').click()],
   ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
@@ -1243,4 +1246,48 @@ test('plays the virtual nine holes: a club a shot, the result tapped, rows by cl
   await expect(page.locator('#finish-round')).toHaveText('실전 9홀: 23샷 · 가운데 1 · 왼쪽 0 · 오른쪽 1');
   await page.getByRole('button', { name: '저장하고 마치기' }).click();
   await expect(page.locator('#detail-export')).toHaveValue(/> 실전 9홀: 23샷 · 가운데 1 · 왼쪽 0 · 오른쪽 1/);
+});
+
+// ---------- v11: the tempo sound ----------
+
+test('sounds the tempo: three beeps a swing, again every few seconds until stopped, and the choice kept', async ({ page }) => {
+  // The page's clock under the test's hand, and the beeps counted as the page makes them.
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const w = window as unknown as { tones: number };
+    w.tones = 0;
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function (this: AudioContext) {
+      w.tones += 1;
+      return make.call(this);
+    };
+  });
+  const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones);
+  await start(page);
+  await page.locator('#tempo-open').click();
+  const sheet = page.locator('#tempo-sheet');
+  await expect(sheet.locator('#tempo-detail')).toHaveText('백스윙 0.8초 · 다운스윙 0.27초');
+  await sheet.getByRole('button', { name: '숏게임 2:1' }).click();
+  await sheet.getByRole('button', { name: '느리게' }).click();
+  await sheet.getByRole('button', { name: '5초마다' }).click();
+  await expect(sheet.locator('#tempo-detail')).toHaveText('백스윙 0.6초 · 다운스윙 0.3초');
+  await sheet.getByRole('button', { name: '시작' }).click();
+  await expect(sheet).toBeHidden();
+  const strip = page.locator('#tempo-now');
+  await expect(strip).toContainText('템포 2:1 · 느리게 · 5초마다');
+  expect(await tones()).toBe(3);
+  await page.clock.fastForward(5000);
+  expect(await tones()).toBe(6);
+  await strip.getByRole('button', { name: '멈추기' }).click();
+  await expect(strip).toHaveCount(0);
+  await page.clock.fastForward(10000);
+  expect(await tones()).toBe(6);
+  // The choice is kept for next time, and 한 번 sounds one swing without a strip.
+  expect((await stored(page, 'range-note:prefs:v1')).tempo).toEqual({ ratio: 2, pace: 'slow', every: 5 });
+  await page.locator('#tempo-open').click();
+  await expect(sheet.getByRole('button', { name: '느리게' })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: '한 번' }).click();
+  await sheet.getByRole('button', { name: '시작' }).click();
+  expect(await tones()).toBe(9);
+  await expect(strip).toHaveCount(0);
 });
