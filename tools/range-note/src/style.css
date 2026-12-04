@@ -18,7 +18,7 @@
   --chosen-press: rgb(255 255 255 / .18);
   --line: rgb(255 255 255 / .12);          /* rules between rows */
   --track: rgb(255 255 255 / .14);         /* under a bar */
-  --field-line: rgb(255 255 255 / .38);    /* a field's edge: 3:1 on the sheet */
+  --field: rgb(255 255 255 / .1);          /* a field: lighter than a control, no edge (Fairway Note's search field) */
   --map-glass: rgb(10 24 16 / .64);        /* a control over the range: the ring's pill, 마치기, the toast */
   --map-press: rgb(10 24 16 / .7);
   --map-blur: blur(10px) saturate(1.2);
@@ -105,7 +105,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   align-items: center;
   gap: 4px;
   min-height: calc(var(--bar) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(7px, env(safe-area-inset-left));   /* the icon and 마치기 on the panels' 16px edge */
   color: var(--on-glass);
   text-shadow: var(--text-shade);
 }
@@ -121,7 +121,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   filter: var(--icon-shade);
 }
 .home-link:active { background: var(--fill); }
-.heading { grid-column: 2; min-width: 0; text-align: center; }
+.heading { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; text-align: center; }
+.heading-text { min-width: 0; }
+.mark { flex: none; width: 22px; height: 22px; }
 .heading h1 { font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading p { font-size: var(--t-s); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #finish-btn { grid-column: 3; justify-self: end; }
@@ -174,7 +176,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .icon-btn:active { background: var(--fill); }
 
 /* ---------- Cards: the deep glass, a hairline for an edge ---------- */
-.card, .item {
+.card {
   border-radius: var(--r-card);
   background: var(--deep-glass);
   -webkit-backdrop-filter: var(--deep-blur);
@@ -183,6 +185,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   color: var(--on-glass);
 }
 .card { display: grid; gap: 10px; padding: var(--m); }
+.hint.warn { color: var(--red-on-glass); }
 .label { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); }
 .view > .label { color: var(--on-glass); text-shadow: var(--text-shade); padding: 4px 4px 0; }
 .hint { font-size: var(--t-m); color: var(--on-glass-soft); }
@@ -195,6 +198,16 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .hero { display: grid; gap: 6px; padding: 8px 4px 4px; text-shadow: var(--text-shade); }
 .hero h2 { font-size: var(--t-2xl); font-weight: var(--w-value); line-height: 1.2; letter-spacing: -.01em; }
 .hero p { font-size: var(--t-m); }
+/* The place under the question: a field-chip, its pencil saying it can be changed. */
+.place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin-top: 8px; padding: 0 14px; border-radius: var(--r-ctl); background: var(--field); text-shadow: none; }
+.place span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; }
+.place input { flex: 1; min-width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--on-glass); font-size: var(--t-l); font-weight: var(--w-label); }
+.place input::placeholder { color: var(--on-glass-soft); }
+.place svg { color: var(--on-glass-soft); }
+.place:focus-within { box-shadow: var(--chosen-edge); }
+/* Before a session the clubs stand at the foot, under the thumb; the question stays at the top. */
+.view.start { display: flex; flex-direction: column; min-height: 100%; }
+.view.start > .bottom { display: grid; gap: var(--gap); margin-top: auto; }
 .clubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .club {
   min-height: var(--tap);
@@ -244,10 +257,26 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .ring b.long { font-size: var(--t-xl); }
 .ring span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; }
 
-.cue-head { display: flex; align-items: center; gap: 6px; color: var(--lime); }
+/* The cue while practising: a strip over the range, its title and club, then its steps on a line joined by →. */
+.cue-strip {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--map-glass);
+  -webkit-backdrop-filter: var(--map-blur);
+  backdrop-filter: var(--map-blur);
+  box-shadow: var(--panel-line), var(--glass-drop);
+}
+.cue-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--on-glass-soft); }
+.cue-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--on-glass); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cue-strip .steps { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; }
+.cue-strip .steps li { display: block; font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.4; }
+.cue-strip .steps li::before { content: none; }
+.cue-strip .steps li + li::before { content: '→'; margin-right: 6px; color: var(--on-glass-soft); font-weight: var(--w-help); }
 .steps { display: grid; gap: 4px; counter-reset: step; }
 .steps li { counter-increment: step; display: grid; grid-template-columns: 1.5rem 1fr; gap: 4px; font-size: var(--t-l); line-height: 1.35; }
-.steps li::before { content: counter(step) '.'; font-weight: var(--w-value); color: var(--lime); font-variant-numeric: tabular-nums; }
+.steps li::before { content: counter(step) '.'; font-weight: var(--w-value); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
 
 .blocks { display: grid; gap: 0; }
 .blocks.card { padding-block: 4px; }
@@ -264,7 +293,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 }
 .block-row:first-child { border-top: 0; }
 .block-row .b-club { font-weight: var(--w-label); }
-.block-row .b-club small { margin-left: 6px; font-size: var(--t-s); color: var(--lime); font-weight: var(--w-value); }
+.block-row .b-club small { margin-left: 6px; font-size: var(--t-s); color: var(--on-glass-soft); font-weight: var(--w-value); }
 .block-row .b-balls { text-align: right; font-weight: var(--w-value); font-variant-numeric: tabular-nums; }
 .block-row .dir { grid-column: 1 / -1; }
 .dir { display: grid; gap: 4px; min-width: 0; }
@@ -290,15 +319,17 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .club-btn { justify-content: flex-start; gap: 8px; padding: 0 12px; font-weight: var(--w-value); min-width: 0; }
 .club-btn .glyph { display: inline-flex; color: var(--on-glass-soft); }
 .club-btn .name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.count-btn { min-width: 6.5rem; gap: 2px; align-items: baseline; }
+.count-btn { min-width: 6.5rem; }
+.count-btn .n { display: inline-flex; align-items: baseline; gap: 2px; }
 .count-btn b { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1; font-variant-numeric: tabular-nums; }
 .count-btn span { font-size: var(--t-m); font-weight: var(--w-label); }
 .dock .dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
-.dock .adds { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr) minmax(0, 1.2fr); gap: 8px; }
-.dock .adds .btn span { white-space: nowrap; }
-.dock .adds .btn { padding: 0 6px; font-variant-numeric: tabular-nums; }
-.dock .adds #add-10 { font-size: var(--t-xl); }
+.dock .adds { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) minmax(0, 1.8fr); gap: 8px; }
+
+.dock .adds .btn { min-height: 56px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+/* +10, the control tapped most: the largest, its figure in lime, findable in the sun without looking (the critique). */
+.dock .adds #add-10 { font-size: var(--t-2xl); color: var(--lime); }
 
 /* ---------- The island (Fairway Note v39): the views and 메뉴, the chosen one white with a lime icon and dot ---------- */
 .tabbar {
@@ -344,16 +375,19 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .club-bars .track { height: 8px; border-radius: var(--r-ctl); background: var(--track); overflow: hidden; }
 .club-bars .track i { display: block; height: 100%; background: var(--data); }
 .club-bars b { text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--w-value); }
-.list { display: grid; gap: 8px; }
-.item { display: grid; gap: 2px; width: 100%; padding: 14px var(--m); text-align: left; }
-.item:active { background: var(--chosen-press); }
+/* Past sessions in one panel, a hairline between rows (the critique: a card each was five slabs of glass). */
+.list { display: grid; gap: 0; }
+.list.card { padding: 4px 8px; }
+.list > li + li { border-top: 1px solid var(--line); }
+.item { display: grid; gap: 2px; width: 100%; padding: 12px 8px; text-align: left; border-radius: var(--r-tile); color: var(--on-glass); }
+.item:active { background: var(--fill); }
 .item .meta { font-size: var(--t-s); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
 
 /* ---------- 스윙 큐 ---------- */
 .cue-list { display: grid; gap: var(--gap); }
 .cue-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tag { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); white-space: nowrap; }
-.tag.on { color: var(--lime); }
+
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Sheets: the sheets' glass from the bottom edge; 메뉴 a card in the middle ---------- */
@@ -396,7 +430,19 @@ dialog.menu-sheet {
   overscroll-behavior: contain;
   padding: 8px var(--m) calc(var(--m) + env(safe-area-inset-bottom));
 }
-.menu-sheet .sheet-body { padding-bottom: var(--m); }
+.menu-sheet .sheet-body, .sheet-body:has(+ .sheet-foot) { padding-bottom: var(--m); }
+/* A long sheet's actions stay in view under its fields (마치기, 스윙 큐), with what stops them just above. */
+.sheet-foot {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--m) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.sheet-foot .error { grid-column: 1 / -1; }
+.sheet-foot .btn:not(.primary) { padding: 0 18px; }
 .field { display: grid; gap: 6px; }
 .field > span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--on-glass-soft); }
 /* 17px: below 16px iOS zooms the page into a field on focus. */
@@ -406,13 +452,13 @@ dialog.menu-sheet {
   padding: 10px 12px;
   font-size: var(--t-l);
   color: var(--on-glass);
-  border: 1px solid var(--field-line);
+  border: 0;
   border-radius: var(--r-ctl);
-  background: var(--fill);
+  background: var(--field);
 }
 .field input::placeholder, .field textarea::placeholder { color: var(--on-glass-soft); }
-.field textarea { resize: vertical; line-height: 1.4; }
-.field input[readonly], .field textarea[readonly] { background: transparent; }
+.field textarea { resize: none; line-height: 1.4; }
+.field input[readonly], .field textarea[readonly] { background: var(--fill); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); font-weight: var(--w-label); }
@@ -471,9 +517,4 @@ dialog.menu-sheet {
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .club, .tab .ti, .bar-menu .ti { transition: none; }
-}
-
-/* A phone under 340px wide (320px, or zoomed): 되돌리기 keeps its arrow and its name, the word steps aside. */
-@media (max-width: 339px) {
-  .dock .adds #undo-btn span { display: none; }
 }

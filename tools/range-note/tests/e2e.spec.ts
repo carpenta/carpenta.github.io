@@ -71,7 +71,7 @@ const tab = (page: Page, name: '연습' | '지난 연습' | '스윙 큐') => pag
 
 test('opens on the start screen with nothing saved, writes nothing, and links back to the site', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#title')).toHaveText('연습장 노트');
+  await expect(page.locator('#title')).toHaveText('Range Note');
   await expect(page.locator('#start-clubs button')).toHaveCount(14);
   await expect(page.locator('#dock')).toBeHidden();
   await expect(page.locator('#home-link')).toBeVisible();
@@ -223,7 +223,9 @@ test('shows the cue for the club in hand, else the pinned one', async ({ page })
   await page.locator('#c-steps').fill('하나에 백스윙\n둘에 임팩트');
   await page.locator('#cue-save').click();
   // The first common cue is pinned, so it shows on the practice screen.
-  await expect(page.locator('#cue-list .tag')).toHaveText('고정됨');
+  // Pinned once, on its 고정 button (the critique: a 고정됨 tag beside the pressed button said it twice); the tag names the club.
+  await expect(page.locator('#cue-list .tag')).toHaveText('공통');
+  await expect(page.locator('#cue-list').getByRole('button', { name: '고정' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '큐 추가' }).click();
   await page.locator('#c-club').click();
   await page.locator('#club-grid').getByRole('button', { name: '드라이버', exact: true }).click();
@@ -618,7 +620,7 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
   });
 }
 
-test('paints the range under every screen: a canvas the size of the screen, many colours, dark enough for white words', async ({ page }) => {
+test('paints the range under every screen: a canvas the size of the screen, turf with grain and stripes, dark enough for white words', async ({ page }) => {
   await page.goto('/');
   const ground = page.locator('#ground');
   await expect(ground).toHaveAttribute('aria-hidden', 'true');
@@ -626,21 +628,38 @@ test('paints the range under every screen: a canvas the size of the screen, many
   const painted = await ground.evaluate((c: HTMLCanvasElement) => {
     const r = c.getBoundingClientRect();
     const g = c.getContext('2d')!;
-    const colours = new Set<string>();
+    const lum = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
     let light = 0;
     for (let y = 0; y < 24; y++) {
-      for (let x = 0; x < 24; x++) {
-        const [cr, cg, cb] = g.getImageData(Math.floor(((x + 0.5) / 24) * c.width), Math.floor(((y + 0.5) / 24) * c.height), 1, 1).data;
-        colours.add(`${cr >> 3} ${cg >> 3} ${cb >> 3}`);
-        light += (0.2126 * cr + 0.7152 * cg + 0.0722 * cb) / 255;
-      }
+      for (let x = 0; x < 24; x++) light += lum(g.getImageData(Math.floor(((x + 0.5) / 24) * c.width), Math.floor(((y + 0.5) / 24) * c.height), 1, 1).data, 0) / 255;
     }
-    return { left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width, colours: colours.size, mean: light / 576 };
+    // Grain and mottling: a 64px patch in the middle is no flat fill.
+    const patch = g.getImageData(Math.floor(c.width / 2 - 32 * (c.width / r.width)), Math.floor(c.height / 2), Math.round(64 * (c.width / r.width)), Math.round(64 * (c.width / r.width))).data;
+    let sum = 0;
+    let squares = 0;
+    for (let i = 0; i < patch.length; i += 4) { const l = lum(patch, i); sum += l; squares += l * l; }
+    const n = patch.length / 4;
+    // Stripes across the range: down the middle, 4px rows averaged into bands, the light and dark bands a few levels apart.
+    const column = g.getImageData(Math.floor(c.width * 0.3), Math.floor(c.height * 0.3), Math.round(40 * (c.width / r.width)), Math.floor(c.height * 0.5)).data;
+    const rowWidth = Math.round(40 * (c.width / r.width));
+    const rows: number[] = [];
+    for (let y = 0; y < column.length / 4 / rowWidth; y++) {
+      let s = 0;
+      for (let x = 0; x < rowWidth; x++) s += lum(column, (y * rowWidth + x) * 4);
+      rows.push(s / rowWidth);
+    }
+    return {
+      left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width,
+      mean: light / 576, grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
+    };
   });
   // The whole screen: no gap at any edge (width and height are the canvas's less the screen's).
   expect(painted).toMatchObject({ left: 0, top: 0, width: 0, height: 0, fixed: 'fixed' });
   expect(painted.pixels).toBeGreaterThanOrEqual(1);
-  expect(painted.colours).toBeGreaterThan(40);
+  // v2's ground is texture only (the greens stand on #marks, in the open strip), so it is checked as turf: grain in
+  // a patch (a flat fill gives 0) and stripes down a column (a flat or blank canvas gives 0).
+  expect(painted.grain).toBeGreaterThan(3);
+  expect(painted.bands).toBeGreaterThan(6);
   expect(painted.mean).toBeLessThan(0.3);
 });
 

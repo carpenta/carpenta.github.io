@@ -27,9 +27,13 @@
       <header class="top">
         <!-- The way back to the site, at every width (AGENTS.md). -->
         <a class="home-link" id="home-link" href="../../" aria-label="carpenta.github.io 홈으로"><svg data-icon="home" data-size="home"></svg></a>
+        <!-- Before a session, the app's icon and name, as Fairway Note's picker; in one, the place and the time. -->
         <div class="heading">
-          <h1 id="title">연습장 노트</h1>
-          <p id="subtitle"></p>
+          <img class="mark" id="app-mark" src="./favicon.svg" alt="" width="22" height="22" />
+          <div class="heading-text">
+            <h1 id="title">Range Note</h1>
+            <p id="subtitle"></p>
+          </div>
         </div>
         <button class="btn map" id="finish-btn" type="button" aria-haspopup="dialog" hidden>마치기</button>
       </header>
@@ -44,7 +48,7 @@
       <div class="dock" id="dock" hidden>
         <div class="now">
           <button class="btn club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
-          <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><b id="count">0</b><span>구</span></button>
+          <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="n"><b id="count">0</b><span>구</span></span></button>
         </div>
         <div class="dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
           <button class="btn" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="nav"></svg><span>왼쪽</span></button>
@@ -52,7 +56,8 @@
           <button class="btn" id="dir-right" type="button" aria-label="오른쪽으로 간 공 하나 더하기"><span>오른쪽</span><svg data-icon="right" data-size="nav"></svg></button>
         </div>
         <div class="adds">
-          <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="ctl"></svg><span>되돌리기</span></button>
+          <!-- 되돌리기 as its arrow alone (its name stays for screen readers), so +10 can be the largest control. -->
+          <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg></button>
           <button class="btn" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
           <button class="btn primary" id="add-10" type="button" aria-label="공 10개 더하기">+10</button>
         </div>
@@ -109,12 +114,13 @@
           <!-- A button, not a select element: WebKit logs a CSP error for each select under style-src 'self' (docs/WEBKIT-QA.md). -->
           <button class="btn pick" id="f-keep-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
         </div>
-        <p class="hint error" id="finish-error" role="alert" hidden></p>
-        <div class="actions">
-          <button class="btn danger" id="discard-btn" type="button">버리기</button>
-          <button class="btn primary" id="finish-save" type="button">저장하고 마치기</button>
-        </div>
       </div>
+      <!-- The foot stays in view under the fields, so 저장하고 마치기 and what stops it are always at the thumb. -->
+      <footer class="sheet-foot">
+        <p class="hint error" id="finish-error" role="alert" hidden></p>
+        <button class="btn danger" id="discard-btn" type="button">버리기</button>
+        <button class="btn primary" id="finish-save" type="button">저장하고 마치기</button>
+      </footer>
     </dialog>
 
     <dialog class="sheet" id="detail-sheet" aria-labelledby="detail-title">
@@ -137,12 +143,12 @@
         <label class="field"><span>제목</span><input id="c-title" type="text" maxlength="40" autocomplete="off" placeholder="예: 드라이버 정타" /></label>
         <div class="field"><span id="c-club-label">클럽 (그 클럽을 칠 때 연습 화면에 보여요)</span><button class="btn pick" id="c-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button></div>
         <label class="field"><span>단계 (한 줄에 하나, 또는 → 로 나누기)</span><textarea id="c-steps" rows="5" maxlength="800"></textarea></label>
-        <p class="hint error" id="cue-error" role="alert" hidden></p>
-        <div class="actions">
-          <button class="btn" type="button" data-close>취소</button>
-          <button class="btn primary" id="cue-save" type="button">저장</button>
-        </div>
       </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="cue-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="cue-save" type="button">저장</button>
+      </footer>
     </dialog>
 
     <!-- 메뉴 as a card in the middle of the screen (Fairway Note v39), the screen dimmed behind it. -->
@@ -153,7 +159,7 @@
           <h3 id="backup-title">백업과 복원</h3>
           <p class="hint" id="backup-status"></p>
           <div class="actions">
-            <button class="btn" id="backup-save" type="button">파일로 저장</button>
+            <button class="btn primary" id="backup-save" type="button">파일로 저장</button>
             <button class="btn" id="backup-share" type="button" hidden>파일 공유</button>
             <button class="btn" id="backup-load" type="button">불러오기</button>
           </div>

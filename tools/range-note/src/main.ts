@@ -160,12 +160,16 @@ function setPicker(id: string, club: ClubId | '', label: string): void {
   button.setAttribute('aria-label', `${label} ${club ? clubName(club) : '공통'}, 바꾸기`);
 }
 
+/** The cue shown while practising, as a strip over the range: its title and club, then its steps on a line joined by →. */
 function cueCard(cue: Cue): HTMLElement {
-  return h('section', { class: 'card cue-card', id: 'cue-now', 'aria-label': '스윙 큐' },
-    h('div', { class: 'cue-head' }, icon('cue', 'pill'), h('span', { class: 'label' }, cue.club ? `스윙 큐 · ${clubName(cue.club)}` : '스윙 큐')),
-    h('p', { class: 'title' }, cue.title),
+  return h('section', { class: 'cue-strip', id: 'cue-now', 'aria-label': '스윙 큐' },
+    h('div', { class: 'cue-head' }, icon('cue', 'pill'), h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.club ? clubName(cue.club) : '공통')),
     h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))));
 }
+
+/** Keeps a club's name with its count, and a label with its figure, on one line when a long list wraps (display only). */
+const NBSP = String.fromCharCode(160);
+const together = (text: string) => text.replace(/ (?=[0-9])/g, NBSP).replace(/번 /g, '번' + NBSP);
 
 /** Where a club's checked balls went: the middle's share filled, the sides' left as track, and the counts. */
 function directionView(block: Block): HTMLElement | null {
@@ -212,9 +216,12 @@ function renderTop(): void {
       ? `${clock(session.startedAt)} 시작 · ${durationLabel(elapsed)}째`
       : `${shortDate(session.date)} ${clock(session.startedAt)} 시작`);
   } else {
-    setText($('title'), '연습장 노트');
-    setText($('subtitle'), shortDate(today));
+    // Before a session the bar is the app's own, its icon and name (Fairway Note's picker).
+    setText($('title'), 'Range Note');
+    setText($('subtitle'), '');
   }
+  $('app-mark').hidden = session !== null;
+  $('subtitle').hidden = session === null;
   $('finish-btn').hidden = session === null;
 }
 
@@ -274,21 +281,26 @@ function renderPractice(): void {
       h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
     const cue = cueFor(cues, current(s).club);
     if (cue) nodes.push(cueCard(cue));
-    // How to count, while nothing is counted yet: where it is needed, not on the screen before.
-    if (sum.balls === 0) nodes.push(h('section', { class: 'card', id: 'how' }, h('p', { class: 'hint' }, '공은 +10으로 빠르게 세고, 방향이 궁금한 공만 왼쪽·가운데·오른쪽으로 하나씩 눌러요.')));
-    nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록' },
-      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1))));
+    // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
+    nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
+      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1)).reverse()));
+    // How to count, while nothing is counted yet: a hint just over the counters, as Fairway Note's coach mark.
+    if (sum.balls === 0) nodes.push(h('p', { class: 'coach', id: 'how' }, '+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요'));
   } else {
     const typed = document.getElementById('place-input') as HTMLInputElement | null;
     const place = h('input', { id: 'place-input', type: 'text', maxlength: String(PLACE_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: DEFAULT_PLACE });
     place.value = typed ? typed.value : prefs.place;
-    // The question as the screen's title, as Fairway Note asks 어디서 치세요?; a club tapped starts the session.
-    nodes.push(h('div', { class: 'hero' }, h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'), h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만')));
-    nodes.push(h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start))));
-    nodes.push(h('section', { class: 'card' }, h('label', { class: 'field' }, h('span', {}, '장소'), place)));
+    // The question as the screen's title, as Fairway Note asks 어디서 치세요?, the place as a field-chip under it; the
+    // clubs at the foot, under the thumb, since a club tapped starts the session.
+    nodes.push(h('div', { class: 'hero' },
+      h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'),
+      h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만'),
+      h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
     const pinned = cueFor(cues, null);
-    if (pinned) nodes.push(cueCard(pinned));
+    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null,
+      h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
   }
+  root.classList.toggle('start', !session);
   root.replaceChildren(...nodes);
 }
 
@@ -334,11 +346,11 @@ function renderHistory(): void {
       }))));
   }
   nodes.push(h('h2', { class: 'label', id: 'list-title' }, '지난 연습'));
-  nodes.push(h('ol', { class: 'list', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
+  nodes.push(h('ol', { class: 'list card', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
     const item = h('button', { class: 'item', type: 'button', 'data-id': s.id },
       h('span', { class: 'title' }, shortDate(s.date)),
       h('span', { class: 'meta' }, `${s.place} · ${timeLabel(s)}`),
-      h('span', { class: 'meta' }, ballsLabel(s)));
+      h('span', { class: 'meta' }, together(ballsLabel(s))));
     item.addEventListener('click', () => openDetail(s.id));
     return h('li', {}, item);
   })));
@@ -347,7 +359,7 @@ function renderHistory(): void {
 
 function renderCues(): void {
   const root = $('view-cues');
-  const add = h('button', { class: 'btn', type: 'button', id: 'cue-add' }, icon('plus', 'ctl'), '큐 추가');
+  const add = h('button', { class: 'btn primary', type: 'button', id: 'cue-add' }, icon('plus', 'ctl'), '큐 추가');
   add.addEventListener('click', () => openCue(null));
   const nodes: Node[] = [add];
   if (cues.length === 0) {
@@ -377,9 +389,9 @@ function cueItem(cue: Cue): HTMLElement {
     render();
   });
   return h('section', { class: 'card', 'aria-label': cue.title },
-    h('div', { class: 'cue-top' }, h('p', { class: 'title' }, cue.title), h('span', { class: cue.pinned ? 'tag on' : 'tag' }, cue.pinned ? '고정됨' : cue.club ? clubName(cue.club) : '공통')),
+    h('div', { class: 'cue-top' }, h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.club ? clubName(cue.club) : '공통')),
     h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))),
-    h('p', { class: 'label' }, `${shortDate(cue.date)}에 적음${cue.club && cue.pinned ? ` · ${clubName(cue.club)}` : ''}`),
+    h('p', { class: 'label' }, `${shortDate(cue.date)}에 적음`),
     h('div', { class: 'row-actions' }, pin, edit, remove));
 }
 
@@ -462,7 +474,7 @@ const NOTE_FIELDS = { 'f-feel': 'feel', 'f-stuck': 'stuck', 'f-next': 'next', 'f
 function openFinish(): void {
   if (!session) return;
   const s = session;
-  setText($('finish-summary'), ballsLabel(s) || '아직 친 공이 없어요.');
+  setText($('finish-summary'), together(ballsLabel(s)) || '아직 친 공이 없어요.');
   $<HTMLInputElement>('f-start').value = clock(s.startedAt);
   $<HTMLInputElement>('f-end').value = clock(s.lastBallAt ?? Date.now());
   $<HTMLInputElement>('f-place').value = s.place;
@@ -662,8 +674,10 @@ function canShareFiles(): boolean {
 
 function renderMenu(): void {
   setText($('version'), VERSION_LABEL);
-  const where = store.available ? '기록은 이 휴대폰 브라우저에만 있어요.' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요.';
-  setText($('backup-status'), `${where} 마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
+  // Where the records live is said once, under 앱 정보; here only the backup, a warning until there is one.
+  const status = $('backup-status');
+  setText(status, `${store.available ? '' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요. '}마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
+  status.classList.toggle('warn', !store.available || prefs.backedUpAt === null);
   $('backup-share').hidden = !canShareFiles();
 }
 
