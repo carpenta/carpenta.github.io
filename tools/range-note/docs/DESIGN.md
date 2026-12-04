@@ -128,13 +128,14 @@ The user asked for this app's design to be improved "like Fairway Note" (2026-12
     - no request outside the page, with the app opening offline;
     - notes while practising (v3): both kinds with the club in hand, the empty one refused, newest first, kept over a reload and through 되돌리기, taken away after asking, shown in the finish sheet and the past session, and quoted in the journal copy; the finish sheet's words kept through 되돌리기; sessions read once from the v1 keys, which stay as they were.
     - a preset routine (v5): picked from its sheet and started on its first club; a step counted to its number, its note asked once and kept with that club, then the next club; 되돌리기 bringing a step back, and asking again below its number; a step ended early; the last one opening the finish sheet with the notes; the low point routine (v6), its drill on the strip and its own note examples for both kinds.
-  - Three phone sizes (360×640, 375×553, 390×844): no sideways scroll; every dock and tab button whole, on screen and 44px or more; the record keeping 150px; fields 16px or more.
+  - Three phone sizes (360×640, 375×553, 390×844): no sideways scroll, measured on the page and on #views, the view that scrolls (v7); every dock and tab button whole, on screen and 44px or more; the record keeping 150px; fields 16px or more.
   - Design checks (v2), measured as Fairway Note measures (`styleInventory`), on thirteen screens at 390×844 and 375×553 (v3 added the note sheet, and the session seen with notes; v5 the routine picker, a step under way and a step's end):
     - at most six opaque grounds, and every see-through one from the glass;
     - radii from the four, the glass shadows only, five type sizes;
     - no control filled with lime;
     - the ring's glow the only glow;
     - every word at 4.5:1 (large words 3:1) on what is really under it: the range's lightest spot under the word (the targets laid over it where they show), then each glass, veil, backdrop and tint over it, with no help from text shadows.
+    - nothing wider than the screen: the page, #views and an open sheet's body (v7; WebKit had stretched the start screen to 430px).
   - The painting: a fixed canvas the size of the screen, turf with grain and stripes, dark enough. The targets are drawn only inside the open strip and never under the veil, and none at all on a short phone. The island and dock float off the edges, with the ring centred. More contrast turns the glass solid and puts the glow out.
 - **Alignment (v4)**, measured at 390×844 and 360×640: every panel on the one 16px edge; the words in the panels 16px inside it; the dock's rows on the same three columns; icons on their words' middle line; the bar's title centred on the screen, 홈's drawing and 마치기 on the 16px edge; a sheet's title, field and × on its 16px edges; the start screen's question and place and a list's section label on the panels' edge.
 - **On a real phone only.** Safe-area insets, the home-screen app, storage eviction, the wake lock, and backdrop blur and canvas cost on an older iPhone cannot be seen by a test. WEBKIT-QA.md lists them as steps with an empty results table.
