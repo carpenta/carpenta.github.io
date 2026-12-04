@@ -1,6 +1,7 @@
 // The practice session: pure data and the changes a tap makes. No DOM and no storage.
 import { isClub, type ClubId } from './clubs';
 import { findRoutine } from './routines';
+import { isOrder, NINE, type Hole, type Shot } from './round';
 
 export type Direction = 'left' | 'center' | 'right';
 export const DIRECTIONS: readonly Direction[] = ['left', 'center', 'right'];
@@ -63,6 +64,8 @@ export interface Session {
   routine: { id: string; step: number } | null;
   /** The one goal set for the session (v9), or null. */
   goal: Goal | null;
+  /** The virtual nine holes being played (v10), or null. */
+  round: Round | null;
   /** Written while practising, in the order written. */
   notes: Note[];
 }
@@ -100,6 +103,7 @@ export function newSession(now: Date, place: string, club: ClubId, id: string, r
     notes: [],
     routine: routineId && findRoutine(routineId) ? { id: routineId, step: 0 } : null,
     goal: null,
+    round: null,
   };
 }
 
@@ -111,7 +115,7 @@ export function addNote(session: Session, kind: NoteKind, text: string, now: num
   const written = cleanNote(text);
   if (!written || session.notes.length >= NOTES_MAX) return null;
   const at = Math.max(now, ...session.notes.map((note) => note.at + 1));
-  return { ...session, notes: [...session.notes, { kind, text: written, club: current(session).club, at }] };
+  return { ...session, notes: [...session.notes, { kind, text: written, club: inHand(session), at }] };
 }
 
 /** Takes away the note written at `at`. */
@@ -300,6 +304,8 @@ export function parseSession(value: unknown): Session | null {
   if (routine === undefined) return null;
   const goal = parseGoal(s);
   if (goal === undefined) return null;
+  const round = parseRound(s);
+  if (round === undefined) return null;
   return {
     version: 2,
     id: s.id,
@@ -316,6 +322,7 @@ export function parseSession(value: unknown): Session | null {
     notes,
     routine,
     goal,
+    round,
   };
 }
 
@@ -398,4 +405,138 @@ function parseGoal(s: Record<string, unknown>): Goal | null | undefined {
   if ((g.kind !== 'miss' && g.kind !== 'center') || !(g.club === '' || isClub(g.club))) return undefined;
   if (!Number.isInteger(g.target) || (g.target as number) < 0 || (g.target as number) > 100) return undefined;
   return { kind: g.kind, club: g.club as ClubId | '', target: g.target as number };
+}
+
+// ---------- The virtual nine holes (v10) ----------
+
+/** How a shot of the round went: a direction, a mishit, or plain (the ball counted, nothing tagged). */
+export type Outcome = Direction | Miss | 'plain';
+export const OUTCOMES: readonly Outcome[] = ['left', 'center', 'right', 'fat', 'top', 'shank', 'plain'];
+export type Tally = Record<Outcome, number>;
+
+export interface Round {
+  course: 'nine';
+  /** The holes' order this lap, shuffled each lap. */
+  order: number[];
+  /** Where the lap stands: the place in the order (its length once the lap is over), and the shot in that hole. */
+  hole: number;
+  shot: number;
+  /** This shot's club when it was changed from the course's, else null. */
+  club: ClubId | null;
+  /** The round's first row: from there each club's shots go to that club's row, so rows do not alternate shot by shot. */
+  from: number;
+  /** Laps finished, and how every shot of the round went. */
+  laps: number;
+  tally: Tally;
+}
+
+const noTally = (): Tally => ({ left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0, plain: 0 });
+
+/** Starts the nine holes in this order. The row in hand, when it is empty, becomes the round's first. */
+export function beginRound(session: Session, order: number[]): Session {
+  const from = current(session).balls === 0 ? session.blocks.length - 1 : session.blocks.length;
+  return { ...session, round: { course: 'nine', order, hole: 0, shot: 0, club: null, from, laps: 0, tally: noTally() } };
+}
+
+export interface RoundShot {
+  hole: Hole;
+  /** The hole's place in the lap and the shot's in the hole, from 1. */
+  holeNo: number;
+  shotNo: number;
+  shot: Shot;
+  /** The club to hit: the course's, or the one chosen for this shot. */
+  club: ClubId;
+}
+
+/** The shot to play now; null with no round, and once the lap is over. */
+export function roundShot(session: Session): RoundShot | null {
+  const round = session.round;
+  if (!round || round.hole >= round.order.length) return null;
+  const hole = NINE[round.order[round.hole]];
+  const shot = hole.shots[round.shot];
+  return { hole, holeNo: round.hole + 1, shotNo: round.shot + 1, shot, club: round.club ?? shot.club };
+}
+
+/** The club to hit now: the round's shot's, else the row in hand's. Notes take it. */
+export const inHand = (session: Session): ClubId => roundShot(session)?.club ?? current(session).club;
+
+/** This shot on another club; the next shot is the course's again. */
+export function setShotClub(session: Session, club: ClubId): Session {
+  const at = roundShot(session);
+  if (!at || !session.round) return session;
+  return { ...session, round: { ...session.round, club: club === at.shot.club ? null : club } };
+}
+
+/**
+ * A shot played: its ball on its club's row for the round (the last row of that club with balls since the round began,
+ * else the empty row in hand, else a new row), tagged with how it went; then the next shot. At the lap's end the row in
+ * hand becomes the last shot's club, empty, so balls hit after the lap start a row of their own.
+ */
+export function playShot(session: Session, outcome: Outcome, now: number): Session {
+  const at = roundShot(session);
+  const round = session.round;
+  if (!at || !round) return session;
+  const blocks = [...session.blocks];
+  let row = -1;
+  for (let i = blocks.length - 1; i >= round.from; i--) {
+    if (blocks[i].club === at.club && blocks[i].balls > 0) {
+      row = i;
+      break;
+    }
+  }
+  if (row < 0) {
+    const last = blocks.length - 1;
+    if (last >= round.from && blocks[last].balls === 0) blocks[last] = emptyBlock(at.club);
+    else blocks.push(emptyBlock(at.club));
+    row = blocks.length - 1;
+  }
+  const block = blocks[row];
+  if (block.balls >= MAX_BALLS) return session;
+  blocks[row] = { ...block, balls: block.balls + 1, ...(outcome === 'plain' ? {} : { [outcome]: block[outcome] + 1 }) };
+  let hole = round.hole;
+  let shot = round.shot + 1;
+  if (shot >= at.hole.shots.length) {
+    hole += 1;
+    shot = 0;
+  }
+  const over = hole >= round.order.length;
+  if (over) {
+    const last = blocks.length - 1;
+    if (blocks[last].balls === 0) blocks[last] = emptyBlock(at.club);
+    else blocks.push(emptyBlock(at.club));
+  }
+  const tally = { ...round.tally, [outcome]: round.tally[outcome] + 1 };
+  return { ...session, blocks, lastBallAt: now, round: { ...round, hole, shot, club: null, laps: round.laps + (over ? 1 : 0), tally } };
+}
+
+/** Another lap in a new order once one is over; its rows and the tally go on. */
+export function nextLap(session: Session, order: number[]): Session {
+  const round = session.round;
+  if (!round || round.hole < round.order.length) return session;
+  return { ...session, round: { ...round, order, hole: 0, shot: 0, club: null } };
+}
+
+/**
+ * A record's round: none in a version 1 record, and none in a version 2 record from before rounds (v3 to v9). A round
+ * this version cannot follow (another course, an order not of its holes) is dropped with its balls kept; a malformed one
+ * makes the record unreadable.
+ */
+function parseRound(s: Record<string, unknown>): Round | null | undefined {
+  if (s.version === 1) return 'round' in s ? undefined : null;
+  if (s.round === undefined || s.round === null) return null;
+  if (typeof s.round !== 'object') return undefined;
+  const r = s.round as Record<string, unknown>;
+  const t = r.tally as Record<string, unknown> | null;
+  if (!t || typeof t !== 'object' || OUTCOMES.some((k) => !isCount(t[k], 99_999))) return undefined;
+  if (!isCount(r.laps, 9_999) || !isCount(r.from, 60) || !(r.club === null || isClub(r.club))) return undefined;
+  if (!Number.isInteger(r.hole) || !Number.isInteger(r.shot)) return undefined;
+  if (r.course !== 'nine' || !isOrder(r.order, NINE.length)) return null;
+  const order = r.order as number[];
+  const hole = r.hole as number;
+  const shot = r.shot as number;
+  const fits = hole === NINE.length ? shot === 0 : hole >= 0 && hole < NINE.length && shot >= 0 && shot < NINE[order[hole]].shots.length;
+  if (!fits) return null;
+  const tally = noTally();
+  for (const k of OUTCOMES) tally[k] = t[k] as number;
+  return { course: 'nine', order: [...order], hole, shot, club: r.club as ClubId | null, from: r.from as number, laps: r.laps as number, tally };
 }

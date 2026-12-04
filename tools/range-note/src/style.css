@@ -490,6 +490,15 @@ body.scrolled #marks { opacity: 0; }
 .trends .spark i { flex: 1 1 0; max-width: 14px; background: var(--data); }
 .trends b { font-weight: var(--w-value); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* ---------- The virtual nine holes (v10) ---------- */
+/* The round's strip is the routine's, with a line of how the shots went. */
+.round-tally { font-size: var(--t-s); color: var(--on-glass-soft); font-variant-numeric: tabular-nums; }
+/* In the round the dock's top row is the shot: its distance is no count to change, so it does not press; +10 steps aside,
+   a shot being one ball, and 되돌리기 and 결과 없이 share the row. */
+.dock.round .count-btn:active { background: var(--fill); }
+.dock.round #add-10 { display: none; }
+.dock.round .adds .pair { grid-column: 1 / -1; }
+
 /* ---------- 지난 연습 ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stats div { display: grid; gap: 2px; min-width: 0; }

@@ -1,7 +1,7 @@
 // The words a session is shown and copied with: dates, times, and one row of the golf journal's practice table
 // (| 일자 | 장소 · 시간 | 공 · 클럽 | 몸의 느낌 | 막힌 것 | 다음 연습 |).
 import { clubName } from './clubs';
-import { goalResult, minutes, MISSES, played, totals, type Block, type Goal, type GoalResult, type Miss, type NoteKind, type Session } from './session';
+import { goalResult, minutes, MISSES, OUTCOMES, played, totals, type Block, type Goal, type GoalResult, type Miss, type NoteKind, type Round, type Session } from './session';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -103,6 +103,8 @@ const oneLine = (text: string) => text.replace(/\r\n?/g, '\n').split('\n').map((
 export function exportText(session: Session): string {
   // The day's goal and where it ended first (v9), then the notes in the order written, then the cue.
   const lines = session.goal ? [`> 오늘의 목표: ${goalLabel(session.goal)} → ${goalOutcome(goalResult(session.blocks, session.goal))}`] : [];
+  const round = roundLine(session.round);
+  if (round) lines.push(`> ${round}`);
   lines.push(...session.notes.map((note) => `> ${NOTE_LABEL[note.kind]}(${clubName(note.club)}): ${oneLine(note.text)}`));
   const cue = oneLine(session.cue);
   if (cue) lines.push(`> 오늘 찾은 큐: ${cue}`);
@@ -117,3 +119,14 @@ export function goalLabel(goal: Goal): string {
 
 /** Where a goal ended: 8%, 달성 · 12%, 못 미침 · 기록 없음. */
 export const goalOutcome = (result: GoalResult): string => (result.value === null ? '기록 없음' : `${result.value}%, ${result.met ? '달성' : '못 미침'}`);
+
+/** The virtual holes in words (v10): 실전 9홀: 23샷 · 가운데 9 · 왼쪽 5 · 오른쪽 4 · 뒤땅 3; null before the first shot. */
+export function roundLine(round: Round | null): string | null {
+  if (!round) return null;
+  const t = round.tally;
+  const shots = OUTCOMES.reduce((sum, k) => sum + t[k], 0);
+  if (shots === 0) return null;
+  const holes = round.laps * round.order.length + (round.hole < round.order.length ? round.hole : 0);
+  const misses = MISSES.filter((miss) => t[miss] > 0).map((miss) => `${MISS_LABEL[miss]} ${t[miss]}`);
+  return [`실전 ${holes}홀: ${shots}샷`, `가운데 ${t.center}`, `왼쪽 ${t.left}`, `오른쪽 ${t.right}`, ...misses].join(' · ');
+}

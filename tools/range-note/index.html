@@ -49,7 +49,7 @@
       <div class="dock" id="dock" hidden>
         <div class="row now">
           <button class="btn club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
-          <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="n"><b id="count">0</b><span>구</span></span></button>
+          <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="n"><b id="count">0</b><span id="count-unit">구</span></span></button>
         </div>
         <div class="row dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
           <button class="btn" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="nav"></svg><span>왼쪽</span></button>
@@ -110,6 +110,7 @@
       <div class="sheet-body">
         <p class="title" id="finish-summary"></p>
         <p class="hint" id="finish-goal" hidden></p>
+        <p class="hint" id="finish-round" hidden></p>
         <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>

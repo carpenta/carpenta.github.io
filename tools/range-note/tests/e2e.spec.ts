@@ -569,6 +569,8 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['루틴 만들기', async (page) => { await page.locator('#routine-new').click(); await page.locator('#r-add-step').click(); }],
   ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
   ['단계 끝', (page) => add10(page)],
+  // The virtual nine holes (v10): a fresh page, the round begun and a shot played.
+  ['실전 중', async (page) => { await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#round-open').click(); await page.locator('#dir-center').click(); }],
   ['연습 중', (page) => seed(page, DESIGN_SEED())],
   ['클럽 바꾸기', (page) => page.locator('#club-btn').click()],
   ['공 수 고치기', async (page) => { await page.keyboard.press('Escape'); await page.locator('#count-btn').click(); }],
@@ -1195,4 +1197,50 @@ test('shows each club\'s trend over its past sessions, mishits or the middle, a 
   await expect(page.locator('#trend').getByRole('button', { name: '가운데' })).toHaveAttribute('aria-pressed', 'true');
   await expect(rows.first()).toContainText('33% → 75%');
   await expect(page.locator('#trend .spark i')).toHaveCount(2);
+});
+
+// ---------- v10: the virtual nine holes ----------
+
+test('plays the virtual nine holes: a club a shot, the result tapped, rows by club, undo, a club changed for a shot, the lap over and another', async ({ page }) => {
+  // The holes' order fixed: with Math.random at 0 the shuffle puts the course's 2nd hole first and its 1st last.
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('/');
+  await page.getByRole('button', { name: /실전 9홀로 시작/ }).click();
+  const strip = page.locator('#round-now');
+  await expect(strip).toContainText('1번 홀 파4');
+  await expect(strip).toContainText('샷 1/2');
+  await expect(page.locator('#club-name')).toHaveText('드라이버');
+  await expect(page.locator('#count-btn')).toHaveText('340m');
+  await expect(page.locator('#add-10')).toBeHidden();
+  await page.locator('#dir-center').click();
+  await expect(strip).toContainText('샷 2/2');
+  await expect(page.locator('#club-name')).toHaveText('9번 아이언');
+  await page.locator('#miss-fat').click();
+  await expect(strip).toContainText('2번 홀 파3');
+  await expect(page.locator('#club-name')).toHaveText('7번 아이언');
+  // 되돌리기 takes the shot back with where the lap stood.
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(strip).toContainText('1번 홀 파4');
+  await expect(strip).toContainText('샷 2/2');
+  // This shot on another club, the next on the course's again.
+  await page.locator('#club-btn').click();
+  await page.locator('#club-grid').getByRole('button', { name: '8번 아이언', exact: true }).click();
+  await expect(page.locator('#club-name')).toHaveText('8번 아이언');
+  await page.locator('#dir-right').click();
+  await expect(page.locator('#club-name')).toHaveText('7번 아이언');
+  await expect(page.locator('#blocks .block-row')).toHaveCount(2);
+  expect((await stored(page, SESSION)).round.tally).toEqual({ left: 0, center: 1, right: 1, fat: 0, top: 0, shank: 0, plain: 0 });
+  // The rest of the lap, a tap a shot: 23 in all, then free practice again.
+  for (let i = 0; i < 21; i++) await page.locator('#add-1').click();
+  await expect(strip).toContainText('실전 9홀 끝');
+  await expect(strip).toContainText('23샷');
+  await expect(page.locator('#toast')).toContainText('9홀을 마쳤어요');
+  await expect(page.locator('#add-10')).toBeVisible();
+  await strip.getByRole('button', { name: '한 바퀴 더' }).click();
+  await expect(strip).toContainText('1번 홀 파4');
+  // How the holes went, in 마치기 and the journal copy.
+  await page.getByRole('button', { name: '마치기' }).click();
+  await expect(page.locator('#finish-round')).toHaveText('실전 9홀: 23샷 · 가운데 1 · 왼쪽 0 · 오른쪽 1');
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  await expect(page.locator('#detail-export')).toHaveValue(/> 실전 9홀: 23샷 · 가운데 1 · 왼쪽 0 · 오른쪽 1/);
 });

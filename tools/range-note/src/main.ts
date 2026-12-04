@@ -7,15 +7,17 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
-import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, missParts, NOTE_LABEL, shortDate, timeLabel } from './journal';
+import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, missParts, NOTE_LABEL, roundLine, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
 import {
   buildRoutine, findRoutine, FOCUS_MAX, isMyRoutine, MY_ROUTINES_MAX, parseMyRoutines, routineBalls, ROUTINES, setMyRoutines, STEP_BALLS_MAX,
   STEPS_MAX, type Routine, type StepDraft,
 } from './routines';
+import { NINE, NINE_SHOTS, shuffle } from './round';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
-  goalResult, nextStep, parseHistory, parseSession, PLACE_MAX, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Block, type Note,
+  beginRound, goalResult, inHand, nextLap, nextStep, OUTCOMES, parseHistory, parseSession, PLACE_MAX, played, playShot, removeNote, roundShot, routineStep, setBalls,
+  setGoal, setShotClub, switchClub, totals, type Block, type Note, type Outcome,
   type GoalKind, type NoteKind, type Session,
 } from './session';
 import { clubTotals, clubTrends, monthOf, monthSummary, type TrendMetric } from './stats';
@@ -281,15 +283,24 @@ function renderDock(): void {
   $('dock').hidden = !(session && view === 'practice');
   if (!session) return;
   const block = current(session);
+  // In the round (v10) the top row is the shot to play: its club, which a tap changes for this shot, and its distance;
+  // +10 steps aside, a shot being one ball, and +1 plays the shot without saying how it went.
+  const shot = roundShot(session);
+  $('dock').classList.toggle('round', shot !== null);
+  const club = shot ? shot.club : block.club;
   const glyph = $('club-glyph');
-  if (glyph.dataset.glyph !== clubGlyph(block.club)) {
-    glyph.dataset.glyph = clubGlyph(block.club);
-    glyph.replaceChildren(icon(clubGlyph(block.club), 'card'));
+  if (glyph.dataset.glyph !== clubGlyph(club)) {
+    glyph.dataset.glyph = clubGlyph(club);
+    glyph.replaceChildren(icon(clubGlyph(club), 'card'));
   }
-  setText($('club-name'), clubName(block.club));
-  $('club-btn').setAttribute('aria-label', `지금 클럽 ${clubName(block.club)}, 바꾸기`);
-  setText($('count'), String(block.balls));
-  $('count-btn').setAttribute('aria-label', `${clubName(block.club)} ${block.balls}구, 고치기`);
+  setText($('club-name'), clubName(club));
+  $('club-btn').setAttribute('aria-label', shot ? `이번 샷 클럽 ${clubName(club)}, 바꾸기` : `지금 클럽 ${clubName(club)}, 바꾸기`);
+  setText($('count'), String(shot ? shot.shot.meters : block.balls));
+  setText($('count-unit'), shot ? 'm' : '구');
+  $('count-btn').setAttribute('aria-label', shot ? `이번 샷 ${shot.shot.meters}m` : `${clubName(block.club)} ${block.balls}구, 고치기`);
+  $('count-btn').setAttribute('aria-disabled', String(shot !== null));
+  setText($('add-1'), shot ? '결과 없이' : '+1');
+  $('add-1').setAttribute('aria-label', shot ? '어떻게 갔는지 남기지 않고 이 샷 치기' : '공 1개 더하기');
   $<HTMLButtonElement>('undo-btn').disabled = undo.length === 0;
 }
 
@@ -324,10 +335,13 @@ function renderPractice(): void {
       h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
     const strip = routineStrip(s);
     if (strip) nodes.push(strip);
+    // The virtual nine holes (v10), the round's place and the shot to play.
+    const lap = roundStrip(s);
+    if (lap) nodes.push(lap);
     // The day's goal (v9), under the routine and over the cue.
     const goal = goalStrip(s);
     if (goal) nodes.push(goal);
-    const cue = cueFor(cues, current(s).club);
+    const cue = cueFor(cues, inHand(s));
     if (cue) nodes.push(cueCard(cue));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
     nodes.push(h('div', { class: 'note-add', role: 'group', 'aria-label': '메모와 목표' },
@@ -338,14 +352,14 @@ function renderPractice(): void {
       }), goalButton()));
     // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
     nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
-      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1)).reverse()));
+      ...s.blocks.map((block, i) => blockRow(block, i === handRow(s))).reverse()));
     if (s.notes.length) {
       nodes.push(h('section', { class: 'card notes', 'aria-labelledby': 'notes-title' },
         h('h2', { class: 'label', id: 'notes-title' }, `연습 메모 ${s.notes.length}`),
         h('ol', { class: 'note-list', id: 'note-list' }, ...[...s.notes].reverse().map((note) => noteRow(note, true)))));
     }
     // How to count, while nothing is counted yet: a hint just over the counters, as Fairway Note's coach mark.
-    if (sum.balls === 0) nodes.push(h('p', { class: 'coach', id: 'how' }, '+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요'));
+    if (sum.balls === 0) nodes.push(h('p', { class: 'coach', id: 'how' }, roundShot(s) ? '치고 나서 어떻게 갔는지 누르면 다음 샷으로 넘어가요' : '+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요'));
   } else {
     const typed = document.getElementById('place-input') as HTMLInputElement | null;
     const place = h('input', { id: 'place-input', type: 'text', maxlength: String(PLACE_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: DEFAULT_PLACE });
@@ -360,7 +374,13 @@ function renderPractice(): void {
     // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
     const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, myRoutines.length ? `내 루틴 ${myRoutines.length}개 · 프리셋 ${ROUTINES.length}개` : `프리셋 ${ROUTINES.length}개`));
     routines.addEventListener('click', openRoutines);
-    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null, routines,
+    // The virtual nine holes (v10): a club a shot, as on a course, the holes in a new order each lap.
+    const roundOpen = h('button', { class: 'btn routine-open', type: 'button', id: 'round-open' }, icon('flag', 'ctl'), h('span', { class: 'name' }, '실전 9홀로 시작'), h('span', { class: 'meta' }, `${NINE_SHOTS}샷`));
+    roundOpen.addEventListener('click', () => {
+      const order = shuffle(NINE.length, Math.random);
+      start(NINE[order[0]].shots[0].club, undefined, order);
+    });
+    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null, routines, roundOpen,
       h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
   }
   root.classList.toggle('start', !session);
@@ -461,7 +481,7 @@ function cueItem(cue: Cue): HTMLElement {
 
 // ---------- Starting and counting ----------
 
-function start(club: ClubId, routineId?: string): void {
+function start(club: ClubId, routineId?: string, order?: number[]): void {
   const typed = document.getElementById('place-input') as HTMLInputElement | null;
   const place = clean(typed?.value ?? '', PLACE_MAX) || DEFAULT_PLACE;
   if (place !== prefs.place) {
@@ -469,24 +489,34 @@ function start(club: ClubId, routineId?: string): void {
     save(KEYS.prefs, prefs);
   }
   undo = [];
-  setSession(newSession(new Date(), place, club, newId(), routineId), false);
+  const fresh = newSession(new Date(), place, club, newId(), routineId);
+  // The virtual nine holes (v10) start with the session, in the order given.
+  setSession(order ? beginRound(fresh, order) : fresh, false);
 }
 
 const counter = (change: (s: Session, now: number) => Session) => () => {
   if (session) setSession(change(session, Date.now()));
 };
 
-$('add-10').addEventListener('click', counter((s, now) => addBalls(s, 10, now)));
-$('add-1').addEventListener('click', counter((s, now) => addBalls(s, 1, now)));
-for (const direction of DIRECTIONS) $(`dir-${direction}`).addEventListener('click', counter((s, now) => addDirection(s, direction, now)));
+/** A tap on the dock: in the round (v10) the shot played as the tap says, else the count it is for. */
+const tap = (outcome: Outcome, count: (s: Session, now: number) => Session) => () => {
+  if (!session) return;
+  const playing = roundShot(session) !== null;
+  setSession(playing ? playShot(session, outcome, Date.now()) : count(session, Date.now()));
+  if (playing && session && !roundShot(session)) toast(`${NINE.length}홀을 마쳤어요. 어떻게 쳤는지는 위 띠에 있어요.`);
+};
+
+$('add-10').addEventListener('click', counter((s, now) => (roundShot(s) ? s : addBalls(s, 10, now))));
+$('add-1').addEventListener('click', tap('plain', (s, now) => addBalls(s, 1, now)));
+for (const direction of DIRECTIONS) $(`dir-${direction}`).addEventListener('click', tap(direction, (s, now) => addDirection(s, direction, now)));
 // A mishit is a ball and what went wrong with it (v4), counted as a direction is.
-for (const miss of MISSES) $(`miss-${miss}`).addEventListener('click', counter((s, now) => addMiss(s, miss, now)));
+for (const miss of MISSES) $(`miss-${miss}`).addEventListener('click', tap(miss, (s, now) => addMiss(s, miss, now)));
 $('undo-btn').addEventListener('click', () => {
   const previous = undo.pop();
   if (!previous || !session) return;
   // 되돌리기 takes back counts, club changes and a routine's moves only: notes and the finish sheet's words written since
   // stay (v3; until then the whole earlier session came back, and words typed after the count went with it).
-  session = { ...session, blocks: previous.blocks, lastBallAt: previous.lastBallAt, routine: previous.routine };
+  session = { ...session, blocks: previous.blocks, lastBallAt: previous.lastBallAt, routine: previous.routine, round: previous.round };
   save(KEYS.session, session);
   render();
   askStep();
@@ -501,7 +531,7 @@ function openNote(kind: NoteKind): void {
   if (!session) return;
   noteKind = kind;
   setText($('note-title'), NOTE_LABEL[kind]);
-  setText($('note-hint'), `${clubName(current(session).club)} 칠 때 · ${clock(Date.now())}`);
+  setText($('note-hint'), `${clubName(inHand(session))} 칠 때 · ${clock(Date.now())}`);
   const text = $<HTMLTextAreaElement>('note-text');
   text.value = '';
   text.placeholder = NOTE_EXAMPLE[kind];
@@ -665,6 +695,52 @@ $('step-fix').addEventListener('click', () => setStepKind('fix'));
 $('step-save').addEventListener('click', () => endStep(true));
 $('step-skip').addEventListener('click', () => endStep(false));
 
+// ---------- The virtual nine holes (v10) ----------
+
+/**
+ * The round over the range: the hole and its par, the shot with its club and aim, how the shots have gone, and the lap as
+ * a bar of holes, each as long as its shots. Once the lap is over it says so and offers another.
+ */
+function roundStrip(s: Session): HTMLElement | null {
+  const round = s.round;
+  if (!round) return null;
+  const shot = roundShot(s);
+  const t = round.tally;
+  const bar = h('ol', { class: 'routine-bar', 'aria-hidden': 'true' }, ...round.order.map((index, i) => {
+    const part = h('li', i < round.hole ? { class: 'done' } : i === round.hole ? { class: 'now' } : {});
+    part.style.flexGrow = String(NINE[index].shots.length);
+    if (i === round.hole) {
+      const fill = h('i', {});
+      fill.style.width = `${(round.shot / NINE[index].shots.length) * 100}%`;
+      part.append(fill);
+    }
+    return part;
+  }));
+  const shots = OUTCOMES.reduce((sum, k) => sum + t[k], 0);
+  const head = h('div', { class: 'routine-head' }, icon('flag', 'pill'),
+    h('p', { class: 'title' }, shot ? `실전 9홀 · ${shot.holeNo}번 홀 파${shot.hole.par}` : `실전 9홀 끝${round.laps > 1 ? ` · ${round.laps}바퀴` : ''}`),
+    h('span', { class: 'tag' }, shot ? `샷 ${shot.shotNo}/${shot.hole.shots.length}` : `${shots}샷`));
+  if (!shot) {
+    const again = h('button', { class: 'btn small', type: 'button' }, '한 바퀴 더');
+    again.addEventListener('click', () => {
+      if (session) setSession(nextLap(session, shuffle(NINE.length, Math.random)), false);
+    });
+    head.append(again);
+  }
+  return h('section', { class: 'routine-now', id: 'round-now', 'aria-label': '실전 9홀' }, head,
+    shot ? h('p', { class: 'routine-step' }, h('b', {}, clubName(shot.club)), h('span', {}, shot.shot.aim)) : null,
+    h('p', { class: 'round-tally' }, `가운데 ${t.center} · 왼쪽 ${t.left} · 오른쪽 ${t.right} · 실수 ${t.fat + t.top + t.shank}`),
+    bar);
+}
+
+/** The row the next ball goes on, marked 지금: in the round its club's row since the round began, else the row in hand. */
+function handRow(s: Session): number {
+  const shot = roundShot(s);
+  if (!shot || !s.round) return s.blocks.length - 1;
+  for (let i = s.blocks.length - 1; i >= s.round.from; i--) if (s.blocks[i].club === shot.club && s.blocks[i].balls > 0) return i;
+  return -1;
+}
+
 // ---------- A goal for the session (v9) ----------
 
 /** The session's goal over the range: what it is, where it stands, and a bar filled to now with the target marked. */
@@ -714,7 +790,7 @@ function openGoal(): void {
   const goal = session.goal;
   setGoalKind(goal?.kind ?? 'miss');
   if (goal) $<HTMLInputElement>('goal-target').value = String(goal.target);
-  setGoalClub(goal ? goal.club : current(session).club);
+  setGoalClub(goal ? goal.club : inHand(session));
   $('goal-clear').hidden = !goal;
   $('goal-error').hidden = true;
   openSheet('goal-sheet');
@@ -887,6 +963,13 @@ $('r-delete').addEventListener('click', () => {
 
 $('club-btn').addEventListener('click', async () => {
   if (!session) return;
+  // In the round (v10) the club picked plays this shot only; otherwise the club in hand changes.
+  const shot = roundShot(session);
+  if (shot) {
+    const club = await pickClub('이번 샷 클럽', '이 샷만 고른 클럽으로 쳐요. 다음 샷은 코스대로예요.', shot.club, false);
+    if (club && session) setSession(setShotClub(session, club), false);
+    return;
+  }
   const club = await pickClub('클럽 바꾸기', '친 공은 그대로 두고, 고른 클럽으로 새 줄을 시작해요.', current(session).club, false);
   if (club && session) setSession(switchClub(session, club));
 });
@@ -898,7 +981,8 @@ function countError(text: string): void {
 }
 
 $('count-btn').addEventListener('click', () => {
-  if (!session) return;
+  // The round's shot (v10) is a distance, not a count to change.
+  if (!session || roundShot(session)) return;
   const block = current(session);
   setText($('count-label'), `${clubName(block.club)} 공 수`);
   const hint = $('count-hint');
@@ -940,6 +1024,10 @@ function openFinish(): void {
   const goalLine = $('finish-goal');
   goalLine.hidden = !s.goal;
   if (s.goal) setText(goalLine, `오늘의 목표 · ${goalLabel(s.goal)} → ${goalOutcome(goalResult(s.blocks, s.goal))}`);
+  // The virtual holes played (v10).
+  const played9 = roundLine(s.round);
+  $('finish-round').hidden = !played9;
+  if (played9) setText($('finish-round'), played9);
   // What was written while practising, to look at while writing how it went (v3).
   $('f-notes').replaceChildren(...s.notes.map((note) => noteRow(note, false)));
   $('f-notes-row').hidden = s.notes.length === 0;
@@ -1050,6 +1138,7 @@ function openDetail(id: string): void {
   const facts: [string, string][] = [
     ['장소 · 시간', `${s.place} · ${timeLabel(s)}`],
     ['오늘의 목표', s.goal ? `${goalLabel(s.goal)} → ${goalOutcome(goalResult(s.blocks, s.goal))}` : ''],
+    ['실전', roundLine(s.round)?.replace(/^실전 /, '') ?? ''],
     ['몸의 느낌', s.feel],
     ['막힌 것', s.stuck],
     ['다음 연습', s.next],
