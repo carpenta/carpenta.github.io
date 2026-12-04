@@ -20,6 +20,7 @@ bunx playwright test -c playwright.webkit.config.ts --workers=1 # WebKit(iPhone 
 
 - **화면**: Fairway Note와 같은 유리 디자인(v2)입니다. 칠한 연습장 위에 어두운 유리를 얹고, 떠 있는 섬 탭바(연습·지난 연습·스윙 큐·메뉴)를 두며, 주 동작은 라임 1px 테두리입니다. 연습 중에는 오늘 친 공을 링으로 보여 줍니다. 휴대폰에서 대비 증가를 켜면 유리가 불투명해집니다. 바꾼 이유와 잰 결과는 `docs/IMPROVEMENTS.md`에 있습니다.
 - **연습**: 첫 클럽을 누르면 시작합니다(클럽은 엄지가 닿는 아래쪽, 장소는 제목 밑 칸이며 지난번 장소가 기본). 아래 도크에서 `+10`(주 동작)·`+1`·되돌리기, 방향 체크(누를 때마다 공 1개와 그 방향), 공 수 직접 고치기, 클럽 바꾸기를 합니다. 클럽을 바꾸면 친 공은 그대로 두고 새 줄을 시작합니다. 아직 공이 없는 클럽은 줄을 남기지 않고 바꿉니다.
+- **실수 기록** (v4): 도크의 `뒤땅`·`탑볼`·`생크`는 누를 때마다 공 하나와 그 실수를 셉니다(방향처럼). 클럽별 기록과 일지용 한 줄(`7번 아이언 30(가운데 12/20, 뒤땅 2)`)에 들어갑니다.
 - **연습 메모** (v3): 연습 중에 `+ 느낀 점`·`+ 고칠 점`을 눌러 그때그때 적습니다.
   - 그때 든 클럽과 시각이 같이 남습니다.
   - 연습 화면의 '연습 메모'에서 새것부터 보이고, 묻고 지웁니다.
@@ -46,10 +47,10 @@ bunx playwright test -c playwright.webkit.config.ts --workers=1 # WebKit(iPhone 
 
 | 검사 | 명령 | 결과 (2026-12-04) |
 |---|---|---|
-| 단위 | `bun run test` | 99개 통과 (v3) |
+| 단위 | `bun run test` | 109개 통과 (v4) |
 | 타입·빌드 | `bun run build` | 통과 |
-| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 30개 통과 (v3) |
-| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 30개 통과 (v3) |
+| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 34개 통과 (v4) |
+| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 34개 통과 (v4) |
 
 e2e는 모든 테스트에서 콘솔 오류(CSP 위반 포함)를 실패로 셉니다. 360×640·375×553·390×844에서 가로 스크롤 없음, 도크·탭 버튼이 화면 안에 44px 이상, 입력칸 16px 이상을 잽니다. 9개 화면에서 디자인 체계(바탕·반지름·그림자·글자 크기 가짓수, 라임 판 없음, 빛은 링 하나)와 모든 글자의 실제 대비(칠한 그림 위에 막·유리를 얹은 색에서 4.5:1)를 잽니다. 실기기에서만 볼 수 있는 항목은 `docs/WEBKIT-QA.md`에 있습니다.
 
