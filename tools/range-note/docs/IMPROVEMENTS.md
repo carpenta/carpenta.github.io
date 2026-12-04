@@ -2,6 +2,30 @@
 
 버전마다 무엇을 왜 바꿨는지 쌓아 두는 기록입니다(Fairway Note의 `docs/IMPROVEMENTS.md`를 따름). 새 버전이 맨 위에 옵니다. 앱 안의 버전 표시는 `src/version.ts` 한 곳에서 옵니다.
 
+## v13 (방향성 루틴) — 2026-12-05
+
+- **왜.** 사용자는 "방향성 개선 루틴 추가"라고 했습니다. v6의 로우포인트 루틴처럼 코치들이 권하는 연습법을 찾아 프리셋 하나로 옮겼습니다.
+- **방향성 80구.** 프리셋 목록의 세 번째, 로우포인트 다음에 둡니다. 조준 → 출발 방향 → 페어웨이 → 매 공 다른 목표 순입니다.
+  - 피칭 15: 스틱이나 클럽을 발끝 앞에, 목표선과 평행하게
+  - 9번 아이언 15: 공 앞 50cm 스팟에 페이스 먼저, 발은 그다음
+  - 8번 아이언 15: 9시-3시 스윙, 공이 스팟 위로 출발하게
+  - 드라이버 15: 두 깃발 사이를 가운데로 정하고 치기
+  - 7번 아이언 20: 매 공 목표를 바꾸고, 스팟부터 다시 잡기
+  - 클럽 끝 메모는 공이 어떻게 출발해 어디로 휘었는지 묻습니다. 느낀 점 예시는 "스팟에 페이스를 먼저 맞추니 곧게 출발", 고칠 점 예시는 "출발은 곧은데 끝에서 오른쪽으로 휨"입니다.
+- **어디서 왔나.**
+  - 공이 출발하는 방향은 임팩트 때 페이스가 가리킨 쪽을 거의 따릅니다. 페이스가 목표 오른쪽을 보면 오른손잡이에게 열린 페이스입니다([TrackMan, Face Angle](https://www.trackman.com/blog/what-is-face-angle)). 출발 방향은 휘는 것과 따로 봅니다([TrackMan, Launch Direction](https://trackman.com/blog/golf/what-is-launch-direction)).
+  - 페이스를 먼저 목표에 맞추고, 몸은 그다음에 목표선과 평행하게 섭니다([Golf.com, Tina Tombs](https://golf.com/instruction/nail-aim-alignment-before-every-shot/)).
+  - 공 앞 1~4피트(30cm~1.2m)에 스팟을 정해 페이스를 그 위에 맞추고, 발은 공과 스팟을 잇는 선에 평행하게 둡니다. 연습장에서는 클럽을 바닥에 놓아 기준선으로 씁니다([Golf.com, Kellie Stenzel](https://golf.com/instruction/10-tips-aim-and-alignment-kellie-stenzel/)). 깃대보다 중간의 한 점에 페이스를 맞추라는 국내 칼럼도 같습니다([이투데이, 홍희선](https://www.etoday.co.kr/news/view/403542)).
+  - 표적 두 개로 창을 만들고, 10구 중 몇 구가 지나갈지 목표를 정합니다([Golf.com, Luke Kerr-Dineen](https://golf.com/instruction/driving/the-high-pressure-range-drill-will-help-you-hit-more-fairways/)). 이 루틴은 두 깃발 사이를 앱의 `가운데`로 칩니다.
+  - 매 공 목표를 바꾸는 것은 v10 실전 모드와 같은 근거입니다. 섞어 친 연습이 다시 칠 때와 새 조건에서 더 정확했습니다([Fazeli et al. 2017](https://pubmed.ncbi.nlm.nih.gov/28449601/)).
+  - 9시-3시 스윙으로 출발 방향부터 보는 것, 스팟을 매트 안인 50cm에 두는 것, 공 수는 이 앱이 정했습니다.
+- **넣지 않은 것.** 궤도 드릴은 넣지 않았습니다. 예를 들어 공 바깥 10cm · 뒤 15cm의 헤드커버는 아웃-인 궤도(슬라이스)를 고치는 드릴입니다([GOLFTEC, Nick Clearwater](https://scramble.golftec.com/blog/2018/04/rid-your-slice-learn-to-draw-with-a-headcover)). 훅은 반대로 인-아웃이 지나친 것이어서([GOLFTEC](https://scramble.golftec.com/blog/2019/03/hit-straighter-drives-with-this-golf-swing-path-drill/)) 드릴도 반대가 되는데, 프리셋은 어느 쪽인지 모릅니다. 대신 메모가 출발과 휨을 나눠 적게 해서, 레슨에서 물을 거리를 남깁니다.
+- **잰 결과.** 단위 145개, Chromium · WebKit(iPhone 13) e2e 각 45개가 통과합니다.
+  - 단위: 조준(평행) → 페이스 먼저 → 출발의 순서, 드라이버의 가운데, 마지막의 목표 바꾸기, 출발과 휨을 묻는 메모.
+  - e2e: 방향 버튼(가운데 10 · 왼쪽 3 · 오른쪽 2)으로 친 공이 단계를 채우고, 메모가 휨을 묻고, 다음 클럽으로 넘어갑니다. 루틴 목록을 세는 두 e2e는 프리셋 6개를 셉니다.
+  - e2e는 코드를 쓴 뒤에 만들었습니다. 그래서 루틴의 메모 예시를 뺐을 때 실패하는 것을 따로 확인했습니다.
+- **이 세션이 정한 것(상위 세션이 바꿀 수 있음).** 드릴 다섯과 공 수, 목록에서의 자리(세 번째), 메모 예시 문구, 궤도 드릴을 넣지 않음.
+
 ## v12 (실수 패턴 힌트) — 2026-12-05
 
 - **왜.** 사용자는 "실수 패턴 힌트도 만들어줘"라고 했습니다. v9 때 제안한 다섯 가지 중 마지막인 5번입니다.
