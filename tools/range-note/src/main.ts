@@ -14,6 +14,8 @@ import {
   STEPS_MAX, type Routine, type StepDraft,
 } from './routines';
 import { NINE, NINE_SHOTS, shuffle } from './round';
+import { play as playTempo, playing as tempoPlaying, stop as stopTempo } from './metronome';
+import { DEFAULT_TEMPO, EVERY, PACES, tempoLabel, tempoSeconds, type Tempo } from './tempo';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
   beginRound, goalResult, inHand, nextLap, nextStep, OUTCOMES, parseHistory, parseSession, PLACE_MAX, played, playShot, removeNote, roundShot, routineStep, setBalls,
@@ -239,6 +241,8 @@ function floorText(block: Block): string | null {
 // ---------- Rendering ----------
 
 function render(): void {
+  // The tempo ends with the session (v11).
+  if (!session && tempoPlaying()) stopTempo();
   renderTop();
   renderTabs();
   renderDock();
@@ -341,6 +345,9 @@ function renderPractice(): void {
     // The day's goal (v9), under the routine and over the cue.
     const goal = goalStrip(s);
     if (goal) nodes.push(goal);
+    // The tempo while it repeats (v11).
+    const beat = tempoStrip();
+    if (beat) nodes.push(beat);
     const cue = cueFor(cues, inHand(s));
     if (cue) nodes.push(cueCard(cue));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
@@ -349,7 +356,7 @@ function renderPractice(): void {
         const add = h('button', { class: 'btn map', type: 'button', 'aria-haspopup': 'dialog' }, icon('plus', 'ctl'), NOTE_LABEL[kind]);
         add.addEventListener('click', () => openNote(kind));
         return add;
-      }), goalButton()));
+      }), goalButton(), tempoButton()));
     // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
     nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
       ...s.blocks.map((block, i) => blockRow(block, i === handRow(s))).reverse()));
@@ -739,6 +746,82 @@ function handRow(s: Session): number {
   if (!shot || !s.round) return s.blocks.length - 1;
   for (let i = s.blocks.length - 1; i >= s.round.from; i--) if (s.blocks[i].club === shot.club && s.blocks[i].balls > 0) return i;
   return -1;
+}
+
+// ---------- The tempo sound (v11) ----------
+
+/** The tempo being set in the sheet; the one last started is kept with the settings. */
+let tempoDraft: Tempo = DEFAULT_TEMPO;
+
+/** 템포 beside the notes' buttons: the tempo sheet. */
+function tempoButton(): HTMLButtonElement {
+  const button = h('button', { class: 'btn map', type: 'button', id: 'tempo-open', 'aria-haspopup': 'dialog' }, icon('tempo', 'ctl'), '템포');
+  button.addEventListener('click', openTempo);
+  return button;
+}
+
+function renderTempoSheet(): void {
+  for (const ratio of [3, 2] as const) $(`tempo-${ratio}`).setAttribute('aria-pressed', String(tempoDraft.ratio === ratio));
+  for (const pace of PACES) $(`tempo-${pace}`).setAttribute('aria-pressed', String(tempoDraft.pace === pace));
+  for (const every of EVERY) $(`tempo-every-${every}`).setAttribute('aria-pressed', String(tempoDraft.every === every));
+  setText($('tempo-detail'), tempoSeconds(tempoDraft));
+  // While it sounds, 멈추기 takes 닫기's place, and 시작 starts it again as set.
+  $('tempo-stop').hidden = !tempoPlaying();
+  $('tempo-close').hidden = tempoPlaying();
+}
+
+function openTempo(): void {
+  tempoDraft = prefs.tempo ?? DEFAULT_TEMPO;
+  renderTempoSheet();
+  openSheet('tempo-sheet');
+}
+
+for (const ratio of [3, 2] as const) {
+  $(`tempo-${ratio}`).addEventListener('click', () => {
+    tempoDraft = { ...tempoDraft, ratio };
+    renderTempoSheet();
+  });
+}
+for (const pace of PACES) {
+  $(`tempo-${pace}`).addEventListener('click', () => {
+    tempoDraft = { ...tempoDraft, pace };
+    renderTempoSheet();
+  });
+}
+for (const every of EVERY) {
+  $(`tempo-every-${every}`).addEventListener('click', () => {
+    tempoDraft = { ...tempoDraft, every };
+    renderTempoSheet();
+  });
+}
+$('tempo-start').addEventListener('click', () => {
+  prefs = { ...prefs, tempo: tempoDraft };
+  save(KEYS.prefs, prefs);
+  if (!playTempo(tempoDraft)) {
+    toast('이 브라우저에서는 소리를 낼 수 없어요.');
+    return;
+  }
+  closeSheet('tempo-sheet');
+  render();
+});
+$('tempo-stop').addEventListener('click', () => {
+  stopTempo();
+  closeSheet('tempo-sheet');
+  render();
+});
+
+/** The tempo over the range while it repeats: what it is, the swing in seconds, and 멈추기. */
+function tempoStrip(): HTMLElement | null {
+  if (!tempoPlaying()) return null;
+  const tempo = prefs.tempo ?? DEFAULT_TEMPO;
+  const stop = h('button', { class: 'btn small', type: 'button' }, '멈추기');
+  stop.addEventListener('click', () => {
+    stopTempo();
+    render();
+  });
+  return h('section', { class: 'routine-now', id: 'tempo-now', 'aria-label': '템포 소리' },
+    h('div', { class: 'routine-head' }, icon('tempo', 'pill'), h('p', { class: 'title' }, `템포 ${tempoLabel(tempo)}`), stop),
+    h('p', { class: 'routine-step' }, h('span', {}, tempoSeconds(tempo))));
 }
 
 // ---------- A goal for the session (v9) ----------
@@ -1345,7 +1428,14 @@ window.addEventListener('storage', (event) => {
   render();
 });
 window.setInterval(() => { if (session) renderTop(); }, 30_000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderTop(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') renderTop();
+  // A page put away stops the tempo (v11): it does not sound on, unseen.
+  else if (tempoPlaying()) {
+    stopTempo();
+    render();
+  }
+});
 
 // ---------- The painted range ----------
 

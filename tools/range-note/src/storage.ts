@@ -2,6 +2,8 @@
 // range-note:corrupt:<ms> (the newest three kept) before the key is used again, and if that copy fails the key is
 // never written. Without storage at all (private modes, blocked) the app keeps working in memory.
 
+import { parseTempo, type Tempo } from './tempo';
+
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -34,6 +36,8 @@ export interface Prefs {
   place: string;
   /** Local date of the last backup file saved or shared, YYYY-MM-DD. */
   backedUpAt: string | null;
+  /** The tempo sound's last setting (v11), once one was started. */
+  tempo?: Tempo;
 }
 
 export function parsePrefs(value: unknown): Prefs | null {
@@ -41,7 +45,9 @@ export function parsePrefs(value: unknown): Prefs | null {
   const p = value as Record<string, unknown>;
   if (typeof p.place !== 'string' || p.place.length > 40) return null;
   if (!(p.backedUpAt === null || (typeof p.backedUpAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.backedUpAt)))) return null;
-  return { place: p.place, backedUpAt: p.backedUpAt };
+  // A tempo kept by v11 and later; one this version cannot read is left out, the rest of the settings kept.
+  const tempo = parseTempo(p.tempo);
+  return { place: p.place, backedUpAt: p.backedUpAt, ...(tempo ? { tempo } : {}) };
 }
 
 export type Read<T> = { state: 'missing' } | { state: 'ok'; value: T } | { state: 'unreadable'; copied: boolean };

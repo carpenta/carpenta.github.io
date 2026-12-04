@@ -227,6 +227,34 @@
       </footer>
     </dialog>
 
+    <!-- The tempo sound (v11): three beeps a swing, the backswing's start, its top and impact, 3:1 or 2:1. -->
+    <dialog class="sheet" id="tempo-sheet" aria-labelledby="tempo-title">
+      <header class="sheet-head"><h2 id="tempo-title">템포</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">삐, 삐, 삐 — 첫 소리에 백스윙을 시작하고, 두 번째에 탑, 세 번째에 임팩트예요. 소리가 안 나면 무음 모드를 확인해 주세요.</p>
+        <div class="kind" role="group" aria-label="스윙">
+          <button class="btn" id="tempo-3" type="button" aria-pressed="true">풀스윙 3:1</button>
+          <button class="btn" id="tempo-2" type="button" aria-pressed="false">숏게임 2:1</button>
+        </div>
+        <div class="kind three" role="group" aria-label="빠르기">
+          <button class="btn" id="tempo-fast" type="button" aria-pressed="false">빠르게</button>
+          <button class="btn" id="tempo-mid" type="button" aria-pressed="true">보통</button>
+          <button class="btn" id="tempo-slow" type="button" aria-pressed="false">느리게</button>
+        </div>
+        <div class="kind three" role="group" aria-label="반복">
+          <button class="btn" id="tempo-every-0" type="button" aria-pressed="false">한 번</button>
+          <button class="btn" id="tempo-every-5" type="button" aria-pressed="false">5초마다</button>
+          <button class="btn" id="tempo-every-10" type="button" aria-pressed="true">10초마다</button>
+        </div>
+        <p class="step-next" id="tempo-detail"></p>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn" id="tempo-close" type="button" data-close>닫기</button>
+        <button class="btn" id="tempo-stop" type="button" hidden>멈추기</button>
+        <button class="btn primary" id="tempo-start" type="button">시작</button>
+      </footer>
+    </dialog>
+
     <!-- A routine's step done (v5): a note on the club that ended, then the next club. -->
     <dialog class="sheet" id="step-sheet" aria-labelledby="step-title">
       <header class="sheet-head"><h2 id="step-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
