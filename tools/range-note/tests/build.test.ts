@@ -33,9 +33,9 @@ describe('the page build', () => {
   });
 
   it('draws each icon placeholder, and refuses an unknown icon or one without a size', () => {
-    expect(fillIcons('<svg data-icon="home" data-size="m"></svg>')).toMatch(/^<svg data-icon="home" data-size="m" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*><path /);
+    expect(fillIcons('<svg data-icon="home" data-size="home"></svg>')).toMatch(/^<svg data-icon="home" data-size="home" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*><path /);
     expect(fillIcons('<svg class="x"></svg>')).toBe('<svg class="x"></svg>');
-    expect(() => fillIcons('<svg data-icon="nope" data-size="m"></svg>')).toThrow('no icon "nope"');
+    expect(() => fillIcons('<svg data-icon="nope" data-size="nav"></svg>')).toThrow('no icon "nope"');
     expect(() => fillIcons('<svg data-icon="home"></svg>')).toThrow('names no size role');
   });
 });

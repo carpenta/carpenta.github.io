@@ -3,7 +3,7 @@
 import './fonts.css';
 import './style.css';
 import { BACKUP_TYPE, backupName, backupText, mergeBackup, parseBackup, type BackupData } from './backup';
-import { CLUBS, clubName, isClub, type ClubId } from './clubs';
+import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
@@ -160,12 +160,16 @@ function setPicker(id: string, club: ClubId | '', label: string): void {
   button.setAttribute('aria-label', `${label} ${club ? clubName(club) : '공통'}, 바꾸기`);
 }
 
+/** The cue shown while practising, as a strip over the range: its title and club, then its steps on a line joined by →. */
 function cueCard(cue: Cue): HTMLElement {
-  return h('section', { class: 'card cue-card', id: 'cue-now', 'aria-label': '스윙 큐' },
-    h('div', { class: 'cue-head' }, icon('flag', 's'), h('span', { class: 'label' }, cue.club ? `스윙 큐 · ${clubName(cue.club)}` : '스윙 큐')),
-    h('p', { class: 'title' }, cue.title),
+  return h('section', { class: 'cue-strip', id: 'cue-now', 'aria-label': '스윙 큐' },
+    h('div', { class: 'cue-head' }, icon('cue', 'pill'), h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.club ? clubName(cue.club) : '공통')),
     h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))));
 }
+
+/** Keeps a club's name with its count, and a label with its figure, on one line when a long list wraps (display only). */
+const NBSP = String.fromCharCode(160);
+const together = (text: string) => text.replace(/ (?=[0-9])/g, NBSP).replace(/번 /g, '번' + NBSP);
 
 /** Where a club's checked balls went: the middle's share filled, the sides' left as track, and the counts. */
 function directionView(block: Block): HTMLElement | null {
@@ -196,6 +200,10 @@ function render(): void {
   if (view === 'practice') renderPractice();
   if (view === 'history') renderHistory();
   if (view === 'cues') renderCues();
+  // The range lies open under a session's screen; elsewhere a veil dims it under the words.
+  const open = session !== null && view === 'practice';
+  $('app').classList.toggle('veiled', !open);
+  $('marks').hidden = !open;
   keeper.want(session !== null);
 }
 
@@ -208,9 +216,12 @@ function renderTop(): void {
       ? `${clock(session.startedAt)} 시작 · ${durationLabel(elapsed)}째`
       : `${shortDate(session.date)} ${clock(session.startedAt)} 시작`);
   } else {
-    setText($('title'), '연습장 노트');
-    setText($('subtitle'), shortDate(today));
+    // Before a session the bar is the app's own, its icon and name (Fairway Note's picker).
+    setText($('title'), 'Range Note');
+    setText($('subtitle'), '');
   }
+  $('app-mark').hidden = session !== null;
+  $('subtitle').hidden = session === null;
   $('finish-btn').hidden = session === null;
 }
 
@@ -227,6 +238,11 @@ function renderDock(): void {
   $('dock').hidden = !(session && view === 'practice');
   if (!session) return;
   const block = current(session);
+  const glyph = $('club-glyph');
+  if (glyph.dataset.glyph !== clubGlyph(block.club)) {
+    glyph.dataset.glyph = clubGlyph(block.club);
+    glyph.replaceChildren(icon(clubGlyph(block.club), 'card'));
+  }
   setText($('club-name'), clubName(block.club));
   $('club-btn').setAttribute('aria-label', `지금 클럽 ${clubName(block.club)}, 바꾸기`);
   setText($('count'), String(block.balls));
@@ -253,36 +269,55 @@ function renderPractice(): void {
   if (session) {
     const s = session;
     if (s.date !== localDate(new Date())) {
-      const finishNow = h('button', { class: 'btn small secondary', type: 'button' }, '마치기');
+      const finishNow = h('button', { class: 'btn small', type: 'button' }, '마치기');
       finishNow.addEventListener('click', openFinish);
       nodes.push(h('section', { class: 'card notice', id: 'stale' }, h('p', {}, `${shortDate(s.date)}에 시작한 연습이 아직 열려 있어요. 마치고 새로 시작하거나 이어서 기록하세요.`), finishNow));
     }
+    // The day in Fairway Note's hole switcher: clubs · (the ring: balls today) · the middle's share, over the range.
+    const sum = totals(s.blocks);
+    nodes.push(h('section', { class: 'today', 'aria-label': '오늘' },
+      h('p', { class: 'stat-n' }, h('b', {}, String(Math.max(1, played(s).length))), h('span', {}, '클럽')),
+      h('div', { class: 'ring', id: 'ring' }, h('b', { id: 'total', ...(sum.balls >= 1000 ? { class: 'long' } : {}) }, String(sum.balls)), h('span', {}, '오늘 친 공')),
+      h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
     const cue = cueFor(cues, current(s).club);
     if (cue) nodes.push(cueCard(cue));
-    const sum = totals(s.blocks);
-    const meta = [`클럽 ${Math.max(1, played(s).length)}개`, sum.checked ? `가운데 ${sum.center}/${sum.checked}` : ''].filter(Boolean).join(' · ');
-    nodes.push(h('section', { class: 'card today', 'aria-label': '오늘 친 공' },
-      h('div', {}, h('p', { class: 'label' }, '오늘 친 공'), h('p', { class: 'big', id: 'total' }, String(sum.balls), h('small', {}, '구'))),
-      h('p', { class: 'meta' }, meta)));
-    nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록' },
-      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1))));
+    // The club in hand first: its row is the one to read between shots, and the older ones scroll under the dock.
+    nodes.push(h('ol', { class: 'blocks card', id: 'blocks', 'aria-label': '클럽별 기록, 지금 클럽부터' },
+      ...s.blocks.map((block, i) => blockRow(block, i === s.blocks.length - 1)).reverse()));
+    // How to count, while nothing is counted yet: a hint just over the counters, as Fairway Note's coach mark.
+    if (sum.balls === 0) nodes.push(h('p', { class: 'coach', id: 'how' }, '+10으로 빠르게 세고, 방향은 궁금한 공만 눌러요'));
   } else {
     const typed = document.getElementById('place-input') as HTMLInputElement | null;
     const place = h('input', { id: 'place-input', type: 'text', maxlength: String(PLACE_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: DEFAULT_PLACE });
     place.value = typed ? typed.value : prefs.place;
+    // The question as the screen's title, as Fairway Note asks 어디서 치세요?, the place as a field-chip under it; the
+    // clubs at the foot, under the thumb, since a club tapped starts the session.
+    nodes.push(h('div', { class: 'hero' },
+      h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'),
+      h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만'),
+      h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
     const pinned = cueFor(cues, null);
-    if (pinned) nodes.push(cueCard(pinned));
-    nodes.push(h('section', { class: 'card' },
-      h('label', { class: 'field' }, h('span', {}, '장소'), place),
-      h('p', { class: 'hint' }, '첫 클럽을 고르면 연습이 시작돼요. 공은 +10으로 빠르게 세고, 방향이 궁금한 공만 왼쪽·가운데·오른쪽으로 하나씩 눌러요.')));
-    nodes.push(h('h2', { class: 'label', id: 'start-label' }, '어떤 클럽부터 칠까요?'));
-    nodes.push(h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)));
+    nodes.push(h('div', { class: 'bottom' }, pinned ? cueCard(pinned) : null,
+      h('section', { class: 'card' }, h('div', { class: 'clubs', id: 'start-clubs', role: 'group', 'aria-labelledby': 'start-label' }, ...clubButtons(null, start)))));
   }
+  root.classList.toggle('start', !session);
   root.replaceChildren(...nodes);
 }
 
-function stat(label: string, value: string): HTMLElement {
-  return h('div', {}, h('span', { class: 'label' }, label), h('b', {}, value));
+/** A figure with its unit set small, so "2시간 10분" stays on one line in a third of the card. */
+function stat(label: string, parts: [number, string][]): HTMLElement {
+  const value = parts.length
+    ? parts.flatMap(([n, unit], i) => [i ? ' ' : '', String(n), h('small', {}, unit)])
+    : ['—'];
+  return h('div', {}, h('span', { class: 'label' }, label), h('b', {}, ...value));
+}
+
+/** durationLabel's hours and minutes, as parts. */
+function durationParts(total: number): [number, string][] {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return [[minutes, '분']];
+  return minutes === 0 ? [[hours, '시간']] : [[hours, '시간'], [minutes, '분']];
 }
 
 function renderHistory(): void {
@@ -298,7 +333,7 @@ function renderHistory(): void {
   const sum = monthSummary(history, month);
   const nodes: Node[] = [h('section', { class: 'card', 'aria-labelledby': 'month-title' },
     h('h2', { class: 'title', id: 'month-title' }, `${now.getMonth() + 1}월`),
-    h('div', { class: 'stats', id: 'month-stats' }, stat('연습', `${sum.sessions}번`), stat('공', `${sum.balls}구`), stat('시간', sum.minutes ? durationLabel(sum.minutes) : '—')))];
+    h('div', { class: 'stats', id: 'month-stats' }, stat('연습', [[sum.sessions, '번']]), stat('공', [[sum.balls, '구']]), stat('시간', sum.minutes ? durationParts(sum.minutes) : [])))];
   const clubs = clubTotals(history, month);
   if (clubs.length) {
     const most = clubs[0].balls;
@@ -311,11 +346,11 @@ function renderHistory(): void {
       }))));
   }
   nodes.push(h('h2', { class: 'label', id: 'list-title' }, '지난 연습'));
-  nodes.push(h('ol', { class: 'list', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
+  nodes.push(h('ol', { class: 'list card', id: 'history-list', 'aria-labelledby': 'list-title' }, ...history.map((s) => {
     const item = h('button', { class: 'item', type: 'button', 'data-id': s.id },
       h('span', { class: 'title' }, shortDate(s.date)),
       h('span', { class: 'meta' }, `${s.place} · ${timeLabel(s)}`),
-      h('span', { class: 'meta' }, ballsLabel(s)));
+      h('span', { class: 'meta' }, together(ballsLabel(s))));
     item.addEventListener('click', () => openDetail(s.id));
     return h('li', {}, item);
   })));
@@ -324,7 +359,7 @@ function renderHistory(): void {
 
 function renderCues(): void {
   const root = $('view-cues');
-  const add = h('button', { class: 'btn secondary', type: 'button', id: 'cue-add' }, icon('plus', 'm'), '큐 추가');
+  const add = h('button', { class: 'btn primary', type: 'button', id: 'cue-add' }, icon('plus', 'ctl'), '큐 추가');
   add.addEventListener('click', () => openCue(null));
   const nodes: Node[] = [add];
   if (cues.length === 0) {
@@ -338,15 +373,15 @@ function renderCues(): void {
 }
 
 function cueItem(cue: Cue): HTMLElement {
-  const pin = h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(cue.pinned) }, icon('pin', 's'), '고정');
+  const pin = h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(cue.pinned) }, icon('pin', 'pill'), '고정');
   pin.addEventListener('click', () => {
     cues = togglePin(cues, cue.id);
     save(KEYS.cues, cues);
     render();
   });
-  const edit = h('button', { class: 'btn small', type: 'button' }, icon('edit', 's'), '고치기');
+  const edit = h('button', { class: 'btn small', type: 'button' }, icon('pencil', 'pill'), '고치기');
   edit.addEventListener('click', () => openCue(cue.id));
-  const remove = h('button', { class: 'btn small danger', type: 'button' }, icon('trash', 's'), '지우기');
+  const remove = h('button', { class: 'btn small danger', type: 'button' }, icon('trash', 'pill'), '지우기');
   remove.addEventListener('click', () => {
     if (!window.confirm(`'${cue.title}' 큐를 지울까요?`)) return;
     cues = cues.filter((c) => c.id !== cue.id);
@@ -354,9 +389,9 @@ function cueItem(cue: Cue): HTMLElement {
     render();
   });
   return h('section', { class: 'card', 'aria-label': cue.title },
-    h('div', { class: 'cue-top' }, h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.pinned ? '고정됨' : cue.club ? clubName(cue.club) : '공통')),
+    h('div', { class: 'cue-top' }, h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.club ? clubName(cue.club) : '공통')),
     h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))),
-    h('p', { class: 'label' }, `${shortDate(cue.date)}에 적음${cue.club && cue.pinned ? ` · ${clubName(cue.club)}` : ''}`),
+    h('p', { class: 'label' }, `${shortDate(cue.date)}에 적음`),
     h('div', { class: 'row-actions' }, pin, edit, remove));
 }
 
@@ -439,7 +474,7 @@ const NOTE_FIELDS = { 'f-feel': 'feel', 'f-stuck': 'stuck', 'f-next': 'next', 'f
 function openFinish(): void {
   if (!session) return;
   const s = session;
-  setText($('finish-summary'), ballsLabel(s) || '아직 친 공이 없어요.');
+  setText($('finish-summary'), together(ballsLabel(s)) || '아직 친 공이 없어요.');
   $<HTMLInputElement>('f-start').value = clock(s.startedAt);
   $<HTMLInputElement>('f-end').value = clock(s.lastBallAt ?? Date.now());
   $<HTMLInputElement>('f-place').value = s.place;
@@ -639,8 +674,10 @@ function canShareFiles(): boolean {
 
 function renderMenu(): void {
   setText($('version'), VERSION_LABEL);
-  const where = store.available ? '기록은 이 휴대폰 브라우저에만 있어요.' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요.';
-  setText($('backup-status'), `${where} 마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
+  // Where the records live is said once, under 앱 정보; here only the backup, a warning until there is one.
+  const status = $('backup-status');
+  setText(status, `${store.available ? '' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요. '}마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
+  status.classList.toggle('warn', !store.available || prefs.backedUpAt === null);
   $('backup-share').hidden = !canShareFiles();
 }
 
@@ -653,7 +690,9 @@ function backedUp(): void {
 $('menu-btn').addEventListener('click', () => {
   renderMenu();
   openSheet('menu-sheet');
+  $('menu-btn').setAttribute('aria-expanded', 'true');
 });
+$('menu-sheet').addEventListener('close', () => $('menu-btn').setAttribute('aria-expanded', 'false'));
 
 $('backup-save').addEventListener('click', () => {
   const now = new Date();
@@ -746,6 +785,41 @@ window.addEventListener('storage', (event) => {
 window.setInterval(() => { if (session) renderTop(); }, 30_000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderTop(); });
 
+// ---------- The painted range ----------
+
+const ground = $<HTMLCanvasElement>('ground');
+let painted = { width: 0, height: 0 };
+
+/**
+ * Paints the range for this screen, loading the painter on first use so the page shows at once. A screen that only
+ * grew shorter (a keyboard, a toolbar) keeps its painting, cropped from the top; a new width or more height repaints.
+ */
+async function paintGround(): Promise<void> {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (!width || !height || (width === painted.width && height <= painted.height)) return;
+  painted = { width, height };
+  const stale = () => painted.width !== width || painted.height !== height;
+  const { openHeight, paintMarks, paintRange } = await import('./range-paint');
+  if (stale()) return;
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  paintRange(ground, width, height, ratio);
+  ground.dataset.painted = 'true';
+  // The boards' numbers are in the bundled face: wait for it a moment, else the system's font stands in.
+  await Promise.race([document.fonts.load('800 11px Pretendard'), new Promise((resolve) => window.setTimeout(resolve, 1500))]).catch(() => undefined);
+  if (stale()) return;
+  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open).
+  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
+  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, { top: bar, bottom: bar + 4 + openHeight(height) });
+}
+
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => void paintGround(), 150);
+});
+
 readAll();
 render();
+void paintGround();
 registerOffline();

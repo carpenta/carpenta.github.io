@@ -23,3 +23,8 @@ const NAMES = new Map<string, string>(CLUBS.map((club) => [club.id, club.name]))
 export const isClub = (value: unknown): value is ClubId => typeof value === 'string' && NAMES.has(value);
 
 export const clubName = (id: ClubId): string => NAMES.get(id) ?? id;
+
+/** The golf set's drawing for a club (Fairway Note's): a driver's head for the woods and the utility, an iron for the irons and wedges, the blade for the putter. */
+export type ClubGlyph = 'driver' | 'approach' | 'putter';
+const WOODS: readonly string[] = ['dr', '3w', '5w', 'ut'];
+export const clubGlyph = (id: ClubId): ClubGlyph => (id === 'pt' ? 'putter' : WOODS.includes(id) ? 'driver' : 'approach');

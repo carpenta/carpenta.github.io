@@ -3,7 +3,7 @@ import { SHAPES, type ShapeName, type SizeRole } from './icon-set';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-export function icon(name: ShapeName, size: SizeRole = 'm'): SVGSVGElement {
+export function icon(name: ShapeName, size: SizeRole): SVGSVGElement {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
