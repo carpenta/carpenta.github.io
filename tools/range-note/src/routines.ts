@@ -5,6 +5,8 @@
 // long clubs in the middle (MyGolfSpy's scratch golfer's 100-ball routine), 50 to 100 balls a session (Golf
 // Distillery), more short game than driver (a Korean column: 30 drives and 100 short-game shots beat 300 drives), and
 // hybrids and woods alongside the driver when working on driving (PGA). The ball counts are this app's defaults.
+// The driver routine (v18) follows Vision54's Think, Play and Memory Boxes and their balance, tempo and tension, and
+// Bob Rotella's same routine on every shot: decide behind the ball, take one feel to it, keep the good ones.
 import { isClub, type ClubId } from './clubs';
 
 export interface RoutineStep {
@@ -127,14 +129,17 @@ export const ROUTINES: readonly Routine[] = [
   {
     id: 'driver-60',
     title: '드라이버 집중 60구',
-    summary: '유틸·우드로 올라가 드라이버를 25구',
+    // v18: Vision54's boxes and its balance, tempo and tension. The clubs and balls are v5's, so a session under way
+    // keeps its step.
+    summary: '균형·템포·긴장을 차례로, 드라이버는 정하고 들어가 느낌 하나로',
     steps: [
-      { club: '9i', balls: 10, focus: '몸 풀기, 하프 스윙' },
-      { club: 'ut', balls: 10, focus: '쓸어 치기' },
-      { club: '3w', balls: 10, focus: '정타와 탄도' },
-      { club: 'dr', balls: 25, focus: '매 샷 루틴, 페어웨이 폭 안에' },
-      { club: 'pw', balls: 5, focus: '리듬 찾고 마무리' },
+      { club: '9i', balls: 10, focus: '피니시에서 3초 서 있기' },
+      { club: 'ut', balls: 10, focus: '템포 소리 3:1에 맞춰 쓸어 치기' },
+      { club: '3w', balls: 10, focus: '그립과 어깨 힘을 빼고 치기' },
+      { club: 'dr', balls: 25, focus: '뒤에서 정하고, 들어서면 느낌 하나로' },
+      { club: 'pw', balls: 5, focus: '오늘 좋았던 공 하나 떠올리며 마무리' },
     ],
+    notes: { feel: '예: 뒤에서 정하고 들어가니 망설임 없이 침', fix: '예: 공 앞에서 생각이 바뀐 공들이 오른쪽' },
   },
   {
     id: 'irons-80',

@@ -103,6 +103,25 @@ describe('practice routines (v5)', () => {
     expect(address.notes?.feel).toContain('손을 늘어뜨리니');
     expect(address.notes?.fix).toContain('허벅지 선');
   });
+
+  it('make the driver one decide behind the ball and take one feel to it (v18): v5\'s clubs and balls, balance, tempo and tension in turn, then the driver, and a good ball kept to end on', () => {
+    const driver = findRoutine('driver-60')!;
+    // The clubs and balls are v5's, so a session under way keeps its step.
+    expect(driver.steps.map((s) => [s.club, s.balls])).toEqual([['9i', 10], ['ut', 10], ['3w', 10], ['dr', 25], ['pw', 5]]);
+    const focus = driver.steps.map((s) => s.focus);
+    // Vision54's BTT in its order: balance, tempo, tension.
+    expect(focus[0]).toContain('피니시에서 3초');
+    expect(focus[1]).toContain('템포 소리 3:1');
+    expect(focus[2]).toContain('힘을 빼고');
+    // The Think Box behind the ball, one feel in the Play Box.
+    expect(driver.steps.find((s) => s.club === 'dr')?.focus).toBe('뒤에서 정하고, 들어서면 느낌 하나로');
+    // The Memory Box: the last ball thought of is a good one.
+    expect(focus.at(-1)).toContain('좋았던 공');
+    expect(driver.summary).toContain('느낌 하나');
+    // The note asks whether the ball was decided before it was hit; the app judges neither.
+    expect(driver.notes?.feel).toContain('뒤에서 정하고');
+    expect(driver.notes?.fix).toContain('생각이 바뀐');
+  });
 });
 
 describe('routines made on the phone (v8)', () => {
