@@ -449,16 +449,15 @@ function styleInventory() {
     for (const corner of [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]) {
       if (corner !== '0px') add(seen.radius, corner, d);
     }
-    if (cs.textShadow !== 'none') {
-      if (el.closest('.lcd, .hero')) lit++;
-      else glows.push(d);
-    }
+    // No word glows (v21: the display's words lost their glow, which blurred them); the display's light is its lit segments.
+    if (cs.textShadow !== 'none') glows.push(d);
     if (cs.boxShadow !== 'none') {
       const shape = cs.boxShadow.replace(/(rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/g, 'c');
       add(seen.shadow, shape, d);
       if (/c 0px 0px (?!0px)\d+px/.test(shape)) glows.push(d);
     }
   }
+  lit = [...document.querySelectorAll('.lcd .led .on')].filter((p) => p.getBoundingClientRect().width > 0 && getComputedStyle(p).filter !== 'none').length;
   const list = (m: Map<string, string[]>) => [...m.entries()].map(([v, l]) => `${v} (${[...new Set(l)].slice(0, 3).join(' ')})`);
   return { background: list(seen.background), radius: list(seen.radius), shadow: list(seen.shadow), fontSize: list(seen.fontSize), grounds, faces: [...new Set(faces)], glows: [...new Set(glows)], lit };
 }

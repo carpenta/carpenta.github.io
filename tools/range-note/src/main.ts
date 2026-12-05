@@ -410,7 +410,7 @@ function renderPractice(): void {
 function stat(label: string, parts: [number, string][]): HTMLElement {
   const value = parts.length
     ? parts.flatMap(([n, unit], i) => [i ? ' ' : '', String(n), h('small', {}, unit)])
-    : ['—'];
+    : ['―'];   // U+2015, in the font's KS X 1001 subset; the em dash is not (v21)
   return h('div', {}, h('span', { class: 'label' }, label), h('b', {}, ...value));
 }
 
@@ -877,7 +877,7 @@ function goalStrip(s: Session): HTMLElement | null {
   return h('section', { class: 'goal-now', id: 'goal-now', 'aria-label': '오늘의 목표' },
     h('div', { class: 'goal-head' }, icon('center', 'pill'), h('p', { class: 'title' }, goalLabel(s.goal)),
       h('span', { class: 'tag' }, result.met === null ? '기록 전' : result.met ? '달성' : '아직'), change),
-    h('p', { class: 'goal-line' }, h('b', {}, result.value === null ? '—' : `${result.value}%`),
+    h('p', { class: 'goal-line' }, h('b', {}, result.value === null ? '―' : `${result.value}%`),
       h('span', {}, `${s.goal.kind === 'miss' ? '실수' : '가운데'} ${result.count} / ${result.of}구`)),
     h('span', { class: 'goal-bar', 'aria-hidden': 'true' }, fill, mark));
 }

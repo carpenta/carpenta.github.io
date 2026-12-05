@@ -56,8 +56,7 @@
   --lid-edge: inset 0 1px 0 rgb(255 255 255 / .14);         /* the lid's lit top edge (v20), */
   --lid-lip: 0 -1px 0 rgb(0 0 0 / .6);                      /* the dark line where it lies over the page, */
   --lid-drop: 0 -12px 28px rgb(0 0 0 / .6);                 /* and its shade up the page */
-  --led-glow: 0 0 10px rgb(255 183 51 / .45);
-  --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));
+  --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));    /* the LED's light, on its lit segments alone (v21: a glow on its words blurred them) */
   --lamp-glow: 0 0 6px 1px rgb(229 55 47 / .6);             /* the power lamp's light, the one light off the display (v21) */
   --engrave-light: 0 1px 0 rgb(255 255 255 / .1);           /* the cut's lit lower edge (v21) */
   /* ---------- Key faces (v17): flat metal and a fine brushed grain laid over it (the keys' ::before), fine lines across
@@ -226,7 +225,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   box-shadow: var(--window), var(--window-rim);
   color: var(--led);
 }
-.hero h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; text-shadow: var(--led-glow); }
+.hero h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; }
 .hero p { font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); }
 /* The place under the question: a field, its pencil saying it can be changed. */
 .place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
@@ -339,7 +338,6 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   color: var(--led);
   font-size: var(--t-l);
   font-weight: var(--w-value);
-  text-shadow: var(--led-glow);
 }
 .club-btn .glyph { display: inline-flex; color: var(--led-soft); }
 .club-btn .name { min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -351,11 +349,11 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .led svg { width: var(--digit-w); height: var(--digit-h); }
 .led .on { fill: var(--led); filter: var(--led-drop); }
 .led .off { fill: var(--led-off); }
-.count-btn .unit { margin-bottom: 4px; font-size: var(--t-l); font-weight: var(--w-value); text-shadow: var(--led-glow); }
+.count-btn .unit { margin-bottom: 4px; font-size: var(--t-l); font-weight: var(--w-value); }
 .split { grid-area: split; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--led-off); }
 .split div { display: grid; gap: 1px; min-width: 0; }
 .split dt { order: 2; font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); white-space: nowrap; }
-.split dd { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; text-shadow: var(--led-glow); }
+.split dd { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .dock .misses .btn { min-height: 44px; padding: 0 6px; font-size: var(--t-m); color: var(--fault); }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
 /* 가운데, the shot tapped most and hoped for: a gunmetal key like the rest, its target's centre the one red (v17). */
@@ -667,11 +665,27 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   .split { display: none; }
 }
 
+/* ---------- Phones that draw two or three device pixels to a CSS pixel (v21): the grain's lines one device pixel fine,
+   so the keys read as brushed metal rather than stripes behind their labels. Before the contrast block, which takes the
+   grain off. ---------- */
+@media (min-resolution: 2dppx) {
+  :root {
+    --metal-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .04) 0 .5px, transparent .5px 1.5px), repeating-linear-gradient(180deg, rgb(0 0 0 / .07) 0 .5px, transparent .5px 3.5px);
+    --silver-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .22) 0 .5px, transparent .5px 1.5px), repeating-linear-gradient(180deg, rgb(0 0 0 / .05) 0 .5px, transparent .5px 3.5px);
+  }
+}
+@media (min-resolution: 3dppx) {
+  :root {
+    --metal-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .04) 0 .3334px, transparent .3334px 1px), repeating-linear-gradient(180deg, rgb(0 0 0 / .07) 0 .3334px, transparent .3334px 2.3334px);
+    --silver-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .22) 0 .3334px, transparent .3334px 1px), repeating-linear-gradient(180deg, rgb(0 0 0 / .05) 0 .3334px, transparent .3334px 2.3334px);
+  }
+}
+
 /* ---------- More contrast, when the phone asks: no glow, the unlit segments gone, every second word at full strength,
    no grain on the keys ---------- */
 @media (prefers-contrast: more) {
   :root {
-    --led-glow: none; --led-drop: none;
+    --led-drop: none;
     --led-off: #17120a;
     --led-soft: #ffb733; --label-soft: #eeece6;
     --metal-grain: none; --silver-grain: none;

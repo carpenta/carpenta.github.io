@@ -103,10 +103,9 @@ describe('the stylesheet', () => {
     for (const edge of ['metal-edge', 'silver-edge']) expect(root, edge).toMatch(new RegExp(`--${edge}: inset 0 0 0 1px rgb\\(255 255 255 / \\.\\d+\\);`));
   });
 
-  it('glows only on the display, its words and its lit segments, and the lid\'s power lamp while a session runs (v21); the cut name\'s lit edge is no glow', () => {
+  it('glows only on the display\'s lit segments, and the lid\'s power lamp while a session runs (v21); no word glows (a glow on the display\'s words blurred them), and the cut name\'s lit edge is no glow', () => {
     const shaded = declared('text-shadow').filter(({ value }) => value !== 'none' && value !== 'var(--engrave-light)');
-    expect(shaded.filter(({ value }) => value !== 'var(--led-glow)')).toEqual([]);
-    expect(shaded.map(({ selector }) => selector)).toEqual(['.hero h2', '.club-btn', '.count-btn .unit', '.split dd']);
+    expect(shaded.map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
     expect(declared('filter').filter(({ value }) => value !== 'none').map(({ selector, value }) => `${selector}: ${value}`)).toEqual(['.led .on: var(--led-drop)']);
     expect(declared('text-shadow').filter(({ value }) => value === 'var(--engrave-light)').map(({ selector }) => selector)).toEqual([STRIP]);
     expect(declared('box-shadow').filter(({ value }) => value.includes('var(--lamp-glow)')).map(({ selector }) => selector)).toEqual([LIT]);
@@ -145,7 +144,6 @@ describe('the stylesheet', () => {
 
   it('turns the light down when the phone asks for more contrast: no glow, the unlit segments gone, every second word at full strength, no grain on the keys', () => {
     const more = /@media \(prefers-contrast: more\) \{\s*:root \{([^}]*)\}/.exec(read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
-    expect(more).toMatch(/--led-glow: none;/);
     expect(more).toMatch(/--led-drop: none;/);
     // The unlit segments take the window's own colour, so nothing of them shows.
     const lcd = /--lcd: (#[0-9a-f]{6});/.exec(root)?.[1];
@@ -175,6 +173,33 @@ describe('the stylesheet', () => {
     for (const role of SIZES) expect(css, role).toMatch(new RegExp(`svg\\[data-size='${role}'\\] \\{ width: var\\(--ic-${role}\\); height: var\\(--ic-${role}\\); \\}`));
     expect(css).toMatch(/svg\[data-icon\] \.ic-d \{ stroke-width: var\(--ic-detail\); \}/);
     expect(css).toMatch(/svg\[data-icon\] \.ic-s \{ fill: currentColor; stroke: none; \}/);
+  });
+
+  it('draws the keys\' grain one device pixel fine on screens of two and three device pixels to a CSS pixel, before the contrast block that takes it off (v21)', () => {
+    const raw = read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const at = (query: string) => raw.indexOf(query);
+    expect(/@media \(min-resolution: 2dppx\) \{[^@]*--metal-grain: repeating-linear-gradient\(180deg, [^;]* 0 \.5px, transparent \.5px/.test(raw)).toBe(true);
+    expect(/@media \(min-resolution: 3dppx\) \{[^@]*--metal-grain: repeating-linear-gradient\(180deg, [^;]* 0 \.3334px, transparent \.3334px/.test(raw)).toBe(true);
+    expect(at('@media (min-resolution: 2dppx)')).toBeLessThan(at('@media (min-resolution: 3dppx)'));
+    expect(at('@media (min-resolution: 3dppx)')).toBeLessThan(at('@media (prefers-contrast: more)'));
+  });
+
+  it('shows only characters the bundled font has: the page\'s and the scripts\' words all in KS X 1001, the subset of Pretendard it ships (v21)', () => {
+    const ks = new Set<string>();
+    const euckr = new TextDecoder('euc-kr');
+    for (let lead = 0xa1; lead <= 0xfe; lead++) for (let trail = 0xa1; trail <= 0xfe; trail++) {
+      const ch = euckr.decode(new Uint8Array([lead, trail]));
+      if (ch.length === 1 && ch !== '�') ks.add(ch);
+    }
+    expect(ks.has('가') && ks.has('→') && ks.has('―')).toBe(true);
+    // Read but never shown: a bullet and a byte-order mark stripped from pasted cues and loaded files. journal.ts writes
+    // the journal's own table, where an empty cell has been — all along; it is copied out, not set in the app's font.
+    const parseOnly = new Set(['•', '﻿']);
+    const shown = (text: string) => text.replace(/<!--[\s\S]*?-->/g, '').replace(/<title>[\s\S]*?<\/title>/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    const sources = [read('index.html'), ...readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.ts') && f !== 'journal.ts').map((f) => read(`src/${f}`))];
+    const outside = new Set<string>();
+    for (const text of sources) for (const ch of shown(text)) if (ch.charCodeAt(0) > 0x7e && !ks.has(ch) && !parseOnly.has(ch)) outside.add(ch);
+    expect([...outside]).toEqual([]);
   });
 
   it('keeps Korean words whole, and fields at 16px or more so iOS does not zoom in', () => {
