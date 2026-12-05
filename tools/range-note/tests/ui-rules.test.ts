@@ -2,8 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHAPES, SIZES } from '../src/icon-set';
 
-// The design system's rules, read from the source as text. v2 moved the app onto Fairway Note's glass (its v39–v54): a
-// painted range under dark glass, white type, a 1px lime edge on what is chosen and on the main action, one glow.
+// The design system's rules, read from the source as text. v14 moved the app off Fairway Note's glass (v2–v13) onto the
+// tee-up machine at a 인도어 연습장 bay: a graphite body, plates set into it, rubber keys with a lip, and one light, the
+// display's amber LED, whose glow is the only glow. Nothing is see-through or blurred.
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const css = read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = (text: string) => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, ' '), body: m[2] }));
@@ -11,9 +12,11 @@ const declared = (property: string) => rules(css)
   .filter(({ selector }) => selector !== ':root')
   .flatMap(({ selector, body }) => [...body.matchAll(new RegExp(`(?:^|;)\\s*(${property})\\s*:\\s*([^;]+)`, 'g'))].map((m) => ({ selector, property: m[1], value: m[2].trim().replace(/\s*!important$/, '') })));
 const root = rules(css).filter(({ selector }) => selector === ':root').map(({ body }) => body).join(';');
+/** The machine's grounds: the body, its plates, a key pressed in, a field, the display, the tape, and the bars. */
+const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-top', 'key', 'key-down', 'pale-top', 'pale', 'orange-top', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
 
 describe('the stylesheet', () => {
-  it('takes every colour, shade and blur from the palette block', () => {
+  it('takes every colour, shade and filter from the palette block', () => {
     const literal = rules(css).filter(({ selector, body }) => selector !== ':root' && /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|drop-shadow\(|blur\(/i.test(body)).map(({ selector }) => selector);
     expect(literal).toEqual([]);
   });
@@ -32,41 +35,66 @@ describe('the stylesheet', () => {
     expect(declared('font-size').filter(({ value }) => !/^var\(--t-(s|m|l|xl|2xl)\)$/.test(value))).toEqual([]);
   });
 
-  it('rounds with four radii (Fairway Note v46), and fully only what is as wide as it is tall', () => {
+  it('rounds with four radii: the keys fully, stadiums when wide and circles when square, and nothing else that is not square', () => {
     expect(css).toMatch(/--r-round: 999px; --r-ctl: 12px; --r-card: 16px; --r-tile: 8px;/);
     const corner = /^(var\(--r-(round|ctl|card|tile)\)|0)$/;
     expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
     const size = (body: string, prop: string) => new RegExp(`(?:^|;)\\s*${prop}: ([^;]+)`).exec(body)?.[1].trim();
     const round = rules(css).filter(({ body }) => /border-radius: var\(--r-round\)/.test(body));
     expect(round.length).toBeGreaterThan(0);
-    expect(round.filter(({ body }) => !(size(body, 'width') && size(body, 'width') === size(body, 'height'))).map(({ selector }) => selector)).toEqual([]);
+    // The keys are round all the way (the ET66's round keys, v14).
+    expect(round.map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', '.tab, .bar-menu']);
+    expect(round.filter(({ selector, body }) => !['.btn', '.club', '.tab, .bar-menu'].includes(selector) && !(size(body, 'width') && size(body, 'width') === size(body, 'height'))).map(({ selector }) => selector)).toEqual([]);
   });
 
-  it('draws every line 1px: borders, edges and hairlines', () => {
+  it('draws every line 1px: borders, rules and edges', () => {
     expect(declared('border(?:-top|-bottom|-left|-right)?').filter(({ value }) => !/^(0|none|1px solid var\(--[\w-]+\))$/.test(value))).toEqual([]);
-    expect(root).toMatch(/--chosen-edge: inset 0 0 0 1px var\(--lime\);/);
-    expect(root).toMatch(/--panel-line: inset 0 0 0 1px rgb\(255 255 255 \/ \.1\);/);
+    expect(root).toMatch(/--led-edge: inset 0 0 0 1px var\(--led\);/);
+    expect(root).toMatch(/--tape-edge: inset 0 0 0 1px var\(--tape-ink\);/);
+    expect(root).toMatch(/--window-rim: 0 0 0 1px var\(--lip\);/);
   });
 
-  it('casts shadows from the glass tokens only, and the one glow on the ring alone', () => {
-    const layer = /^var\(--(glass-drop|panel-line|chosen-edge|ring-edge|ring-glow)\)$/;
+  it('stands on opaque grounds: no blur, nothing see-through but the sheets\' backdrop, and the keys convex, lit above the middle', () => {
+    expect(declared('(?:-webkit-)?backdrop-filter')).toEqual([]);
+    for (const name of GROUNDS) expect(root, name).toMatch(new RegExp(`--${name}: #[0-9a-f]{6};`));
+    for (const face of ['key', 'pale', 'orange']) expect(root, face).toContain(`--${face}-face: radial-gradient(120% 100% at 50% 15%, var(--${face}-top), var(--${face}));`);
+    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|key-face|pale-face|orange-face)\\)|transparent|none)$`);
+    expect(declared('background(?:-color)?').filter(({ value }) => !ground.test(value)).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
+    expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--backdrop)').map(({ selector }) => selector)).toEqual(['dialog.sheet::backdrop']);
+  });
+
+  it('casts shadows from the machine\'s tokens only: a key\'s lip and light, pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
+    const layer = /^var\(--(key-lip|key-soft|key-light|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
-    expect(declared('box-shadow').filter(({ value }) => value.includes('--ring-glow')).map(({ selector }) => selector)).toEqual(['.ring']);
-    expect(declared('text-shadow').filter(({ value }) => value !== 'var(--text-shade)' && value !== 'none')).toEqual([]);
   });
 
-  it('frosts only with the glass blurs (and the backdrop\'s light one), and turns the glass solid when the phone asks for more contrast', () => {
-    expect(declared('(?:-webkit-)?backdrop-filter').filter(({ value }) => !/^(var\(--(map|deep|backdrop)-blur\)|none)$/.test(value))).toEqual([]);
+  it('glows only on the display: its words and its lit segments', () => {
+    const shaded = declared('text-shadow').filter(({ value }) => value !== 'none');
+    expect(shaded.filter(({ value }) => value !== 'var(--led-glow)')).toEqual([]);
+    expect(shaded.map(({ selector }) => selector)).toEqual(['.hero h2', '.club-btn', '.count-btn .unit', '.split dd']);
+    expect(declared('filter').filter(({ value }) => value !== 'none').map(({ selector, value }) => `${selector}: ${value}`)).toEqual(['.led .on: var(--led-drop)']);
+  });
+
+  it('lights the LED only as light: a word, a segment or an edge, never a key\'s face', () => {
+    expect(declared('background(?:-color)?').filter(({ value }) => /--led\b/.test(value)).map(({ selector }) => selector)).toEqual([]);
+    expect(css).not.toMatch(/--lime\b|--action\b|--glass\b/);
+  });
+
+  it('faces a screen\'s main action in orange and 가운데 in the light key, and no other key (Teenage Engineering\'s mapped colours, v14)', () => {
+    const faced = (name: string) => declared('background(?:-color)?').filter(({ value }) => new RegExp(`^var\\(--${name}(-face)?\\)$`).test(value)).map(({ selector }) => selector);
+    expect(faced('orange')).toEqual(['.btn.primary', '.btn.primary:active:not(:disabled)']);
+    expect(faced('pale')).toEqual(['#dir-center', '#dir-center:active']);
+  });
+
+  it('turns the light down when the phone asks for more contrast: no glow, the unlit segments gone, every second word at full strength', () => {
     const more = /@media \(prefers-contrast: more\) \{\s*:root \{([^}]*)\}/.exec(read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
-    expect(more).toMatch(/--map-blur: none;/);
-    expect(more).toMatch(/--deep-blur: none;/);
-    expect(more).toMatch(/--ring-glow: 0 0 0 0 transparent;/);
-    for (const glass of ['--map-glass', '--deep-glass', '--sheet-glass', '--veil']) expect(more, glass).toMatch(new RegExp(`${glass}: (#[0-9a-f]{6}|linear-gradient\\(180deg, #[0-9a-f]{6}, #[0-9a-f]{6}\\));`));
-  });
-
-  it('never fills a control with lime (Fairway Note v39: no lime slabs); lime is an edge, a tab\'s icon and its dot', () => {
-    expect(declared('background(?:-color)?').filter(({ value }) => value.includes('--lime')).map(({ selector }) => selector)).toEqual([".tab[aria-selected='true']::after"]);
-    expect(css).not.toMatch(/--action\b/);
+    expect(more).toMatch(/--led-glow: none;/);
+    expect(more).toMatch(/--led-drop: none;/);
+    // The unlit segments take the window's own colour, so nothing of them shows.
+    const lcd = /--lcd: (#[0-9a-f]{6});/.exec(root)?.[1];
+    expect(more).toContain(`--led-off: ${lcd};`);
+    expect(more).toContain(`--led-soft: ${/--led: (#[0-9a-f]{6});/.exec(root)?.[1]};`);
+    expect(more).toContain(`--label-soft: ${/--label: (#[0-9a-f]{6});/.exec(root)?.[1]};`);
   });
 
   it('defines each custom property once in a block, so no token quietly replaces another', () => {
@@ -108,11 +136,20 @@ describe('the page', () => {
     expect(html).not.toMatch(/<select\b/);
   });
 
-  it('paints the range on a canvas under everything, hidden from assistive technology', () => {
-    expect(html).toMatch(/<canvas id="ground" aria-hidden="true"><\/canvas>\s*<canvas id="marks" aria-hidden="true" hidden><\/canvas>/);
+  it('draws no picture under the screens: the machine\'s body is the page (v14)', () => {
+    expect(html).not.toMatch(/<canvas\b/);
+    expect(html).toMatch(/<meta name="theme-color" content="#2b2e33" \/>/);
   });
 
-  it('puts the views and 메뉴 on one floating island at the thumb', () => {
+  it('shows the count on the display in LED digits, its figure kept in words for screen readers', () => {
+    const lcd = /<div class="lcd" id="lcd">[\s\S]*?<\/dl>\s*<\/div>/.exec(html)?.[0] ?? '';
+    expect(lcd).toMatch(/<button class="club-btn" id="club-btn"/);
+    expect(lcd).toMatch(/<span class="led" id="count-led" aria-hidden="true"><\/span><b class="sr" id="count">0<\/b>/);
+    expect(lcd).toMatch(/<b id="total">0<\/b>/);
+    expect([...lcd.matchAll(/<dd id="split-(left|center|right|miss)">/g)]).toHaveLength(4);
+  });
+
+  it('puts the views and 메뉴 in one band of keys at the thumb', () => {
     const bar = /<nav class="tabbar"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
     expect([...bar.matchAll(/role="tab"/g)]).toHaveLength(3);
     expect(bar).toMatch(/<button class="bar-menu" id="menu-btn" type="button" aria-haspopup="dialog"[^>]*>/);

@@ -374,12 +374,13 @@ for (const size of [{ width: 360, height: 640 }, { width: 375, height: 553 }, { 
   });
 }
 
-// ---------- v2: Fairway Note's glass (its v39–v54), measured as Fairway Note measures it ----------
+// ---------- v14: the tee-up machine, measured as v2 measured Fairway Note's glass ----------
 
 /**
- * What one screen shows, by the system's measures (Fairway Note's styleInventory): background colours as sRGB bytes
- * (anything see-through listed apart), radii per corner, shadows by shape, type sizes of text, controls filled with
- * solid lime, and glows. An element wholly under an open modal dialog and not in it is covered, so it is not counted.
+ * What one screen shows, by the system's measures: background colours as sRGB bytes (anything see-through listed apart),
+ * the machine's own grounds resolved from its tokens, radii per corner, shadows by shape, type sizes of text, keys whose
+ * face is off their kind, and glows (a text shadow, or a shadow with no offset and a blur) off the display, with the
+ * display's own counted. An element wholly under an open modal dialog and not in it is covered, so it is not counted.
  */
 function styleInventory() {
   const canvas = document.createElement('canvas');
@@ -393,24 +394,41 @@ function styleInventory() {
     ctx.fillRect(0, 0, 1, 1);
     return [...ctx.getImageData(0, 0, 1, 1).data];
   };
+  const rgb = ([r, g, b]: number[]) => `rgb(${r} ${g} ${b})`;
   const probe = document.createElement('i');
-  probe.style.background = 'var(--lime)';
   document.body.append(probe);
-  const limeKey = bytes(getComputedStyle(probe).backgroundColor).join(' ');
+  const token = (name: string) => {
+    probe.style.backgroundColor = `var(--${name})`;
+    return rgb(bytes(getComputedStyle(probe).backgroundColor));
+  };
+  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-down', 'pale', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
+  const led = token('led');
+  const orange = [token('orange-top'), token('orange')];
+  const pale = [token('pale-top'), token('pale')];
   probe.remove();
+  const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
   const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
   const cover = modal?.getBoundingClientRect();
   const seen = { background: new Map<string, string[]>(), radius: new Map<string, string[]>(), shadow: new Map<string, string[]>(), fontSize: new Map<string, string[]>() };
   const add = (m: Map<string, string[]>, k: string, d: string) => m.set(k, [...(m.get(k) ?? []), d]);
   const desc = (el: Element) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : '');
-  const limeOn: string[] = [];
-  const glows: string[] = [];
-  for (const control of document.querySelectorAll('button, a[href], [role="tab"], label')) {
+  // A key's face: its own colour, or where it is convex the top of its gradient. Orange is the main action's alone, the
+  // light key 가운데's, and the LED's amber no key's.
+  const faces: string[] = [];
+  for (const control of document.querySelectorAll('button, a[href], [role="tab"]')) {
     const box = control.getBoundingClientRect();
     if (!box.width || !box.height || !(control as HTMLElement).checkVisibility?.()) continue;
-    const parts = [getComputedStyle(control), getComputedStyle(control, '::before'), getComputedStyle(control, '::after')];
-    if (parts.some((s, k) => bytes(s.backgroundColor).join(' ') === limeKey && (k === 0 || parseFloat(s.width) * parseFloat(s.height) >= (box.width * box.height) / 2))) limeOn.push(desc(control));
+    if (modal && !modal.contains(control)) continue;
+    const cs = getComputedStyle(control);
+    const solid = bytes(cs.backgroundColor);
+    const stop = firstStop(cs.backgroundImage);
+    const face = solid[3] > 0 ? rgb(solid) : stop ? rgb(bytes(stop)) : '';
+    if (face === led) faces.push(`${desc(control)} in the LED's amber`);
+    if (orange.includes(face) && !control.classList.contains('primary')) faces.push(`${desc(control)} in orange`);
+    if (pale.includes(face) && control.id !== 'dir-center') faces.push(`${desc(control)} as the light key`);
   }
+  const glows: string[] = [];
+  let lit = 0;
   for (const el of document.querySelectorAll('body *')) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
@@ -427,6 +445,10 @@ function styleInventory() {
     for (const corner of [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]) {
       if (corner !== '0px') add(seen.radius, corner, d);
     }
+    if (cs.textShadow !== 'none') {
+      if (el.closest('.lcd, .hero')) lit++;
+      else glows.push(d);
+    }
     if (cs.boxShadow !== 'none') {
       const shape = cs.boxShadow.replace(/(rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/g, 'c');
       add(seen.shadow, shape, d);
@@ -434,13 +456,12 @@ function styleInventory() {
     }
   }
   const list = (m: Map<string, string[]>) => [...m.entries()].map(([v, l]) => `${v} (${[...new Set(l)].slice(0, 3).join(' ')})`);
-  return { background: list(seen.background), radius: list(seen.radius), shadow: list(seen.shadow), fontSize: list(seen.fontSize), limeOn: [...new Set(limeOn)], glows: [...new Set(glows)] };
+  return { background: list(seen.background), radius: list(seen.radius), shadow: list(seen.shadow), fontSize: list(seen.fontSize), grounds, faces: [...new Set(faces)], glows: [...new Set(glows)], lit };
 }
 
 /**
- * Every visible word's contrast on what is really under it: the painted range (the lightest spot under the word, read
- * from the canvas in 4px blocks, as the glass's blur would soften it), then each see-through layer above it (the veil,
- * a panel's glass, a sheet's backdrop and glass, a control's tint), then the word's own colour. Text shadows are left
+ * Every visible word's contrast on what is really under it: the page's body, then each layer above it (a plate, a key's
+ * face at its lightest, the display, a sheet's backdrop and the sheet), then the word's own colour. Text shadows are left
  * out, so the check is stricter than the screen. Disabled controls are exempt (WCAG 1.4.3).
  */
 function contrastFaults() {
@@ -462,47 +483,8 @@ function contrastFaults() {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const ground = document.getElementById('ground') as HTMLCanvasElement;
-  const g = ground.getContext('2d')!;
-  // The distance boards' canvas, where it shows (a session's 연습), is laid over the range as the screen lays it.
-  const marks = document.getElementById('marks') as HTMLCanvasElement | null;
-  const m = marks?.checkVisibility() && marks.width === ground.width ? marks.getContext('2d')! : null;
-  const sx = ground.width / innerWidth;
-  const sy = ground.height / innerHeight;
-  const lightest = (r: DOMRect): number[] => {
-    const x = Math.max(0, Math.floor(r.left * sx));
-    const y = Math.max(0, Math.floor(r.top * sy));
-    const w = Math.max(1, Math.min(ground.width - x, Math.ceil(r.width * sx)));
-    const h = Math.max(1, Math.min(ground.height - y, Math.ceil(r.height * sy)));
-    const data = g.getImageData(x, y, w, h).data;
-    if (m) {
-      const top = m.getImageData(x, y, w, h).data;
-      for (let i = 0; i < data.length; i += 4) {
-        const a = top[i + 3] / 255;
-        for (let k = 0; k < 3; k++) data[i + k] = top[i + k] * a + data[i + k] * (1 - a);
-      }
-    }
-    const step = Math.max(1, Math.round(4 * sx));
-    let best = [0, 0, 0, 1];
-    let bestL = -1;
-    for (let by = 0; by < h; by += step) {
-      for (let bx = 0; bx < w; bx += step) {
-        const sum = [0, 0, 0];
-        let n = 0;
-        for (let yy = by; yy < Math.min(h, by + step); yy++) {
-          for (let xx = bx; xx < Math.min(w, bx + step); xx++) {
-            const i = (yy * w + xx) * 4;
-            sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; n++;
-          }
-        }
-        const avg = [sum[0] / n, sum[1] / n, sum[2] / n, 1];
-        const l = lum(avg);
-        if (l > bestL) { bestL = l; best = avg; }
-      }
-    }
-    return best;
-  };
   const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
+  const page = rgba(getComputedStyle(document.body).backgroundColor);
   const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
   const faults: string[] = [];
   for (const el of document.querySelectorAll('body *')) {
@@ -523,7 +505,7 @@ function contrastFaults() {
         break;
       }
     }
-    let under = lightest(r);
+    let under = page;
     for (const layer of layers.reverse()) under = over(layer, under);
     const cs = getComputedStyle(el);
     const ink = over(rgba(cs.color), under);
@@ -588,24 +570,19 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['메뉴', (page) => page.getByRole('button', { name: '메뉴' }).click()],
 ];
 
-/** Fairway Note v39–v46's glass: map glass (64%, 70% pressed), the sheets' glass (82%), and white tints of at most 24%. */
-const isGlass = (bg: string) => {
-  const m = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(bg);
-  if (!m) return false;
-  const [r, g, b, a] = m.slice(1).map(Number);
-  const near = (x: number, y: number) => Math.abs(x - y) <= 1;
-  return (near(r, 10) && near(g, 24) && near(b, 16) && (a === 0.64 || a === 0.7)) || (near(r, 13) && near(g, 28) && near(b, 20) && a === 0.82) || (r === 255 && g === 255 && b === 255 && a <= 0.24);
-};
-/** A shadow's layers: the glass drop, the 1px edges (lime or the panels' white hairline, inset or out), the ring's glow. */
-const SHADOW_LAYER = /^c (0px 6px 16px 0px|0px 0px 0px 1px( inset)?|0px 0px 10px 0px)$/;
+/**
+ * A shadow's layers on the machine: a key's lip, its soft shade and its top light (a raised plate's too), a key pressed
+ * in, a plate's bed, the display's window and rim, the drop under what floats, and a 1px edge.
+ */
+const SHADOW_LAYER = /^c (0px 2px 0px 0px|0px 3px 6px 0px|0px 1px 0px 0px inset|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 for (const [width, height] of [[390, 844], [375, 553]] as const) {
-  test.describe(`Fairway Note's system on a ${width}×${height} phone (v2)`, () => {
+  test.describe(`the tee-up machine on a ${width}×${height} phone (v14)`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor: 2 });
 
-    test('every screen keeps to six opaque grounds and glass, four radii, the glass shadows, five type sizes, no lime slab and one glow', async ({ page }) => {
+    test('every screen keeps to the machine: its grounds, four radii, its shadows and five type sizes, each key faced by what it does, and light only on the display', async ({ page }) => {
       const over: string[] = [];
       for (const [name, go] of DESIGN_SCREENS) {
         await go(page);
@@ -614,25 +591,24 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
         const limit = (what: string, values: string[], max: number) => {
           if (values.length > max) over.push(`${name}: ${values.length} ${what} (≤ ${max}): ${values.join(' | ')}`);
         };
-        limit('opaque backgrounds', found.background.filter((b) => !b.includes(' / ')), 6);
-        const odd = found.background.filter((b) => b.includes(' / ')).map((b) => b.replace(/ \(.*$/, '')).filter((b) => !isGlass(b));
-        if (odd.length) over.push(`${name}: see-through but not glass: ${odd.join(' | ')}`);
+        // Nothing see-through and no colour of its own: every ground is one of the machine's.
+        const off = found.background.filter((b) => !found.grounds.includes(b.replace(/ \(.*$/, '')));
+        if (off.length) over.push(`${name}: grounds off the machine: ${off.join(' | ')}`);
         limit('radii', found.radius, 4);
         const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['999px', '16px', '12px', '8px'].includes(r));
         if (radii.length) over.push(`${name}: radii off the scale: ${radii.join(' | ')}`);
-        limit('shadows', found.shadow, 5);
         const layers = found.shadow.map((s) => s.replace(/ \(.*$/, '')).flatMap((s) => s.split(/, (?=c )/)).filter((l) => !SHADOW_LAYER.test(l));
-        if (layers.length) over.push(`${name}: shadow layers off the system: ${layers.join(' | ')}`);
+        if (layers.length) over.push(`${name}: shadow layers off the machine: ${layers.join(' | ')}`);
         limit('type sizes', found.fontSize, 5);
-        if (found.limeOn.length) over.push(`${name}: lime slabs: ${found.limeOn.join(' ')}`);
-        // The ring's glow is the one glow: it shows on 연습, and through a short sheet's backdrop it still does.
-        const glowOk = name === '연습 중' ? JSON.stringify(found.glows) === '["div#ring.ring"]' : found.glows.every((g) => g === 'div#ring.ring');
-        if (!glowOk) over.push(`${name}: glows ${JSON.stringify(found.glows)}, only the ring's allowed`);
+        if (found.faces.length) over.push(`${name}: keys faced off their kind: ${found.faces.join(' | ')}`);
+        if (found.glows.length) over.push(`${name}: glows off the display: ${found.glows.join(' ')}`);
+        // While a session's 연습 shows the display, it glows.
+        if (name === '연습 중' && found.lit === 0) over.push(`${name}: the display does not glow`);
       }
       expect(over).toEqual([]);
     });
 
-    test('every word on every screen reads at 4.5:1, large words at 3:1, on the painted range and the glass over it', async ({ page }) => {
+    test('every word on every screen reads at 4.5:1, large words at 3:1, on what is under it', async ({ page }) => {
       const faults: string[] = [];
       for (const [name, go] of DESIGN_SCREENS) {
         await go(page);
@@ -657,129 +633,84 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
   });
 }
 
-test('paints the range under every screen: a canvas the size of the screen, turf with grain and stripes, dark enough for white words', async ({ page }) => {
+test('draws nothing under the screens: no canvas, the page is the machine\'s body (v14)', async ({ page }) => {
   await page.goto('/');
-  const ground = page.locator('#ground');
-  await expect(ground).toHaveAttribute('aria-hidden', 'true');
-  await expect.poll(() => ground.evaluate((c: HTMLCanvasElement) => c.dataset.painted)).toBe('true');
-  const painted = await ground.evaluate((c: HTMLCanvasElement) => {
-    const r = c.getBoundingClientRect();
-    const g = c.getContext('2d')!;
-    const lum = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-    let light = 0;
-    for (let y = 0; y < 24; y++) {
-      for (let x = 0; x < 24; x++) light += lum(g.getImageData(Math.floor(((x + 0.5) / 24) * c.width), Math.floor(((y + 0.5) / 24) * c.height), 1, 1).data, 0) / 255;
-    }
-    // Grain and mottling: a 64px patch in the middle is no flat fill.
-    const patch = g.getImageData(Math.floor(c.width / 2 - 32 * (c.width / r.width)), Math.floor(c.height / 2), Math.round(64 * (c.width / r.width)), Math.round(64 * (c.width / r.width))).data;
-    let sum = 0;
-    let squares = 0;
-    for (let i = 0; i < patch.length; i += 4) { const l = lum(patch, i); sum += l; squares += l * l; }
-    const n = patch.length / 4;
-    // Stripes across the range: down the middle, 4px rows averaged into bands, the light and dark bands a few levels apart.
-    const column = g.getImageData(Math.floor(c.width * 0.3), Math.floor(c.height * 0.3), Math.round(40 * (c.width / r.width)), Math.floor(c.height * 0.5)).data;
-    const rowWidth = Math.round(40 * (c.width / r.width));
-    const rows: number[] = [];
-    for (let y = 0; y < column.length / 4 / rowWidth; y++) {
-      let s = 0;
-      for (let x = 0; x < rowWidth; x++) s += lum(column, (y * rowWidth + x) * 4);
-      rows.push(s / rowWidth);
-    }
-    // Under the bar, where its words stand on the painting with nothing between: 8px rows across the bar's height.
-    const bar = document.querySelector('.top')!.getBoundingClientRect();
-    const under = g.getImageData(0, 0, c.width, Math.round(bar.bottom * (c.width / r.width))).data;
-    let barLight = 0;
-    for (let i = 0; i < under.length; i += 4) barLight += lum(under, i) / 255;
-    return {
-      left: r.left, top: r.top, width: r.width - innerWidth, height: r.height - innerHeight, fixed: getComputedStyle(c).position, pixels: c.width / r.width,
-      mean: light / 576, barMean: barLight / (under.length / 4), grain: Math.sqrt(squares / n - (sum / n) ** 2), bands: Math.max(...rows) - Math.min(...rows),
-    };
+  expect(await page.locator('canvas').count()).toBe(0);
+  const [body, housing] = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.style.backgroundColor = 'var(--housing)';
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [getComputedStyle(document.body).backgroundColor, colour];
   });
-  // The whole screen: no gap at any edge (width and height are the canvas's less the screen's).
-  expect(painted).toMatchObject({ left: 0, top: 0, width: 0, height: 0, fixed: 'fixed' });
-  expect(painted.pixels).toBeGreaterThanOrEqual(1);
-  // v2's ground is texture only (the greens stand on #marks, in the open strip), so it is checked as turf: grain in
-  // a patch (a flat fill gives 0) and stripes down a column (a flat or blank canvas gives 0).
-  expect(painted.grain).toBeGreaterThan(3);
-  expect(painted.bands).toBeGreaterThan(6);
-  // v4's sky lightened the painting as a whole (0.32 against v3's 0.24), so "dark enough for white words" is read where
-  // words stand on it bare: under the bar, the sky's deepest part. Every word on the glass is the contrast test's.
-  expect(painted.barMean).toBeLessThan(0.2);
-  expect(painted.mean).toBeLessThan(0.4);
+  expect(body).toBe(housing);
 });
 
-test('floats the counters and the island off the screen\'s edges, the ring centred on the screen', async ({ page }) => {
+test('sets the machine 16px off the screen\'s sides at the thumb, its display over all three columns, and the views\' keys in a band across the foot', async ({ page }) => {
   await seed(page, DESIGN_SEED());
-  const box = (selector: string) => page.locator(selector).evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, centre: r.left + r.width / 2 }; });
-  const island = await box('.tabbar');
-  expect(island.left).toBeGreaterThanOrEqual(12);
-  expect(island.right).toBeGreaterThanOrEqual(12);
-  expect(island.bottom).toBeGreaterThanOrEqual(8);
+  const box = (selector: string) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom }; });
+  const band = await box('.tabbar');
+  expect(band.left).toBeCloseTo(0, 0);
+  expect(band.right).toBeCloseTo(0, 0);
+  expect(band.bottom).toBeCloseTo(0, 0);
+  expect((await box('#tab-practice')).left).toBeCloseTo(16, 0);
+  expect((await box('#menu-btn')).right).toBeCloseTo(16, 0);
   const dock = await box('#dock');
-  expect(dock.left).toBeGreaterThanOrEqual(12);
-  expect(dock.right).toBeGreaterThanOrEqual(12);
-  const half = await page.evaluate(() => innerWidth / 2);
-  expect(Math.abs((await box('#ring')).centre - half)).toBeLessThanOrEqual(1);
+  expect(dock.left).toBeCloseTo(16, 0);
+  expect(dock.right).toBeCloseTo(16, 0);
+  const lcd = await box('#lcd');
+  expect(lcd.left).toBeCloseTo(24, 0);
+  expect(lcd.right).toBeCloseTo(24, 0);
 });
 
-test('turns every glass solid and puts out the glow when the phone asks for more contrast (Fairway Note v51)', async ({ page }) => {
+test('keys the counter as the ET66 keys its numbers: round and convex, 되돌리기 and +1 circles, 가운데 the light key and +10 the orange one (v14)', async ({ page }) => {
+  await seed(page, DESIGN_SEED());
+  const keys = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    document.body.append(probe);
+    const token = (name: string) => {
+      probe.style.backgroundColor = `var(--${name})`;
+      return getComputedStyle(probe).backgroundColor;
+    };
+    const tops = { key: token('key-top'), pale: token('pale-top'), orange: token('orange-top') };
+    probe.remove();
+    const look = (id: string) => {
+      const el = document.getElementById(id)!;
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { radius: cs.borderTopLeftRadius, convex: cs.backgroundImage.startsWith('radial-gradient('), top: /rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0], width: r.width, height: r.height };
+    };
+    return { tops, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
+  });
+  for (const [id, key] of Object.entries(keys.keys)) {
+    expect(key.radius, id).toBe('999px');
+    expect(key.convex, id).toBe(true);
+    const want = id === 'dir-center' ? keys.tops.pale : id === 'add-10' ? keys.tops.orange : keys.tops.key;
+    expect(key.top, id).toBe(want);
+  }
+  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(keys.keys[id].width - keys.keys[id].height), `${id} is round`).toBeLessThanOrEqual(0.5);
+});
+
+test('puts out the glow and the unlit segments, and sets the second words at full strength, when the phone asks for more contrast', async ({ page }) => {
   await page.emulateMedia({ contrast: 'more' });
   await seed(page, DESIGN_SEED());
   const looks = await page.evaluate(() => {
-    const of = (selector: string) => {
-      const cs = getComputedStyle(document.querySelector(selector)!);
-      return { image: cs.backgroundImage, colour: cs.backgroundColor, blur: cs.backdropFilter || cs.getPropertyValue('-webkit-backdrop-filter'), shadow: cs.boxShadow };
+    const cs = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+    return {
+      name: cs('.club-btn').textShadow, unit: cs('.count-btn .unit').textShadow, lit: cs('.led .on').filter,
+      unlit: cs('.led .off').fill, window: cs('.lcd').backgroundColor,
+      day: cs('.day').color, led: cs('.club-btn').color,
+      soft: cs('.dir .txt').color, label: cs('body').color,
     };
-    return { card: of('#blocks'), dock: of('#dock'), island: of('.tabbar'), pill: of('.today'), ring: of('#ring') };
   });
-  for (const part of [looks.card, looks.dock, looks.island]) {
-    expect(part.image).toMatch(/^linear-gradient\(rgb\(\d+, \d+, \d+\), rgb\(\d+, \d+, \d+\)\)$/);
-    expect(part.blur).toBe('none');
-  }
-  expect(looks.pill.colour).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
-  expect(looks.pill.blur).toBe('none');
-  // No layer with offsets of 0 and a blur: the lime edge and the drop stay, the glow is gone.
-  expect(looks.ring.shadow).not.toMatch(/\) 0px 0px [1-9]\d*px/);
+  expect(looks.name).toBe('none');
+  expect(looks.unit).toBe('none');
+  expect(looks.lit).toBe('none');
+  expect(looks.unlit).toBe(looks.window);
+  expect(looks.day).toBe(looks.led);
+  expect(looks.soft).toBe(looks.label);
 });
-
-test('shows the distance boards only where the range lies open: a session\'s 연습, not under the veil, and none half under a card', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  const marks = page.locator('#marks');
-  await expect(page.locator('#app')).toHaveClass(/veiled/);
-  await expect(marks).toBeHidden();
-  await seed(page, DESIGN_SEED());
-  await expect(page.locator('#app')).not.toHaveClass(/veiled/);
-  await expect(marks).toBeVisible();
-  // The boards painted: where a pixel is opaque, it lies wholly above the day's pill and under the top bar.
-  const boards = () => marks.evaluate((c: HTMLCanvasElement) => {
-    const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-    const scale = c.width / innerWidth;
-    let solid = 0;
-    let top = Infinity;
-    let bottom = -Infinity;
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] !== 255) continue;
-      solid++;
-      const y = Math.floor((i - 3) / 4 / c.width) / scale;
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-    return { width: c.width / scale, solid, top, bottom, bar: document.querySelector('.top')!.getBoundingClientRect().bottom, pill: document.querySelector('.today')!.getBoundingClientRect().top };
-  });
-  await expect.poll(async () => (await boards()).solid).toBeGreaterThan(0);
-  const tall = await boards();
-  expect(tall.top).toBeGreaterThan(tall.bar);
-  expect(tall.bottom).toBeLessThan(tall.pill);
-  // A short phone leaves no open strip worth a board: none is painted to peek between the pill and a card.
-  await page.setViewportSize({ width: 375, height: 553 });
-  await expect.poll(async () => { const b = await boards(); return b.width === 375 && b.solid === 0; }).toBe(true);
-  await tab(page, '지난 연습').click();
-  await expect(page.locator('#app')).toHaveClass(/veiled/);
-  await expect(marks).toBeHidden();
-});
-
-// ---------- v3: notes while practising, what was felt and what to fix ----------
 
 test('keeps what was felt and what to fix while practising, with the club and the time, into the past session and the journal copy', async ({ page }) => {
   await start(page, '7번 아이언');
@@ -858,22 +789,7 @@ test('reads sessions an earlier version kept under the v1 keys, and leaves those
   expect(await page.evaluate(() => [localStorage.getItem('range-note:session:v1') !== null, localStorage.getItem('range-note:history:v1') !== null])).toEqual([true, true]);
 });
 
-test('puts the targets aside while a session\'s view is scrolled, and back at the top', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const seeded = DESIGN_SEED();
-  const session = seeded[SESSION] as { blocks: unknown[] };
-  // Enough clubs that 연습 scrolls under the dock.
-  session.blocks = ['dr', '3w', '5w', 'ut', '4i', '5i', '6i', '7i'].map((club) => ({ club, balls: 10, left: 0, center: 0, right: 0, fat: 0, top: 0, shank: 0 }));
-  await seed(page, seeded);
-  const opacity = () => page.locator('#marks').evaluate((c) => getComputedStyle(c).opacity);
-  await expect.poll(opacity).toBe('1');
-  await page.locator('#views').evaluate((el) => el.scrollTo(0, 200));
-  await expect.poll(opacity).toBe('0');
-  await page.locator('#views').evaluate((el) => el.scrollTo(0, 0));
-  await expect.poll(opacity).toBe('1');
-});
-
-// ---------- v4: mishits, the view from the bay, and alignment as numbers ----------
+// ---------- v4: mishits, and alignment as numbers ----------
 
 test('counts a mishit as a ball and what went wrong with it, into the block, through 되돌리기 and into the journal copy', async ({ page }) => {
   await start(page, '7번 아이언');
@@ -894,30 +810,8 @@ test('counts a mishit as a ball and what went wrong with it, into the block, thr
   expect((await stored(page, HISTORY))[0].blocks).toEqual([{ club: '7i', balls: 12, left: 0, center: 0, right: 0, fat: 2, top: 0, shank: 0 }]);
 });
 
-test('paints the view from the bay: sky above the horizon, field below it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await seed(page, DESIGN_SEED());
-  await expect.poll(() => page.locator('#ground').evaluate((c: HTMLCanvasElement) => c.dataset.painted)).toBe('true');
-  const [sky, field] = await page.locator('#ground').evaluate((c: HTMLCanvasElement) => {
-    const g = c.getContext('2d')!;
-    const k = c.width / innerWidth;
-    // The mean of a 9px square, so a cloud's edge or a blade of grass does not decide it.
-    const mean = (x: number, y: number) => {
-      const d = g.getImageData(Math.round((x - 4) * k), Math.round((y - 4) * k), Math.round(9 * k), Math.round(9 * k)).data;
-      const sum = [0, 0, 0];
-      for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; }
-      return sum.map((v) => v / (d.length / 4));
-    };
-    return [mean(innerWidth * 0.2, 72), mean(innerWidth / 2, innerHeight * 0.6)];
-  });
-  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[1] + 8);
-  expect(sky[2], 'the sky is blue').toBeGreaterThan(sky[0] + 20);
-  expect(field[1], 'the field is green').toBeGreaterThan(field[2] + 8);
-  expect(field[1], 'the field is green').toBeGreaterThan(field[0] + 8);
-});
-
 for (const [width, height] of [[390, 844], [360, 640]] as const) {
-  test(`lines things up on a ${width}×${height} phone: one 16px edge, text 16px inside it, the dock on three columns, the bar centred`, async ({ page }) => {
+  test(`lines things up on a ${width}×${height} phone: one 16px edge, text 16px inside it, the keys on three columns under the display, the bar centred`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await seed(page, DESIGN_SEED());
     const box = (selector: string) => page.locator(selector).first().evaluate((el) => {
@@ -928,19 +822,19 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
 
     // Every panel on the one 16px edge, both sides.
-    for (const selector of ['.today', '#goal-now', '#cue-now', '.note-add', '#blocks', '.notes', '#dock', '.tabbar']) {
+    for (const selector of ['#goal-now', '#cue-now', '.note-add', '#blocks', '.notes', '#dock']) {
       const b = await box(selector);
       near(b.l, 16, `${selector} left`);
       near(b.r, width - 16, `${selector} right`);
     }
     // The words in the panels 16px inside that edge.
     for (const selector of ['#goal-now .goal-head svg', '#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
-    // The dock on three columns: every row's edges on the same three lines.
+    // The keys on three columns, the display over all three: every row's edges on the same three lines.
     const one = await box('#dir-left');
     const two = await box('#dir-center');
     const three = await box('#dir-right');
     for (const [selector, from, to] of [
-      ['#club-btn', one, two], ['#count-btn', three, three], ['#miss-fat', one, one], ['#miss-top', two, two], ['#miss-shank', three, three],
+      ['#lcd', one, three], ['#miss-fat', one, one], ['#miss-top', two, two], ['#miss-shank', three, three],
       ['#undo-btn', one, null], ['#add-1', null, one], ['#add-10', two, three],
     ] as const) {
       const b = await box(selector);
@@ -949,9 +843,9 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     }
     // The words and their icons on one middle line in the buttons.
     for (const id of ['dir-left', 'dir-center', 'dir-right']) near((await box(`#${id} svg`)).m, (await box(`#${id} span`)).m, `#${id} icon middle`);
-    // The bar: its title centred on the screen, 홈's drawing and 마치기 on the panels' edge.
+    // The bar: its title centred on the screen, 홈's key and 마치기 on the panels' edge.
     near((await box('.heading')).c, width / 2, 'title centre');
-    near((await box('#home-link svg')).l, 16, '홈 drawing left');
+    near((await box('#home-link')).l, 16, '홈 key left');
     near((await box('#finish-btn')).r, width - 16, '마치기 right');
 
     // A sheet: its title, its field and its × on the sheet's 16px edges.
@@ -962,10 +856,10 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     near((await box('#note-sheet [data-close] svg')).r, sheet.r - 16, 'sheet × right');
     await page.keyboard.press('Escape');
 
-    // The start screen's question and place, and a list's section label, on the same 16px edge as the panels.
+    // The start screen's display and place on the panels' 16px edge, the question's words 16px inside it; a list's section label on the edge.
     await page.evaluate(() => localStorage.removeItem('range-note:session:v2'));
     await page.reload();
-    for (const selector of ['.hero h2', '.hero p', '.place', '#start-clubs']) near((await box(selector)).l, selector === '#start-clubs' ? 32 : 16, `${selector} left`);
+    for (const [selector, left] of [['.hero', 16], ['.hero h2', 32], ['.hero p', 32], ['.place', 16], ['#start-clubs', 32]] as const) near((await box(selector)).l, left, `${selector} left`);
     await tab(page, '지난 연습').click();
     near((await box('#view-history > .label')).l, 16, '지난 연습 label left');
     expect(off).toEqual([]);

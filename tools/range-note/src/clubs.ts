@@ -24,7 +24,12 @@ export const isClub = (value: unknown): value is ClubId => typeof value === 'str
 
 export const clubName = (id: ClubId): string => NAMES.get(id) ?? id;
 
-/** The golf set's drawing for a club (Fairway Note's): a driver's head for the woods and the utility, an iron for the irons and wedges, the blade for the putter. */
-export type ClubGlyph = 'driver' | 'approach' | 'putter';
-const WOODS: readonly string[] = ['dr', '3w', '5w', 'ut'];
-export const clubGlyph = (id: ClubId): ClubGlyph => (id === 'pt' ? 'putter' : WOODS.includes(id) ? 'driver' : 'approach');
+/** A club's own drawing (v14): the driver, the fairway woods, the utility, the irons, the wedges and the putter each by
+ *  its head, face-on as it sits behind the ball (src/icon-set.ts). */
+export type ClubGlyph = 'driver' | 'wood' | 'hybrid' | 'iron' | 'wedge' | 'putter';
+const GLYPHS: Readonly<Record<ClubId, ClubGlyph>> = {
+  dr: 'driver', '3w': 'wood', '5w': 'wood', ut: 'hybrid',
+  '4i': 'iron', '5i': 'iron', '6i': 'iron', '7i': 'iron', '8i': 'iron', '9i': 'iron',
+  pw: 'wedge', aw: 'wedge', sw: 'wedge', pt: 'putter',
+};
+export const clubGlyph = (id: ClubId): ClubGlyph => GLYPHS[id];

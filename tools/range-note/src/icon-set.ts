@@ -29,12 +29,23 @@ export const share = '<path d="M8.5 9.25H7.25a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h9.
 export const copy = '<rect x="8.25" y="8.25" width="12.25" height="12.25" rx="2.25"/><path class="ic-s" d="M8.25 11.75v-1.25a2.25 2.25 0 0 1 2.25-2.25h7.75a2.25 2.25 0 0 1 2.25 2.25v1.25z"/><path d="M5.25 15.75h-.5a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5H14a1.5 1.5 0 0 1 1.5 1.5v.5"/>';
 /** 고치기: a golf pencil (no eraser), its facet and sharpened cone, its lead, and the line it has just written. */
 export const pencil = '<path d="M15.9 3.7 19.3 7.1 8.9 17.5 4.65 18.35 5.5 14.1z"/><path class="ic-d" d="M17.6 5.4 7.2 15.8M5.5 14.1l3.4 3.4"/><path class="ic-s" d="M4.65 18.35 6.14 18.05 4.95 16.86z"/><path d="M10.25 20.25h8.5"/>';
-/** The woods and the utility: a driver's head and its crown. */
-export const driver = '<path d="M17.2 3 14 11.4"/><path d="M13.6 11c-3.7-.6-8.2.7-9 3.7-.7 2.5 1.2 4.4 4.7 4.6 3.5.2 6.4-1 7-3.1.4-1.6-.7-3.8-2.7-5.2z"/><path class="ic-d" d="M6.6 14.6c2.2-1.5 5.6-1.9 8.1-.9"/>';
-/** The irons and the wedges: an iron, its grooves. */
-export const approach = '<path d="M16.8 3 15.4 10.4"/><path d="M14.6 9.9l1.8.6c.6 3.2.4 6.4-.6 8.4-.8 1.6-3.5 2.1-8.2 1.6-1.9-.2-2.7-1.6-2-2.9l1-2c.4-.8 1.3-1.2 2.2-1 2.7.5 4.5-.4 5.8-4.7z"/><path class="ic-d" d="M8 16.75h6.75M8.5 18.6h6"/>';
-/** 퍼터: the blade, its face insert. */
-export const putter = '<path d="M15.4 3 13.8 15.4"/><rect x="4.5" y="15.4" width="14.5" height="4.6" rx="1.8"/><path class="ic-d" d="M7 17.7h9.5"/>';
+
+/* ---------- The clubs (v14): each head as it sits behind the ball, face-on, solid, its grooves and lines cut into it,
+   on its shaft at the club's lie. Sharper than Fairway Note's three (a driver for every wood, an iron for every wedge):
+   a head of its own for each kind. On the display they show as the LED's pictures. ---------- */
+
+/** 드라이버: the deep head, its crown line. */
+export const driver = '<path d="M5.8 14.4 13.4 2.6"/><path class="ic-s" fill-rule="evenodd" d="M3.6 19.2C3.6 16.4 5.6 13.9 9.2 13.1C12.6 12.3 17.4 12.5 19.3 14.6C20.6 16 20.5 18.6 19 19.9C18.2 20.6 17 20.9 15.6 20.9H5.4C4.4 20.9 3.6 20.2 3.6 19.2ZM6.2 16.1C9.6 14.6 15.2 14.4 18.9 15.9C15.2 15.1 9.6 15.3 6.2 16.9Z"/>';
+/** 우드: a shallower head, its crown line. */
+export const wood = '<path d="M6.2 16.2 14.2 3"/><path class="ic-s" fill-rule="evenodd" d="M4 19.6C4 17.6 5.8 15.7 9 15.2C12.4 14.7 17 14.8 18.9 16.3C20.1 17.2 20 19.2 18.8 20.2C18.1 20.8 17 21 15.8 21H5.4C4.6 21 4 20.4 4 19.6ZM6.4 17.9C9.8 16.7 14.9 16.6 18.4 17.6C14.9 17.2 9.8 17.4 6.4 18.6Z"/>';
+/** 유틸리티: a small hollow head with an iron's face, two grooves. */
+export const hybrid = '<path d="M7 15.9 14.6 3.2"/><path class="ic-s" fill-rule="evenodd" d="M5 19.4C5 17.4 6.8 15.6 9.6 15.2C12.6 14.8 16.2 15.2 17.6 16.6C18.5 17.5 18.4 19.3 17.4 20.2C16.8 20.7 15.9 20.9 15 20.9H6.4C5.6 20.9 5 20.3 5 19.4ZM8.2 18H15.8V18.7H8.2ZM8.6 19.4H15.4V20.1H8.6Z"/>';
+/** 아이언: the blade, its hosel, the top line rising to the toe, three grooves. */
+export const iron = '<path d="M8.65 14 15.3 2.8"/><path class="ic-s" fill-rule="evenodd" d="M4.9 19.6 5.8 16.9 7.9 13.6 9.4 14.4 8.8 16.4 17.6 13.9C19.3 13.6 20.3 15.2 20 17.4C19.7 19.6 18.4 20.9 16.4 20.9H6.2C5.4 20.9 4.9 20.4 4.9 19.6ZM10.6 16.6H17.8V17.3H10.6ZM9.6 18H18.4V18.7H9.6ZM9.2 19.4H17.6V20.1H9.2Z"/>';
+/** 웨지: the blade with its toe high for the loft, four grooves. */
+export const wedge = '<path d="M8.75 13.8 15.4 2.6"/><path class="ic-s" fill-rule="evenodd" d="M5.2 19.8 6 17 8 13.4 9.5 14.2 9 16.2 16.8 12.6C19 11.9 20.4 13.6 20.2 16.4C20 19.2 18.6 20.9 16.2 20.9H6.4C5.7 20.9 5.2 20.4 5.2 19.8ZM11 15.5H17.6V16.1H11ZM10 16.9H18.6V17.5H10ZM9.6 18.3H18.8V18.9H9.6ZM9.4 19.7H17.8V20.3H9.4Z"/>';
+/** 퍼터: the blade, its plumber's neck and sight line. */
+export const putter = '<path d="M11.4 16.4V14.6H12.6L14.6 2.6"/><path class="ic-s" fill-rule="evenodd" d="M3.8 17.6C3.8 16.9 4.3 16.4 5 16.4H19C19.7 16.4 20.2 16.9 20.2 17.6V19.7C20.2 20.4 19.7 20.9 19 20.9H5C4.3 20.9 3.8 20.4 3.8 19.7ZM6.2 18.35H17.8V19H6.2Z"/>';
 
 /* ---------- This app's own, in the same family ---------- */
 
@@ -61,7 +72,7 @@ export const trash = '<path d="M4.75 6.75h14.5M9.5 6.75V4.25h5v2.5"/><path d="M6
 
 /** Every drawing by the name index.html's placeholders and the scripts use (`data-icon`). */
 export const SHAPES = {
-  home, history, menu, 'chevron-down': chevronDown, close, plus, undo, share, copy, pencil, driver, approach, putter,
+  home, history, menu, 'chevron-down': chevronDown, close, plus, undo, share, copy, pencil, driver, wood, hybrid, iron, wedge, putter,
   tee, cue, routine, flag, tempo, left, right, center, pin, trash,
 } as const;
 

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!-- Range Note's app icon: a ball on a tee, its flight, and the range's target. Drawn for this app. -->
-  <rect id="ground" width="1024" height="1024" fill="#17301f"/>
+  <rect id="ground" width="1024" height="1024" fill="#2b2e33"/>
   <g id="mark" transform="translate(0 0)">
-    <circle cx="640" cy="400" r="232" fill="none" stroke="#b3cb4c" stroke-width="44"/>
-    <circle cx="640" cy="400" r="122" fill="none" stroke="#b3cb4c" stroke-width="40"/>
-    <circle cx="640" cy="400" r="42" fill="#b3cb4c"/>
+    <circle cx="640" cy="400" r="232" fill="none" stroke="#ffb733" stroke-width="44"/>
+    <circle cx="640" cy="400" r="122" fill="none" stroke="#ffb733" stroke-width="40"/>
+    <circle cx="640" cy="400" r="42" fill="#ffb733"/>
     <path d="M318 668C352 520 448 432 560 412" fill="none" stroke="#fbfcf8" stroke-width="30" stroke-linecap="round" stroke-dasharray="0 62"/>
     <circle cx="300" cy="760" r="80" fill="#fbfcf8"/>
     <path d="M258 852h84l-26 30v58h-32v-58z" fill="#fbfcf8"/>
