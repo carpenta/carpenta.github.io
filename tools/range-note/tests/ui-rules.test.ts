@@ -12,8 +12,10 @@ const declared = (property: string) => rules(css)
   .filter(({ selector }) => selector !== ':root')
   .flatMap(({ selector, body }) => [...body.matchAll(new RegExp(`(?:^|;)\\s*(${property})\\s*:\\s*([^;]+)`, 'g'))].map((m) => ({ selector, property: m[1], value: m[2].trim().replace(/\s*!important$/, '') })));
 const root = rules(css).filter(({ selector }) => selector === ':root').map(({ body }) => body).join(';');
-/** The machine's grounds: the body, its plates, a key pressed in, a field, the display, the tape, and the bars. */
-const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-top', 'key', 'key-down', 'pale-top', 'pale', 'orange-top', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
+/** The machine's grounds: the body, its plates, the metal keys, a plate pressed in, a field, the display, the tape, the bars. */
+const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun-hi', 'gun', 'gun-lo', 'silver-hi', 'silver', 'silver-lo', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
+/** The sheen and grain laid over every key's face, under its label (v17). */
+const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before';
 
 describe('the stylesheet', () => {
   it('takes every colour, shade and filter from the palette block', () => {
@@ -38,7 +40,8 @@ describe('the stylesheet', () => {
   it('rounds with four radii: the keys fully, stadiums when wide and circles when square, and nothing else that is not square', () => {
     expect(css).toMatch(/--r-round: 999px; --r-ctl: 12px; --r-card: 16px; --r-tile: 8px;/);
     const corner = /^(var\(--r-(round|ctl|card|tile)\)|0)$/;
-    expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
+    // The grain over a key's face takes the key's own corners (v17); every other corner is a token.
+    expect(declared('border-radius').filter(({ selector, value }) => !(selector === GRAIN && value === 'inherit') && !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
     const size = (body: string, prop: string) => new RegExp(`(?:^|;)\\s*${prop}: ([^;]+)`).exec(body)?.[1].trim();
     const round = rules(css).filter(({ body }) => /border-radius: var\(--r-round\)/.test(body));
     expect(round.length).toBeGreaterThan(0);
@@ -54,17 +57,19 @@ describe('the stylesheet', () => {
     expect(root).toMatch(/--window-rim: 0 0 0 1px var\(--lip\);/);
   });
 
-  it('stands on opaque grounds: no blur, nothing see-through but the sheets\' backdrop, and the keys convex, lit above the middle', () => {
+  it('stands on opaque grounds: no blur, nothing see-through but the sheets\' backdrop, and the keys metal, gunmetal or silver, a grain over each', () => {
     expect(declared('(?:-webkit-)?backdrop-filter')).toEqual([]);
     for (const name of GROUNDS) expect(root, name).toMatch(new RegExp(`--${name}: #[0-9a-f]{6};`));
-    for (const face of ['key', 'pale', 'orange']) expect(root, face).toContain(`--${face}-face: radial-gradient(120% 100% at 50% 15%, var(--${face}-top), var(--${face}));`);
-    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|key-face|pale-face|orange-face)\\)|transparent|none)$`);
+    // Metal (v17): lit at the top, a band where the face turns from the light, a lighter foot.
+    for (const metal of ['gun', 'silver']) expect(root, metal).toContain(`--${metal}-face: linear-gradient(180deg, var(--${metal}-hi) 0%, var(--${metal}) 48%, var(--${metal}-lo) 52%, var(--${metal}) 100%);`);
+    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|gun-face|silver-face|gun-down|silver-down|metal-grain)\\)|transparent|none)$`);
     expect(declared('background(?:-color)?').filter(({ value }) => !ground.test(value)).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
     expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--backdrop)').map(({ selector }) => selector)).toEqual(['dialog.sheet::backdrop']);
+    expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--metal-grain)').map(({ selector }) => selector)).toEqual([GRAIN]);
   });
 
-  it('casts shadows from the machine\'s tokens only: a key\'s lip and light, pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
-    const layer = /^var\(--(key-lip|key-soft|key-light|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
+  it('casts shadows from the machine\'s tokens only: a metal key\'s bevel, its seat and pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
+    const layer = /^var\(--(metal-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
   });
 
@@ -80,10 +85,10 @@ describe('the stylesheet', () => {
     expect(css).not.toMatch(/--lime\b|--action\b|--glass\b/);
   });
 
-  it('faces a screen\'s main action in orange and 가운데 in the light key, and no other key (Teenage Engineering\'s mapped colours, v14)', () => {
-    const faced = (name: string) => declared('background(?:-color)?').filter(({ value }) => new RegExp(`^var\\(--${name}(-face)?\\)$`).test(value)).map(({ selector }) => selector);
-    expect(faced('orange')).toEqual(['.btn.primary', '.btn.primary:active:not(:disabled)']);
-    expect(faced('pale')).toEqual(['#dir-center', '#dir-center:active']);
+  it('faces a screen\'s main action and what is chosen in silver, and no other key; 가운데\'s target dot the one red (v17)', () => {
+    const faced = (name: string) => declared('background(?:-color)?').filter(({ value }) => new RegExp(`^var\\(--${name}(-face|-down)?\\)$`).test(value)).map(({ selector }) => selector);
+    expect(faced('silver')).toEqual(['.btn.primary', '.btn.primary:active:not(:disabled)', ".btn[aria-pressed='true']", ".club[aria-pressed='true']", ".tab[aria-selected='true'], .bar-menu[aria-expanded='true']"]);
+    expect(declared('fill').filter(({ value }) => value === 'var(--red-dot)').map(({ selector }) => selector)).toEqual(['#dir-center svg .ic-s']);
   });
 
   it('turns the light down when the phone asks for more contrast: no glow, the unlit segments gone, every second word at full strength', () => {

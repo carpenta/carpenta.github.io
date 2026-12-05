@@ -401,10 +401,10 @@ function styleInventory() {
     probe.style.backgroundColor = `var(--${name})`;
     return rgb(bytes(getComputedStyle(probe).backgroundColor));
   };
-  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-down', 'pale', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
+  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
   const led = token('led');
-  const orange = [token('orange-top'), token('orange')];
-  const pale = [token('pale-top'), token('pale')];
+  const silver = [token('silver-hi'), token('silver'), token('silver-lo')];
+
   probe.remove();
   const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
   const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
@@ -412,8 +412,8 @@ function styleInventory() {
   const seen = { background: new Map<string, string[]>(), radius: new Map<string, string[]>(), shadow: new Map<string, string[]>(), fontSize: new Map<string, string[]>() };
   const add = (m: Map<string, string[]>, k: string, d: string) => m.set(k, [...(m.get(k) ?? []), d]);
   const desc = (el: Element) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : '');
-  // A key's face: its own colour, or where it is convex the top of its gradient. Orange is the main action's alone, the
-  // light key 가운데's, and the LED's amber no key's.
+  // A key's face: its own colour, or the top of its metal's gradient. Silver is a screen's main action's and what is
+  // chosen's alone (v17), and the LED's amber no key's.
   const faces: string[] = [];
   for (const control of document.querySelectorAll('button, a[href], [role="tab"]')) {
     const box = control.getBoundingClientRect();
@@ -424,8 +424,9 @@ function styleInventory() {
     const stop = firstStop(cs.backgroundImage);
     const face = solid[3] > 0 ? rgb(solid) : stop ? rgb(bytes(stop)) : '';
     if (face === led) faces.push(`${desc(control)} in the LED's amber`);
-    if (orange.includes(face) && !control.classList.contains('primary')) faces.push(`${desc(control)} in orange`);
-    if (pale.includes(face) && control.id !== 'dir-center') faces.push(`${desc(control)} as the light key`);
+    const chosen = control.classList.contains('primary') || ['aria-pressed', 'aria-selected', 'aria-expanded'].some((name) => control.getAttribute(name) === 'true');
+    if (silver.includes(face) && !chosen) faces.push(`${desc(control)} in silver, neither the main action nor chosen`);
+
   }
   const glows: string[] = [];
   let lit = 0;
@@ -571,10 +572,10 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
 ];
 
 /**
- * A shadow's layers on the machine: a key's lip, its soft shade and its top light (a raised plate's too), a key pressed
- * in, a plate's bed, the display's window and rim, the drop under what floats, and a 1px edge.
+ * A shadow's layers on the machine: a metal key's bevel (light on its top edge, shade on its foot), the gap it sits in
+ * and its shade, a key or a plate pressed in, a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
  */
-const SHADOW_LAYER = /^c (0px 2px 0px 0px|0px 3px 6px 0px|0px 1px 0px 0px inset|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
+const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px -1px 0px 0px inset|0px 2px 3px 0px|0px 2px 5px 0px inset|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -664,32 +665,34 @@ test('sets the machine 16px off the screen\'s sides at the thumb, its display ov
   expect(lcd.right).toBeCloseTo(24, 0);
 });
 
-test('keys the counter as the ET66 keys its numbers: round and convex, 되돌리기 and +1 circles, 가운데 the light key and +10 the orange one (v14)', async ({ page }) => {
+test('keys the counter in metal (v17): round gunmetal keys with a grain, 되돌리기 and +1 circles, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
-  const keys = await page.evaluate(() => {
+  const found = await page.evaluate(() => {
     const probe = document.createElement('i');
     document.body.append(probe);
     const token = (name: string) => {
       probe.style.backgroundColor = `var(--${name})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const tops = { key: token('key-top'), pale: token('pale-top'), orange: token('orange-top') };
+    const tops = { gun: token('gun-hi'), silver: token('silver-hi'), red: token('red-dot') };
     probe.remove();
     const look = (id: string) => {
       const el = document.getElementById(id)!;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return { radius: cs.borderTopLeftRadius, convex: cs.backgroundImage.startsWith('radial-gradient('), top: /rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0], width: r.width, height: r.height };
+      return { radius: cs.borderTopLeftRadius, metal: cs.backgroundImage.startsWith('linear-gradient('), top: /rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0], grain: getComputedStyle(el, '::before').backgroundImage !== 'none', width: r.width, height: r.height };
     };
-    return { tops, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
+    const dot = getComputedStyle(document.querySelector('#dir-center svg .ic-s')!).fill;
+    return { tops, dot, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
   });
-  for (const [id, key] of Object.entries(keys.keys)) {
+  for (const [id, key] of Object.entries(found.keys)) {
     expect(key.radius, id).toBe('999px');
-    expect(key.convex, id).toBe(true);
-    const want = id === 'dir-center' ? keys.tops.pale : id === 'add-10' ? keys.tops.orange : keys.tops.key;
-    expect(key.top, id).toBe(want);
+    expect(key.metal, id).toBe(true);
+    expect(key.grain, id).toBe(true);
+    expect(key.top, id).toBe(id === 'add-10' ? found.tops.silver : found.tops.gun);
   }
-  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(keys.keys[id].width - keys.keys[id].height), `${id} is round`).toBeLessThanOrEqual(0.5);
+  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(found.keys[id].width - found.keys[id].height), `${id} is round`).toBeLessThanOrEqual(0.5);
+  expect(found.dot).toBe(found.tops.red);
 });
 
 test('puts out the glow and the unlit segments, and sets the second words at full strength, when the phone asks for more contrast', async ({ page }) => {
