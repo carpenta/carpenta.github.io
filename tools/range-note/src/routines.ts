@@ -73,6 +73,26 @@ export const ROUTINES: readonly Routine[] = [
     notes: { feel: '예: 스팟에 페이스를 먼저 맞추니 곧게 출발', fix: '예: 출발은 곧은데 끝에서 오른쪽으로 휨' },
   },
   {
+    // Sequence (v15): the lower body first and the arms after, through what coaches give for it (sources in
+    // docs/DESIGN.md). Feet together first (Pete Cowen: a 7-iron, ten balls), so the arms keep time with the turn; a step
+    // onto the lead foot at the top (Pádraig Harrington's step drill); the weight to the lead foot and the right elbow in
+    // as the downswing starts (Harvey Penick's magic move); the hips first on the driver (Ben Hogan); and a practice swing
+    // before each ball last. Only the first step's ten balls come from a source; the rest are this app's. The order is
+    // felt and written, never judged: a player whose hips run too fast wants the opposite (Butch Harmon stopped Tiger
+    // Woods at the top). Each step's note asks what moved first and what the ball did.
+    id: 'sequence-80',
+    title: '시퀀스 80구',
+    summary: '발을 모으고 스텝으로, 하체부터 내려오는 순서 느끼기',
+    steps: [
+      { club: '7i', balls: 10, focus: '발 모으고 풀스윙, 넘어지지 않게' },
+      { club: '8i', balls: 15, focus: '발 모아 백스윙, 탑에서 왼발 딛고 치기' },
+      { club: '7i', balls: 15, focus: '전환에 왼발로 체중, 오른팔꿈치는 옆구리로' },
+      { club: 'dr', balls: 20, focus: '탑에서 골반 먼저, 어깨는 따라오게' },
+      { club: '7i', balls: 20, focus: '빈스윙 한 번, 같은 순서로 공 하나' },
+    ],
+    notes: { feel: '예: 왼발을 딛고 내려오니 공이 먼저 맞음', fix: '예: 드라이버에서 어깨가 먼저 돎, 그 공들이 뒤땅' },
+  },
+  {
     id: 'short-70',
     title: '숏게임 70구',
     summary: '웨지 거리 맞추기 위주, 아이언은 리듬만',

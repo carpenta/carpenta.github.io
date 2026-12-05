@@ -70,6 +70,23 @@ describe('practice routines (v5)', () => {
     expect(direction.notes?.feel).toContain('출발');
     expect(direction.notes?.fix).toContain('휨');
   });
+
+  it('make the sequence one feel the lower body lead: feet together first, a step at the top, the weight to the lead foot with the elbow in, the hips first on the driver, a practice swing before each ball last', () => {
+    const sequence = findRoutine('sequence-80')!;
+    const focus = sequence.steps.map((s) => s.focus);
+    // Pete Cowen's drill as he gives it: a 7-iron, ten balls, the feet together.
+    expect(sequence.steps[0]).toMatchObject({ club: '7i', balls: 10 });
+    expect(focus[0]).toContain('발 모으고');
+    const step = focus.findIndex((f) => f.includes('왼발 딛고'));
+    const shift = focus.findIndex((f) => f.includes('왼발로 체중'));
+    expect(step).toBeGreaterThan(0);
+    expect(shift).toBeGreaterThan(step);
+    expect(sequence.steps.find((s) => s.club === 'dr')?.focus).toContain('골반 먼저');
+    expect(focus.at(-1)).toContain('빈스윙');
+    // The note asks what moved first and what the ball did; the app judges neither.
+    expect(sequence.notes?.feel).toContain('왼발');
+    expect(sequence.notes?.fix).toContain('어깨가 먼저');
+  });
 });
 
 describe('routines made on the phone (v8)', () => {
