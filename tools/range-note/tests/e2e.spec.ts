@@ -401,7 +401,7 @@ function styleInventory() {
     probe.style.backgroundColor = `var(--${name})`;
     return rgb(bytes(getComputedStyle(probe).backgroundColor));
   };
-  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
+  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'lid', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
   const led = token('led');
   const silver = [token('silver'), token('silver-down')];
 
@@ -573,9 +573,9 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
 
 /**
  * A shadow's layers on the machine: a metal key's cut edge (an even 1px ring, no top-lit bevel), the gap it sits in
- * and its foot, a key or a plate pressed in, a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
+ * and its foot, a key or a plate pressed in, the lid's lip and its shade up the page (v20), a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
  */
-const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
+const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px|0px -1px 0px 0px|0px -12px 28px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -634,12 +634,12 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
   });
 }
 
-test('draws nothing under the screens: no canvas, the page is the machine\'s body (v14)', async ({ page }) => {
+test('draws nothing under the screens: no canvas, the page the machine\'s darker ground under the lid (v14, v20)', async ({ page }) => {
   await page.goto('/');
   expect(await page.locator('canvas').count()).toBe(0);
   const [body, housing] = await page.evaluate(() => {
     const probe = document.createElement('i');
-    probe.style.backgroundColor = 'var(--housing)';
+    probe.style.backgroundColor = 'var(--housing-deep)';
     document.body.append(probe);
     const colour = getComputedStyle(probe).backgroundColor;
     probe.remove();
@@ -648,21 +648,31 @@ test('draws nothing under the screens: no canvas, the page is the machine\'s bod
   expect(body).toBe(housing);
 });
 
-test('sets the machine 16px off the screen\'s sides at the thumb, its display over all three columns, and the views\' keys in a band across the foot', async ({ page }) => {
+test('lays the machine over the page\'s foot as a lid (v20): across the screen, its display and keys on the views\' 16px edge, the views\' keys on it, its top corners round, and before a session the views\' keys its top', async ({ page }) => {
   await seed(page, DESIGN_SEED());
-  const box = (selector: string) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom }; });
+  const box = (selector: string) => page.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, corner: cs.borderTopLeftRadius, foot: cs.borderBottomLeftRadius }; });
+  const over = (selector: string) => page.evaluate((s) => document.getElementById('views')!.getBoundingClientRect().bottom - document.querySelector(s)!.getBoundingClientRect().top, selector);
   const band = await box('.tabbar');
   expect(band.left).toBeCloseTo(0, 0);
   expect(band.right).toBeCloseTo(0, 0);
   expect(band.bottom).toBeCloseTo(0, 0);
   expect((await box('#tab-practice')).left).toBeCloseTo(16, 0);
   expect((await box('#menu-btn')).right).toBeCloseTo(16, 0);
-  const dock = await box('#dock');
-  expect(dock.left).toBeCloseTo(16, 0);
-  expect(dock.right).toBeCloseTo(16, 0);
+  const lid = await box('#dock');
+  expect(lid.left).toBeCloseTo(0, 0);
+  expect(lid.right).toBeCloseTo(0, 0);
+  expect(lid.corner).toBe('14px');
+  expect(lid.foot).toBe('0px');
   const lcd = await box('#lcd');
-  expect(lcd.left).toBeCloseTo(24, 0);
-  expect(lcd.right).toBeCloseTo(24, 0);
+  expect(lcd.left).toBeCloseTo(16, 0);
+  expect(lcd.right).toBeCloseTo(16, 0);
+  // It lies 20px over the page's foot; the page runs on under it.
+  expect(await over('#dock')).toBeCloseTo(20, 0);
+  // On another view there is no machine, and the views' keys are the lid's top.
+  await page.locator('#tab-history').click();
+  await expect(page.locator('#dock')).toBeHidden();
+  expect((await box('.tabbar')).corner).toBe('14px');
+  expect(await over('.tabbar')).toBeCloseTo(20, 0);
 });
 
 test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
@@ -829,11 +839,15 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
 
     // Every panel on the one 16px edge, both sides.
-    for (const selector of ['#goal-now', '#cue-now', '.note-add', '#blocks', '.notes', '#dock']) {
+    for (const selector of ['#goal-now', '#cue-now', '.note-add', '#blocks', '.notes', '#lcd']) {
       const b = await box(selector);
       near(b.l, 16, `${selector} left`);
       near(b.r, width - 16, `${selector} right`);
     }
+    // The machine's lid runs across the screen (v20); its display stands on the same 16px edge.
+    const lid = await box('#dock');
+    near(lid.l, 0, 'the lid left');
+    near(lid.r, width, 'the lid right');
     // The words in the panels 16px inside that edge.
     for (const selector of ['#goal-now .goal-head svg', '#cue-now .cue-head svg', '#blocks .b-club', '.notes .label', '.notes .note-kind']) near((await box(selector)).l, 32, `${selector} inset`);
     // The keys on three columns, the display over all three: every row's edges on the same three lines.

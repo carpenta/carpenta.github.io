@@ -1,16 +1,17 @@
 /* Range Note v14: the tee-up machine at a 인도어 연습장 bay (the user's pick of three concepts, 2026-12-05). Until v13 the
    app wore Fairway Note's glass over a painted range, and the two apps looked alike. Now the page is the machine's
-   graphite body and plates are set into it. The controls are metal keys with 6px corners that press in (v17): gunmetal, and silver for a screen's main action and what is chosen. The one light is
+   graphite body and plates are set into it, and the machine lies over the page's foot as a lid (v20). The controls are metal keys with 6px corners that press in (v17): gunmetal, and silver for a screen's main action and what is chosen. The one light is
    the display's amber LED, which counts the balls in seven-segment digits (src/led.ts). Nothing is see-through or
    blurred. Four radii, the machine's shadows only, five type sizes and three weights, every value from the tokens below
    (tests/ui-rules.test.ts); measured as v2 learned to (skills/screen-cleanup-by-measurement). */
 :root {
   color-scheme: dark;
   /* ---------- Palette. Every colour comes from this block. ---------- */
-  --housing: #2b2e33;       /* the machine's body: the page and the sheets */
-  --housing-deep: #222428;  /* the band the views' keys stand in */
+  --housing: #2b2e33;       /* the machine's body: the sheets that rise over the page */
+  --housing-deep: #222428;  /* the page under the lid (v20), a step darker than the machine */
   --plate: #33373d;         /* a plate set into the body: cards, the keypad's bed, a list in a sheet */
   --plate-up: #3a3e45;      /* a plate standing out of the body: the strips, a picker's rows, the toast */
+  --lid: #33373d;           /* the lid over the page's foot (v20): the display, the keys and the views' keys on it */
   --gun: #3a3d43;           /* a gunmetal key's face (dark anodised aluminium), */
   --gun-down: #2e3136;      /* and pressed in */
   --silver: #c8cbd0;        /* a silver key's face: a screen's main action, and what is chosen, */
@@ -50,6 +51,9 @@
   --drop: 0 8px 24px rgb(0 0 0 / .4);
   --led-edge: inset 0 0 0 1px var(--led);
   --tape-edge: inset 0 0 0 1px var(--tape-ink);
+  --lid-edge: inset 0 1px 0 rgb(255 255 255 / .14);         /* the lid's lit top edge (v20), */
+  --lid-lip: 0 -1px 0 rgb(0 0 0 / .6);                      /* the dark line where it lies over the page, */
+  --lid-drop: 0 -12px 28px rgb(0 0 0 / .6);                 /* and its shade up the page */
   --led-glow: 0 0 10px rgb(255 183 51 / .45);
   --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));
   /* ---------- Key faces (v17): flat metal and a fine brushed grain laid over it (the keys' ::before), fine lines across
@@ -69,6 +73,7 @@
   --gap: 12px;
   --bar: 56px;        /* the top bar */
   --tap: 48px;        /* every control's height */
+  --lid-overlap: 20px; /* how far the lid lies over the page's foot (v20) */
   --icon-btn: 44px;
   --island: 52px;     /* the views' keys */
   --digit-h: 56px;    /* one LED digit, drawn 44 wide by 72 high */
@@ -79,11 +84,11 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; background: var(--housing); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; background: var(--housing-deep); }
 body {
   margin: 0;
   height: 100%;
-  background: var(--housing);
+  background: var(--housing-deep);
   color: var(--label);
   font-family: var(--font);
   font-size: var(--t-m);
@@ -150,7 +155,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .heading p { font-size: var(--t-s); line-height: 1.3; color: var(--label-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #finish-btn { grid-column: 3; justify-self: end; }
 
-.views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The page scrolls on under the lid; the room at its foot lets its last row come out from under it (v20). */
+.views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--lid-overlap); }
 .view {
   display: grid;
   gap: var(--gap);
@@ -293,16 +299,22 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .dir .bar .mid { background: var(--data); }
 .dir .txt { font-size: var(--t-s); color: var(--label-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* ---------- The machine (v14): its display over its keys, set into the body at the thumb ---------- */
+/* ---------- The lid (v20): the machine, its display over its keys, and under them the views' keys, one panel across the
+   screen at the thumb, lying over the page's foot. Its top corners round, a lit edge and a dark lip along its top, and
+   its shade up the page, so where the record ends and the machine begins is plain (the user: 상하 화면 구분이 좀
+   애매해서 차라리 분명하게 덮게형태로). The page scrolls on under it. v14 to v19 set the machine into the body as a
+   plate 16px off the sides, and the views' keys in a darker band under it. ---------- */
 .dock {
   flex: none;
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 8px;
-  margin: 0 max(var(--m), env(safe-area-inset-right)) 10px max(var(--m), env(safe-area-inset-left));
-  padding: 8px;   /* the keys' 6px corners concentric with the bed's 14px (v4's rule, v17's radii) */
-  border-radius: var(--r-card);
-  background: var(--plate);
-  box-shadow: var(--bed);
+  margin-top: calc(-1 * var(--lid-overlap));
+  padding: 14px max(var(--m), env(safe-area-inset-right)) 8px max(var(--m), env(safe-area-inset-left));
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--lid);
+  box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop);
 }
 /* Every row of keys on the same three columns (v4): +10 spans two, 되돌리기 and +1 share the first. */
 .dock .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -359,16 +371,19 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 /* +10, the key tapped most: the largest, its figure lit, findable in the sun without looking (v2's critique). */
 .dock .adds #add-10 { grid-column: span 2; font-size: var(--t-2xl); }
 
-/* ---------- The views' keys: a band across the foot, the chosen view's key pressed in with its label lit ---------- */
+/* ---------- The views' keys: on the lid, under the machine (v20), the chosen view's key in silver ---------- */
 .tabbar {
   flex: none;
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   gap: 8px;
   padding: 8px max(var(--m), env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
-  background: var(--housing-deep);
-  box-shadow: var(--plate-light);
+  background: var(--lid);
 }
+/* With no machine over them (before a session, and on the other views), the views' keys are the lid's top. */
+.dock[hidden] + .tabbar { margin-top: calc(-1 * var(--lid-overlap)); padding-top: 14px; border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop); }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tab, .bar-menu {
   display: flex;
@@ -623,7 +638,6 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 @media (max-height: 699px) {
   :root { --island: 48px; --digit-h: 40px; --digit-w: 24px; }
   .tabbar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
-  .dock { margin-bottom: 8px; }
   .lcd { grid-template-areas: 'club count' 'day count'; padding: 0 12px 6px; }
   .count-btn { justify-self: end; }
   .split { display: none; }
