@@ -129,7 +129,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
-/* ---------- The top bar: 홈 as a square key, the session in the middle, 마치기 on the right ---------- */
+/* ---------- The top bar: the session in the middle, 마치기 on the right as a square stop key (v21; the 홈 key that stood
+   on the left went into 메뉴 at the user's word) ---------- */
 .top {
   flex: none;
   display: grid;
@@ -137,29 +138,17 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   align-items: center;
   gap: 4px;
   min-height: calc(var(--bar) + env(safe-area-inset-top));
-  /* 16px each side, so the title is centred on the screen and the two keys stand on the panels' 16px edge. */
+  /* 16px each side, so the title is centred on the screen and 마치기 stands on the panels' 16px edge. */
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   color: var(--label);
 }
-.home-link {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-btn);
-  height: var(--icon-btn);
-  border-radius: var(--r-key);
-  color: var(--label);
-  background: var(--gun);
-  box-shadow: var(--metal-edge), var(--metal-seat);
-}
-.home-link:active { background: var(--gun-down); box-shadow: var(--metal-pressed); }
 .heading { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; text-align: center; }
 .heading-text { min-width: 0; }
 .mark { flex: none; width: 22px; height: 22px; }
 .heading h1 { font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading p { font-size: var(--t-s); line-height: 1.3; color: var(--label-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #finish-btn { grid-column: 3; justify-self: end; }
+.btn.finish { width: var(--icon-btn); min-height: var(--icon-btn); padding: 0; }
 
 /* The page scrolls on under the lid; the room at its foot lets its last row come out from under it (v20). */
 .views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--lid-overlap); }
@@ -200,8 +189,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .btn.danger:active:not(:disabled) { background: var(--plate-up); box-shadow: none; transform: none; }
 .btn.danger::before { content: none; }
 /* Every key's face under its label (v17): a fine brushed grain, as on anodised aluminium, the silver keys' lighter; no sheen. */
-.btn, .club, .tab, .bar-menu, .home-link { position: relative; isolation: isolate; }
-.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--metal-grain); pointer-events: none; }
+.btn, .club, .tab, .bar-menu { position: relative; isolation: isolate; }
+.btn::before, .club::before, .tab::before, .bar-menu::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--metal-grain); pointer-events: none; }
 .btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before { background: var(--silver-grain); }
 .btn.map, .btn.small { min-height: 40px; padding: 0 12px; font-size: var(--t-m); }
 .icon-btn {

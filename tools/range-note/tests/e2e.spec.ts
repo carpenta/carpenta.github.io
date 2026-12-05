@@ -70,11 +70,14 @@ async function typeCount(page: Page, value: string) {
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
 const tab = (page: Page, name: '연습' | '지난 연습' | '스윙 큐') => page.getByRole('tab', { name, exact: true });
 
-test('opens on the start screen with nothing saved, writes nothing, and links back to the site', async ({ page }) => {
+test('opens on the start screen with nothing saved, writes nothing, and links back to the site from 메뉴 (v21)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#title')).toHaveText('Range Note');
   await expect(page.locator('#start-clubs button')).toHaveCount(14);
   await expect(page.locator('#dock')).toBeHidden();
+  // No 홈 key on the top bar since v21; the way back to the site is in 메뉴, at every width (AGENTS.md).
+  await expect(page.locator('.top a')).toHaveCount(0);
+  await page.locator('#menu-btn').click();
   await expect(page.locator('#home-link')).toBeVisible();
   await expect(page.locator('#home-link')).toHaveAttribute('href', '../../');
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('range-note:')))).toEqual([]);
@@ -707,6 +710,18 @@ test('rings a key that has the keyboard\'s focus in silver, not the LED\'s amber
   expect(ring!.colour).toBe(silver);
 });
 
+test('opens a sheet with the sheet itself in focus and no ring on its ✕ (v21)', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#menu-btn').click();
+  const sheet = page.locator('#menu-sheet');
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('menu-sheet');
+  const close = sheet.getByRole('button', { name: '닫기' });
+  expect(await close.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+  // A key the keyboard reaches is ringed in silver (the test above). Tab is left out here: WebKit's Tab, as Safari's by
+  // default, does not move to a sheet's buttons at all, so it would test the engine rather than the app.
+});
+
 test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
   const found = await page.evaluate(() => {
@@ -896,9 +911,9 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     }
     // The words and their icons on one middle line in the buttons.
     for (const id of ['dir-left', 'dir-center', 'dir-right']) near((await box(`#${id} svg`)).m, (await box(`#${id} span`)).m, `#${id} icon middle`);
-    // The bar: its title centred on the screen, 홈's key and 마치기 on the panels' edge.
+    // The bar: its title centred on the screen, 마치기's stop key on the panels' edge, square (v21; 홈 went into 메뉴).
     near((await box('.heading')).c, width / 2, 'title centre');
-    near((await box('#home-link')).l, 16, '홈 key left');
+    expect(await page.locator('#finish-btn').evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), el.querySelector('svg')?.getAttribute('data-icon')]; })).toEqual([44, 44, 'stop']);
     near((await box('#finish-btn')).r, width - 16, '마치기 right');
 
     // A sheet: its title, its field and its × on the sheet's 16px edges.

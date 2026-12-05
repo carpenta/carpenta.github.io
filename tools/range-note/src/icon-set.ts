@@ -21,6 +21,8 @@ export const chevronDown = '<path d="M6 9.5l6 6 6-6"/>';
 /** 닫기. */
 export const close = '<path d="M17.5 6.5l-11 11M6.5 6.5l11 11"/>';
 export const plus = '<path d="M12 5v14M5 12h14"/>';
+/** 마치기 (v21): a machine's stop key, a solid square with softened corners. */
+export const stop = '<rect class="ic-s" x="6.5" y="6.5" width="11" height="11" rx="1.5"/>';
 /** 되돌리기: an arrow turning back. */
 export const undo = '<path d="M9.75 5.75 6.25 9.25l3.5 3.5"/><path d="M6.25 9.25h7a4.5 4.5 0 0 1 0 9H8"/>';
 /** 공유: out of a box (the phone's share sheet). */
@@ -72,7 +74,7 @@ export const trash = '<path d="M4.75 6.75h14.5M9.5 6.75V4.25h5v2.5"/><path d="M6
 
 /** Every drawing by the name index.html's placeholders and the scripts use (`data-icon`). */
 export const SHAPES = {
-  home, history, menu, 'chevron-down': chevronDown, close, plus, undo, share, copy, pencil, driver, wood, hybrid, iron, wedge, putter,
+  home, history, menu, 'chevron-down': chevronDown, close, plus, stop, undo, share, copy, pencil, driver, wood, hybrid, iron, wedge, putter,
   tee, cue, routine, flag, tempo, left, right, center, pin, trash,
 } as const;
 

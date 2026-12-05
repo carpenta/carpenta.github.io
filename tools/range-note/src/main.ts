@@ -126,7 +126,12 @@ function toast(text: string): void {
 
 function openSheet(id: string): HTMLDialogElement {
   const dialog = $<HTMLDialogElement>(id);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    // The sheet itself takes focus as it opens, not its ✕, which wore a ring before anything was typed (v21, the user:
+    // "close 버튼의 흰색 테두리 없애줘"). Tab still reaches the ✕, ringed; a screen reader starts at the sheet's title.
+    dialog.focus();
+  }
   return dialog;
 }
 

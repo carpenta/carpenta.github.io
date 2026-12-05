@@ -15,7 +15,7 @@ const root = rules(css).filter(({ selector }) => selector === ':root').map(({ bo
 /** The machine's grounds: the body, the page under the lid and the lid (v20), its plates, the metal keys and pressed in, a plate pressed in, a field, the display, the tape, the bars. */
 const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'lid', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
 /** The fine grain laid over every key's face, under its label (v17), and the lighter grain on the silver keys. */
-const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before';
+const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before';
 const SILVER_GRAIN = ".btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before";
 /** The lid's top strip (v21): the model name cut into it, the power lamp, and the lamp lit while a session runs. */
 const STRIP = '.dock::before, .dock[hidden] + .tabbar::before';
@@ -49,7 +49,7 @@ describe('the stylesheet', () => {
     // The grain over a key's face takes the key's own corners; every other corner is a token.
     expect(declared('border-radius').filter(({ selector, value }) => !(selector === GRAIN && value === 'inherit') && !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
     // The keys, and the icon keys' ground when pressed, take a key's corners.
-    expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', LAMP, '.tab, .bar-menu']);
+    expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.btn', '.icon-btn', '.club', LAMP, '.tab, .bar-menu']);
     // The lid (v20): its top corners a plate's, its foot square on the screen's edge.
     expect(rules(css).find(({ selector }) => selector === '.dock')?.body).toMatch(/border-radius: var\(--r-card\) var\(--r-card\) 0 0;/);
   });
@@ -221,6 +221,21 @@ describe('the page', () => {
       expect(attrs).toMatch(/data-size="(pill|ctl|nav|card|home)"/);
       expect(Object.keys(SHAPES)).toContain(/data-icon="([\w-]+)"/.exec(attrs)?.[1]);
     }
+  });
+
+  it('keeps the way back to the site in 메뉴, and 마치기 a stop key named for screen readers, with no 홈 key on the top bar (v21)', () => {
+    const top = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+    expect(top).not.toMatch(/<a\b/);
+    expect(top).toMatch(/<button class="btn finish" id="finish-btn" type="button" aria-haspopup="dialog" aria-label="연습 마치기" hidden><svg data-icon="stop" data-size="ctl"><\/svg><\/button>/);
+    const menu = /<dialog class="sheet menu-sheet"[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? '';
+    expect(menu).toMatch(/<a class="btn" id="home-link" href="\.\.\/\.\.\/">/);
+  });
+
+  it('lets a sheet take focus itself as it opens, so no ring sits on its ✕ until the keyboard reaches it (v21)', () => {
+    const sheets = [...html.matchAll(/<dialog\b[^>]*>/g)].map((m) => m[0]);
+    expect(sheets.length).toBeGreaterThan(10);
+    for (const sheet of sheets) expect(sheet).toContain('tabindex="-1"');
+    expect(read('src/main.ts')).toMatch(/dialog\.showModal\(\);[\s\S]{0,400}?dialog\.focus\(\);/);
   });
 
   it('builds elements from nodes in the scripts, never from HTML strings', () => {
