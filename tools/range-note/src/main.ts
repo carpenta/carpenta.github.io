@@ -7,6 +7,7 @@ import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
+import { drawLed, ledText } from './led';
 import { ballsLabel, clock, durationLabel, exportText, goalLabel, goalOutcome, MISS_LABEL, missParts, NOTE_LABEL, roundLine, shortDate, timeLabel } from './journal';
 import { registerOffline } from './offline';
 import {
@@ -250,10 +251,6 @@ function render(): void {
   if (view === 'practice') renderPractice();
   if (view === 'history') renderHistory();
   if (view === 'cues') renderCues();
-  // The range lies open under a session's screen; elsewhere a veil dims it under the words.
-  const open = session !== null && view === 'practice';
-  $('app').classList.toggle('veiled', !open);
-  $('marks').hidden = !open;
   keeper.want(session !== null);
 }
 
@@ -300,8 +297,16 @@ function renderDock(): void {
   }
   setText($('club-name'), clubName(club));
   $('club-btn').setAttribute('aria-label', shot ? `이번 샷 클럽 ${clubName(club)}, 바꾸기` : `지금 클럽 ${clubName(club)}, 바꾸기`);
-  setText($('count'), String(shot ? shot.shot.meters : block.balls));
+  const value = shot ? shot.shot.meters : block.balls;
+  setText($('count'), String(value));
+  drawLed($('count-led'), ledText(value, 3));
   setText($('count-unit'), shot ? 'm' : '구');
+  // The display's top line and how the club's balls went (v14): the day's balls, then left, middle, right and mishits.
+  setText($('total'), String(totals(session.blocks).balls));
+  setText($('split-left'), String(block.left));
+  setText($('split-center'), String(block.center));
+  setText($('split-right'), String(block.right));
+  setText($('split-miss'), String(block.fat + block.top + block.shank));
   $('count-btn').setAttribute('aria-label', shot ? `이번 샷 ${shot.shot.meters}m` : `${clubName(block.club)} ${block.balls}구, 고치기`);
   $('count-btn').setAttribute('aria-disabled', String(shot !== null));
   setText($('add-1'), shot ? '결과 없이' : '+1');
@@ -332,12 +337,8 @@ function renderPractice(): void {
       finishNow.addEventListener('click', openFinish);
       nodes.push(h('section', { class: 'card notice', id: 'stale' }, h('p', {}, `${shortDate(s.date)}에 시작한 연습이 아직 열려 있어요. 마치고 새로 시작하거나 이어서 기록하세요.`), finishNow));
     }
-    // The day in Fairway Note's hole switcher: clubs · (the ring: balls today) · the middle's share, over the range.
+    // The day's balls stand on the display's top line (v14), over the club's count; v2's ring with them is gone.
     const sum = totals(s.blocks);
-    nodes.push(h('section', { class: 'today', 'aria-label': '오늘' },
-      h('p', { class: 'stat-n' }, h('b', {}, String(Math.max(1, played(s).length))), h('span', {}, '클럽')),
-      h('div', { class: 'ring', id: 'ring' }, h('b', { id: 'total', ...(sum.balls >= 1000 ? { class: 'long' } : {}) }, String(sum.balls)), h('span', {}, '오늘 친 공')),
-      h('p', { class: 'stat-n' }, h('b', {}, sum.checked ? `${sum.center}/${sum.checked}` : '—'), h('span', {}, '가운데'))));
     const strip = routineStrip(s);
     if (strip) nodes.push(strip);
     // The virtual nine holes (v10), the round's place and the shot to play.
@@ -375,12 +376,12 @@ function renderPractice(): void {
     const typed = document.getElementById('place-input') as HTMLInputElement | null;
     const place = h('input', { id: 'place-input', type: 'text', maxlength: String(PLACE_MAX), autocomplete: 'off', enterkeyhint: 'done', placeholder: DEFAULT_PLACE });
     place.value = typed ? typed.value : prefs.place;
-    // The question as the screen's title, as Fairway Note asks 어디서 치세요?, the place as a field-chip under it; the
-    // clubs at the foot, under the thumb, since a club tapped starts the session.
+    // The question on the machine's display (v14), the place as a field under it; the clubs at the foot, under the
+    // thumb, since a club tapped starts the session.
     nodes.push(h('div', { class: 'hero' },
       h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'),
-      h('p', {}, '고르면 바로 시작해요 · 기록은 이 폰에만'),
-      h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill'))));
+      h('p', {}, '고르면 바로 시작해요. 기록은 이 폰에만 남아요.')),
+      h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill')));
     const pinned = cueFor(cues, null);
     // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
     const routines = h('button', { class: 'btn routine-open', type: 'button', id: 'routine-open', 'aria-haspopup': 'dialog' }, icon('routine', 'ctl'), h('span', { class: 'name' }, '루틴으로 시작'), h('span', { class: 'meta' }, myRoutines.length ? `내 루틴 ${myRoutines.length}개 · 프리셋 ${ROUTINES.length}개` : `프리셋 ${ROUTINES.length}개`));
@@ -1467,47 +1468,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// ---------- The painted range ----------
-
-const ground = $<HTMLCanvasElement>('ground');
-let painted = { width: 0, height: 0 };
-
-/**
- * Paints the range for this screen, loading the painter on first use so the page shows at once. A screen that only
- * grew shorter (a keyboard, a toolbar) keeps its painting, cropped from the top; a new width or more height repaints.
- */
-async function paintGround(): Promise<void> {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  if (!width || !height || (width === painted.width && height <= painted.height)) return;
-  painted = { width, height };
-  const stale = () => painted.width !== width || painted.height !== height;
-  const { openHeight, paintMarks, paintRange } = await import('./range-paint');
-  if (stale()) return;
-  const ratio = Math.min(2, window.devicePixelRatio || 1);
-  // The open strip on a session's 연습: under the top bar, above the day's pill (the view's 4px and --open). The
-  // horizon crosses it (v4), so the sky shows there; the targets stand in its field.
-  const bar = document.querySelector('.top')!.getBoundingClientRect().bottom;
-  const strip = { top: bar, bottom: bar + 4 + openHeight(height) };
-  paintRange(ground, width, height, ratio, strip);
-  ground.dataset.painted = 'true';
-  // The boards' numbers are in the bundled face: wait for it a moment, else the system's font stands in.
-  await Promise.race([document.fonts.load('800 11px Pretendard'), new Promise((resolve) => window.setTimeout(resolve, 1500))]).catch(() => undefined);
-  if (stale()) return;
-  paintMarks($<HTMLCanvasElement>('marks'), width, height, ratio, strip);
-}
-
-// At rest the targets stand in the open strip; once a session's view scrolls, its cards pass over the strip, so the
-// boards and greens step aside rather than peek between them (v3, with the notes card making 연습 scroll more).
-$('views').addEventListener('scroll', () => document.body.classList.toggle('scrolled', $('views').scrollTop > 4), { passive: true });
-
-let resizeTimer = 0;
-window.addEventListener('resize', () => {
-  window.clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(() => void paintGround(), 150);
-});
-
 readAll();
 render();
-void paintGround();
 registerOffline();

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="인도어 연습장에서 클럽마다 공 수와 방향을 탭으로 세고, 느낌·막힌 것·다음 연습과 스윙 큐를 남겨 골프 일지용 한 줄로 복사하는 연습 노트." />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#142b20" />
+    <meta name="theme-color" content="#2b2e33" />
     <meta name="color-scheme" content="dark" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -19,10 +19,7 @@
     <title>Range Note — 연습장 노트</title>
   </head>
   <body>
-    <!-- The painted range under every screen (src/range-paint.ts), as Fairway Note paints the hole under its own. -->
-    <canvas id="ground" aria-hidden="true"></canvas>
-    <canvas id="marks" aria-hidden="true" hidden></canvas>
-
+    <!-- v14: the tee-up machine at the bay, not a painted range. The page is the machine's body; nothing is drawn under it. -->
     <div class="app" id="app">
       <header class="top">
         <!-- The way back to the site, at every width (AGENTS.md). -->
@@ -44,12 +41,22 @@
         <section class="view" id="view-cues" role="tabpanel" aria-labelledby="tab-cues" hidden></section>
       </main>
 
-      <!-- The counters, at the thumb while a session is open on 연습: a glass card over the range. Every row stands on
-           the same three columns (v4), so each control's edges line up with the ones above and below it. -->
+      <!-- The counters, at the thumb while a session is open on 연습: the tee-up machine (v14), its display over its
+           keys. Every row of keys stands on the same three columns (v4), so each key's edges line up with the ones above
+           and below it; the display spans all three. -->
       <div class="dock" id="dock" hidden>
-        <div class="row now">
-          <button class="btn club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
-          <button class="btn count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="n"><b id="count">0</b><span id="count-unit">구</span></span></button>
+        <!-- The display: the club in hand (a tap changes it) and the day's balls, the club's count in seven-segment
+             digits (src/led.ts; a tap fixes it), and how its balls went. -->
+        <div class="lcd" id="lcd">
+          <button class="club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
+          <p class="day">오늘 <b id="total">0</b>구</p>
+          <button class="count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="led" id="count-led" aria-hidden="true"></span><b class="sr" id="count">0</b><span class="unit" id="count-unit">구</span></button>
+          <dl class="split" id="split" aria-label="지금 클럽의 공">
+            <div><dt>왼쪽</dt><dd id="split-left">0</dd></div>
+            <div><dt>가운데</dt><dd id="split-center">0</dd></div>
+            <div><dt>오른쪽</dt><dd id="split-right">0</dd></div>
+            <div><dt>실수</dt><dd id="split-miss">0</dd></div>
+          </dl>
         </div>
         <div class="row dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
           <button class="btn" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="nav"></svg><span>왼쪽</span></button>
