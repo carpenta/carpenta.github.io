@@ -117,6 +117,8 @@
         <p class="title" id="finish-summary"></p>
         <p class="hint" id="finish-goal" hidden></p>
         <p class="hint" id="finish-round" hidden></p>
+        <!-- A routine read back (v22): a line a step, the step that went best and the one to look at next time. -->
+        <div class="field" id="f-routine-row" hidden><span id="f-routine-title"></span><ol class="step-rows box" id="f-routine"></ol><p class="hint" id="f-routine-best" hidden></p><p class="hint" id="f-routine-work" hidden></p></div>
         <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
         <div class="pair">
           <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
@@ -266,12 +268,19 @@
       <header class="sheet-head"><h2 id="step-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
         <p class="hint" id="step-hint"></p>
+        <p class="hint" id="step-check" hidden></p>
+        <!-- The step read back (v22): its balls in a line and one hint, by its routine and how they went. -->
+        <section class="review" id="step-review" aria-label="이번 단계">
+          <p class="review-line" id="step-review-line"></p>
+          <p class="review-hint" id="step-review-hint"></p>
+        </section>
         <div class="kind" role="group" aria-label="메모 종류">
           <button class="btn" id="step-feel" type="button" aria-pressed="true">느낀 점</button>
           <button class="btn" id="step-fix" type="button" aria-pressed="false">고칠 점</button>
         </div>
         <div class="field"><span id="step-label">이 클럽 메모 (비워 두어도 돼요)</span><textarea id="step-text" rows="3" maxlength="400" aria-labelledby="step-title step-label"></textarea></div>
         <p class="step-next" id="step-next"></p>
+        <p class="hint" id="step-why" hidden></p>
       </div>
       <footer class="sheet-foot">
         <p class="hint error" id="step-error" role="alert" hidden></p>

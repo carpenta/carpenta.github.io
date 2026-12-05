@@ -163,3 +163,32 @@ describe('routines made on the phone (v8)', () => {
     expect(isMyRoutine('basic-100')).toBe(false);
   });
 });
+
+describe('the presets read back (v22)', () => {
+  it('say for every step why it is there and how to tell it went right, and what each reads first', () => {
+    for (const routine of ROUTINES) {
+      expect(['direction', 'contact', 'both'], routine.id).toContain(routine.measure);
+      for (const [i, step] of routine.steps.entries()) {
+        expect(step.why?.length ?? 0, `${routine.id} ${i + 1}`).toBeGreaterThan(0);
+        expect(step.check?.length ?? 0, `${routine.id} ${i + 1}`).toBeGreaterThan(0);
+        expect(step.check!.length, `${routine.id} ${i + 1}: one short line on the strip`).toBeLessThanOrEqual(24);
+      }
+    }
+    // The direction and driver routines read where the balls went; the drills read how they were struck.
+    expect(ROUTINES.map((r) => [r.id, r.measure])).toEqual([
+      ['basic-100', 'both'], ['low-point-80', 'contact'], ['direction-80', 'direction'], ['sequence-80', 'contact'],
+      ['address-70', 'contact'], ['short-70', 'contact'], ['driver-60', 'direction'], ['irons-80', 'contact'],
+    ]);
+  });
+
+  it('use only the placeholders a step\'s end fills, and say a count and ask for the feel rather than judge a ball', () => {
+    for (const routine of ROUTINES) {
+      const review = routine.review ?? {};
+      const lines = [...Object.values(review.miss ?? {}), review.missAny, review.side, review.good, review.few].filter((x): x is string => !!x);
+      for (const line of lines) {
+        for (const key of line.match(/\{\w+\}/g) ?? []) expect(['{n}', '{side}', '{pct}', '{m}', '{k}'], `${routine.id}: ${line}`).toContain(key);
+      }
+      if (review.good) expect(review.good, routine.id).toMatch(/^(실수 \{m\}구|가운데 \{pct\}%): .*느낀 점에 (적어 두세요|남기세요)/);
+    }
+  });
+});

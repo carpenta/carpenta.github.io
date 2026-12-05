@@ -570,7 +570,11 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
   ['스윙 큐', async (page) => { await page.keyboard.press('Escape'); await tab(page, '스윙 큐').click(); }],
+  // The start checks (v22): another set picked on the keys under 스윙 큐's display.
+  ['스윙 큐 세트', (page) => page.locator('#cue-sets button').last().click()],
   ['메뉴', (page) => page.getByRole('button', { name: '메뉴' }).click()],
+  // A free practice's first moments (v22): the start check where a cue would stand, until the first ball.
+  ['시작 점검', async (page) => { await page.keyboard.press('Escape'); await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#start-clubs button').first().click(); }],
 ];
 
 /**
@@ -929,6 +933,13 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     for (const [selector, left] of [['.hero', 16], ['.hero h2', 32], ['.hero p', 32], ['.place', 16], ['#start-clubs', 32]] as const) near((await box(selector)).l, left, `${selector} left`);
     await tab(page, '지난 연습').click();
     near((await box('#view-history > .label')).l, 16, '지난 연습 label left');
+    // The displays on 지난 연습 and 스윙 큐 (v22) across the panels' edges, their words 16px inside, as the start screen's.
+    for (const selector of ['#history-display', '#history-display h2', '#history-last']) near((await box(selector)).l, selector === '#history-display' ? 16 : 32, `${selector} left`);
+    near((await box('#history-display')).r, width - 16, '지난 연습 display right');
+    await tab(page, '스윙 큐').click();
+    for (const [selector, left] of [['#cue-display', 16], ['#cue-display h2', 32], ['#cue-display .steps', 32], ['#cue-sets', 16], ['#cue-keep', 16], ['#cue-add', 16]] as const) near((await box(selector)).l, left, `${selector} left`);
+    for (const selector of ['#cue-display', '#cue-sets', '#cue-keep']) near((await box(selector)).r, width - 16, `${selector} right`);
+    near((await box('#cue-display .tag')).r, width - 32, '스윙 큐 display tag right');
     expect(off).toEqual([]);
   });
 }
@@ -1419,4 +1430,145 @@ test('points out a mishit piling up on the club in hand with what usually causes
   await expect(hint).toContainText('드라이버 탑볼 3/5구');
   await expect(hint).toContainText('숙인 자세 그대로');
   await expect(hint).toContainText('왼손 위로 오면 먼 거예요');
+});
+
+// ---------- v22: each routine read back, what to check as practice starts, and a display atop every view ----------
+
+test('reads a routine back: how to tell each step went right on its strip, its balls and a hint at its end with why the next, and the steps at 마치기 (v22)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /방향성 80구/ }).click();
+  const now = page.locator('#routine-now');
+  await expect(now.locator('.routine-check')).toHaveText('확인 · 발끝 선이 스틱과 나란하면 성공');
+  await expect(now.locator('.routine-check')).toBeVisible();
+  for (const [side, times] of [['center', 4], ['right', 7], ['left', 1]] as const) for (let i = 0; i < times; i++) await check(page, side);
+  for (let i = 0; i < 3; i++) await add1(page);
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-check')).toHaveText('확인 · 발끝 선이 스틱과 나란하면 성공');
+  await expect(step.locator('#step-review')).toHaveAttribute('data-kind', 'side');
+  await expect(step.locator('#step-review-line')).toHaveText('15구 · 가운데 4/12');
+  await expect(step.locator('#step-review-hint')).toHaveText('오른쪽 7구: 원인을 짐작하기보다 다음 공 전에 스틱과 스팟부터 다시 맞추고, 스팟 위로 출발했는지 보세요.');
+  await expect(step.locator('#step-why')).toHaveText('페이스를 먼저 목표에 맞추고 몸은 그다음에 맞춰요.');
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now.locator('.routine-check')).toHaveText('확인 · 선 뒤에도 페이스가 스팟을 보는지');
+  // A short phone keeps the strip to three lines: the check comes again at the step's end.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(now.locator('.routine-check')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let i = 0; i < 6; i++) await check(page, 'center');
+  for (let i = 0; i < 2; i++) await check(page, 'left');
+  for (let i = 0; i < 3; i++) await add1(page);
+  await page.locator('#finish-btn').click();
+  const finish = page.locator('#finish-sheet');
+  await expect(finish.locator('#f-routine-title')).toHaveText('루틴 · 방향성 80구');
+  await expect(finish.locator('#f-routine li')).toHaveText(['1. 피칭 15/15구 · 가운데 4/12', '2. 9번 아이언 11/15구 · 가운데 6/8']);
+  await expect(finish.locator('#f-routine-best')).toHaveText('가운데가 가장 많았던 단계 · 2. 9번 아이언, 가운데 75%');
+  await expect(finish.locator('#f-routine-work')).toHaveText('다음에 볼 단계 · 1. 피칭, 가운데 33%: 스틱이나 클럽을 발끝 앞에, 목표선과 평행하게');
+});
+
+test('reads a mishit pile back at a drill\'s step end in its own words, and sums the drill by its mishits (v22)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /로우포인트 80구/ }).click();
+  await add10(page);
+  for (let i = 0; i < 4; i++) await page.locator('#miss-fat').click();
+  await add1(page);
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-review')).toHaveAttribute('data-kind', 'miss');
+  await expect(step.locator('#step-review-line')).toHaveText('15구 · 뒤땅 4');
+  await expect(step.locator('#step-review-hint')).toHaveText('뒤땅 4구: 최저점이 공 뒤예요. 왼발에 먼저 압력을 싣고 손을 공 앞에 두세요. 수건을 다시 깔아 보세요.');
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await add10(page);
+  await page.locator('#finish-btn').click();
+  const finish = page.locator('#finish-sheet');
+  await expect(finish.locator('#f-routine li')).toHaveText(['1. 피칭 15/15구 · 뒤땅 4', '2. 9번 아이언 10/15구']);
+  await expect(finish.locator('#f-routine-best')).toHaveText('실수가 가장 적었던 단계 · 2. 9번 아이언, 0/10구');
+  await expect(finish.locator('#f-routine-work')).toHaveText('다음에 볼 단계 · 1. 피칭, 실수 4/15구: 9시-3시 펀치, 손을 공 앞에 두고 끊어 치기');
+  // A free practice's finish shows no routine.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.clear());
+  await start(page);
+  await add10(page);
+  await page.locator('#finish-btn').click();
+  await expect(page.locator('#f-routine-row')).toBeHidden();
+});
+
+test('recommends what to check as practice starts from the last session, on 스윙 큐\'s display and the practice screen until the first ball, and keeps a set into 내 큐 (v22)', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, '스윙 큐').click();
+  const display = page.locator('#cue-display');
+  await expect(page.locator('#view-cues > *').first()).toHaveId('cue-display');
+  await expect(display.locator('h2')).toHaveText('셋업 점검');
+  await expect(display.locator('.tag')).toHaveText('오늘 추천');
+  await expect(display.locator('p')).toHaveText('지난 연습 기록이 없어요. 셋업부터 맞추고 시작해요.');
+  await expect(display.locator('.steps li')).toHaveText(['오른손을 늘어뜨려 공과의 거리 맞추기', '빈스윙이 스친 자리에 공 놓기', '엉덩이부터 접고 팔은 툭 늘어뜨리기', '페이스를 스팟에 먼저, 발은 그다음']);
+  // Not on the start screen, where the clubs stand at the foot; on the practice screen before the first ball.
+  await tab(page, '연습').click();
+  await expect(page.locator('#cue-start')).toHaveCount(0);
+  await page.locator('#start-clubs').getByRole('button', { name: '7번 아이언', exact: true }).click();
+  await expect(page.locator('#cue-start .title')).toHaveText('시작 점검 · 셋업 점검');
+  await expect(page.locator('#cue-start .tag')).toHaveText('추천');
+  await add10(page);
+  await expect(page.locator('#cue-start')).toHaveCount(0);
+  for (let i = 0; i < 4; i++) await page.locator('#miss-fat').click();
+  await page.locator('#finish-btn').click();
+  await page.getByRole('button', { name: '저장하고 마치기' }).click();
+  // Saving opens the past session's sheet over 지난 연습 (v3); put it away.
+  await page.keyboard.press('Escape');
+  await tab(page, '스윙 큐').click();
+  await expect(display.locator('h2')).toHaveText('정타 점검');
+  await expect(display.locator('p')).toHaveText('지난 연습 7번 아이언 뒤땅 4/14구: 최저점부터 보고 시작해요.');
+  // The sets on keys under the display, the one shown pressed and the recommended one marked.
+  const keys = page.locator('#cue-sets');
+  await expect(keys.getByRole('button')).toHaveCount(6);
+  await expect(keys.getByRole('button', { name: /정타 점검/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(keys.getByRole('button', { name: /정타 점검/ })).toContainText('추천');
+  await keys.getByRole('button', { name: /드라이버 점검/ }).click();
+  await expect(display.locator('h2')).toHaveText('드라이버 점검');
+  await expect(display.locator('.tag')).toHaveText('드라이버');
+  await expect(display.locator('p')).toContainText('김수현');
+  await expect(keys.getByRole('button', { name: /드라이버 점검/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(keys.getByRole('button', { name: /드라이버 점검/ })).toBeFocused();
+  // Kept once into 내 큐, a club's set unpinned; the first common one pinned, standing on the practice screen as a cue.
+  await page.locator('#cue-keep').click();
+  await expect(page.locator('#cue-list > li')).toHaveCount(1);
+  await expect(page.locator('#cue-list .title')).toHaveText('드라이버 점검');
+  await expect(page.locator('#cue-keep')).toBeDisabled();
+  await expect(page.locator('#cue-keep')).toHaveText('내 큐에 있어요');
+  await keys.getByRole('button', { name: /몸 상태/ }).click();
+  await expect(page.locator('#cue-keep')).toBeEnabled();
+  await page.locator('#cue-keep').click();
+  expect(await stored(page, CUES)).toEqual([
+    expect.objectContaining({ title: '몸 상태', club: '', pinned: true, steps: ['균형: 피니시에서 3초 서 있기', '템포: 템포 소리 3:1에 빈스윙 두 번', '긴장: 그립과 어깨 힘 빼기'] }),
+    expect.objectContaining({ title: '드라이버 점검', club: 'dr', pinned: false }),
+  ]);
+  await tab(page, '연습').click();
+  await expect(page.locator('#cue-now .title')).toHaveText('몸 상태');
+  // A routine brings its own first step, so no start check stands over it.
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /숏게임 70구/ }).click();
+  await expect(page.locator('#cue-start')).toHaveCount(0);
+});
+
+test('opens 지난 연습 on a display as the start screen does: the month\'s figures and the last practice in the LED\'s light (v22)', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, '지난 연습').click();
+  await expect(page.locator('#view-history > *').first()).toHaveId('history-display');
+  await expect(page.locator('#history-display h2')).toHaveText('아직 마친 연습이 없어요');
+  const { iso, d } = today();
+  await seed(page, { [HISTORY]: [done('a', iso, [{ club: '7i', balls: 40, center: 5 }])] });
+  await tab(page, '지난 연습').click();
+  await expect(page.locator('#history-display h2')).toHaveText(`${d.getMonth() + 1}월`);
+  await expect(page.locator('#month-stats')).toHaveText(/연습1번공40구시간1시간/);
+  await expect(page.locator('#history-last')).toHaveText(`마지막 연습 · ${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]}) · 40구`);
+  // The display's window and amber, the same as the start screen's and the counter's.
+  const colours = (selector: string) => page.locator(selector).evaluate((el) => { const cs = getComputedStyle(el); return [cs.backgroundColor, cs.color]; });
+  expect(await colours('#history-display')).toEqual(['rgb(23, 18, 10)', 'rgb(255, 183, 51)']);
+  await tab(page, '스윙 큐').click();
+  expect(await colours('#cue-display')).toEqual(['rgb(23, 18, 10)', 'rgb(255, 183, 51)']);
+  await tab(page, '연습').click();
+  expect(await colours('.hero')).toEqual(['rgb(23, 18, 10)', 'rgb(255, 183, 51)']);
 });
