@@ -18,7 +18,9 @@
   --silver-down: #b6babf;   /* and pressed in */
   --silver-ink: #16171a;
   --key-down: #26292d;      /* a plate pressed in */
-  --red-dot: #e5372f;       /* 가운데's target, the one red */
+  --red-dot: #e5372f;       /* 가운데's target, and the lid's power lamp lit (v21): the one red */
+  --lamp-off: #4a1a16;      /* the power lamp, unlit (v21) */
+  --engrave: #222428;       /* the model name cut into the lid (v21) */
   --lip: #17181b;           /* the lip under a key, the display's rim */
   --well: #1e2024;          /* a field */
   --line: #484c53;          /* rules between rows */
@@ -54,8 +56,9 @@
   --lid-edge: inset 0 1px 0 rgb(255 255 255 / .14);         /* the lid's lit top edge (v20), */
   --lid-lip: 0 -1px 0 rgb(0 0 0 / .6);                      /* the dark line where it lies over the page, */
   --lid-drop: 0 -12px 28px rgb(0 0 0 / .6);                 /* and its shade up the page */
-  --led-glow: 0 0 10px rgb(255 183 51 / .45);
-  --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));
+  --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));    /* the LED's light, on its lit segments alone (v21: a glow on its words blurred them) */
+  --lamp-glow: 0 0 6px 1px rgb(229 55 47 / .6);             /* the power lamp's light, the one light off the display (v21) */
+  --engrave-light: 0 1px 0 rgb(255 255 255 / .1);           /* the cut's lit lower edge (v21) */
   /* ---------- Key faces (v17): flat metal and a fine brushed grain laid over it (the keys' ::before), fine lines across
      the face, lighter and darker; no sheen. v17's first keys were lit at the top with a white gloss and a band, and the
      user found them too round and the gloss old (2026-12-05); after a study of Dieter Rams' Braun controls and five
@@ -65,7 +68,7 @@
   /* ---------- Shapes: four radii, every corner a little square (v17): a key's 6px and the 8px around it make the keypad bed's 14px ---------- */
   --r-key: 6px; --r-ctl: 8px; --r-card: 14px; --r-tile: 6px;
   /* ---------- Type: five sizes in rem (they grow with a larger browser text size), three weights. ---------- */
-  --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.375rem; --t-2xl: 2.125rem;
+  --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.375rem; --t-2xl: 2.125rem; --t-mark: .625rem;
   --w-value: 800; --w-label: 600; --w-help: 400;
   --font: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
   /* ---------- Layout ---------- */
@@ -105,7 +108,9 @@ button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
 a { color: var(--led); }
-:focus-visible { outline: 2px solid var(--led); outline-offset: 2px; }
+/* What has focus is ringed in silver, the keys' chosen metal; the LED's amber stays the display's light (v21: the user
+   found an amber ring out of place on the keys). */
+:focus-visible { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* A sheet takes focus itself when it opens in WebKit, after typing too; its edge is not a control, so no ring (v8). */
 dialog:focus-visible { outline: none; }
 [hidden] { display: none !important; }
@@ -123,7 +128,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
-/* ---------- The top bar: 홈 as a square key, the session in the middle, 마치기 on the right ---------- */
+/* ---------- The top bar: the session in the middle, 마치기 on the right as a square stop key (v21; the 홈 key that stood
+   on the left went into 메뉴 at the user's word) ---------- */
 .top {
   flex: none;
   display: grid;
@@ -131,29 +137,17 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   align-items: center;
   gap: 4px;
   min-height: calc(var(--bar) + env(safe-area-inset-top));
-  /* 16px each side, so the title is centred on the screen and the two keys stand on the panels' 16px edge. */
+  /* 16px each side, so the title is centred on the screen and 마치기 stands on the panels' 16px edge. */
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   color: var(--label);
 }
-.home-link {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--icon-btn);
-  height: var(--icon-btn);
-  border-radius: var(--r-key);
-  color: var(--label);
-  background: var(--gun);
-  box-shadow: var(--metal-edge), var(--metal-seat);
-}
-.home-link:active { background: var(--gun-down); box-shadow: var(--metal-pressed); }
 .heading { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; text-align: center; }
 .heading-text { min-width: 0; }
 .mark { flex: none; width: 22px; height: 22px; }
 .heading h1 { font-size: var(--t-m); font-weight: var(--w-label); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading p { font-size: var(--t-s); line-height: 1.3; color: var(--label-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #finish-btn { grid-column: 3; justify-self: end; }
+.btn.finish { width: var(--icon-btn); min-height: var(--icon-btn); padding: 0; }
 
 /* The page scrolls on under the lid; the room at its foot lets its last row come out from under it (v20). */
 .views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--lid-overlap); }
@@ -194,8 +188,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .btn.danger:active:not(:disabled) { background: var(--plate-up); box-shadow: none; transform: none; }
 .btn.danger::before { content: none; }
 /* Every key's face under its label (v17): a fine brushed grain, as on anodised aluminium, the silver keys' lighter; no sheen. */
-.btn, .club, .tab, .bar-menu, .home-link { position: relative; isolation: isolate; }
-.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--metal-grain); pointer-events: none; }
+.btn, .club, .tab, .bar-menu { position: relative; isolation: isolate; }
+.btn::before, .club::before, .tab::before, .bar-menu::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--metal-grain); pointer-events: none; }
 .btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before { background: var(--silver-grain); }
 .btn.map, .btn.small { min-height: 40px; padding: 0 12px; font-size: var(--t-m); }
 .icon-btn {
@@ -231,7 +225,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   box-shadow: var(--window), var(--window-rim);
   color: var(--led);
 }
-.hero h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; text-shadow: var(--led-glow); }
+.hero h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; }
 .hero p { font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); }
 /* The place under the question: a field, its pencil saying it can be changed. */
 .place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
@@ -241,7 +235,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .place input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--label); font-size: var(--t-l); font-weight: var(--w-label); }
 .place input::placeholder { color: var(--label-soft); }
 .place svg { color: var(--label-soft); }
-.place:focus-within { box-shadow: var(--led-edge); }
+.place:focus-within { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* Before a session the clubs stand at the foot, under the thumb; the question stays at the top. */
 .view.start { display: flex; flex-direction: column; min-height: 100%; }
 .view.start > .bottom { display: grid; gap: var(--gap); margin-top: auto; }
@@ -311,7 +305,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   display: grid;
   gap: 8px;
   margin-top: calc(-1 * var(--lid-overlap));
-  padding: 14px max(var(--m), env(safe-area-inset-right)) 8px max(var(--m), env(safe-area-inset-left));
+  padding: 32px max(var(--m), env(safe-area-inset-right)) 8px max(var(--m), env(safe-area-inset-left));   /* the top 32px the strip (v21) */
   border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--lid);
   box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop);
@@ -344,7 +338,6 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   color: var(--led);
   font-size: var(--t-l);
   font-weight: var(--w-value);
-  text-shadow: var(--led-glow);
 }
 .club-btn .glyph { display: inline-flex; color: var(--led-soft); }
 .club-btn .name { min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -356,11 +349,11 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .led svg { width: var(--digit-w); height: var(--digit-h); }
 .led .on { fill: var(--led); filter: var(--led-drop); }
 .led .off { fill: var(--led-off); }
-.count-btn .unit { margin-bottom: 4px; font-size: var(--t-l); font-weight: var(--w-value); text-shadow: var(--led-glow); }
+.count-btn .unit { margin-bottom: 4px; font-size: var(--t-l); font-weight: var(--w-value); }
 .split { grid-area: split; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--led-off); }
 .split div { display: grid; gap: 1px; min-width: 0; }
 .split dt { order: 2; font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); white-space: nowrap; }
-.split dd { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; text-shadow: var(--led-glow); }
+.split dd { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .dock .misses .btn { min-height: 44px; padding: 0 6px; font-size: var(--t-m); color: var(--fault); }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
 /* 가운데, the shot tapped most and hoped for: a gunmetal key like the rest, its target's centre the one red (v17). */
@@ -383,7 +376,36 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   background: var(--lid);
 }
 /* With no machine over them (before a session, and on the other views), the views' keys are the lid's top. */
-.dock[hidden] + .tabbar { margin-top: calc(-1 * var(--lid-overlap)); padding-top: 14px; border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop); }
+.dock[hidden] + .tabbar { margin-top: calc(-1 * var(--lid-overlap)); padding-top: 32px; border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop); }
+/* ---------- The lid's top strip (v21): the model name cut into it, and a power lamp lit while a session runs (the
+   user's pick of two mock-ups of device details). The name is decoration: screen readers are given nothing for it. ---------- */
+.dock::before, .dock[hidden] + .tabbar::before {
+  content: 'RANGE NOTE   RN-20';
+  content: 'RANGE NOTE   RN-20' / '';
+  position: absolute;
+  top: 9px;
+  left: 32px;
+  font-size: var(--t-mark);
+  font-weight: var(--w-value);
+  line-height: 14px;
+  letter-spacing: .2em;
+  white-space: pre;
+  color: var(--engrave);
+  text-shadow: var(--engrave-light);
+  pointer-events: none;
+}
+.dock::after, .dock[hidden] + .tabbar::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-key);
+  background: var(--lamp-off);
+  pointer-events: none;
+}
+.app[data-session] .dock::after, .app[data-session] .dock[hidden] + .tabbar::after { background: var(--red-dot); box-shadow: var(--lamp-glow); }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tab, .bar-menu {
   display: flex;
@@ -470,7 +492,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .step-edit-top { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 6rem auto; align-items: center; gap: 8px; }
 .step-edit .n { font-size: var(--t-m); font-weight: var(--w-value); color: var(--label-soft); text-align: center; font-variant-numeric: tabular-nums; }
 .step-edit .balls { display: flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
-.step-edit .balls:focus-within { box-shadow: var(--led-edge); }
+.step-edit .balls:focus-within { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* No width of its own, as the place field (v7): WebKit would count its natural width into the row's. */
 .step-edit .balls input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--label); font-size: var(--t-l); font-weight: var(--w-value); text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
 .step-edit .balls input::-webkit-inner-spin-button, .step-edit .balls input::-webkit-outer-spin-button { margin: 0; appearance: none; }
@@ -643,11 +665,27 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   .split { display: none; }
 }
 
+/* ---------- Phones that draw two or three device pixels to a CSS pixel (v21): the grain's lines one device pixel fine,
+   so the keys read as brushed metal rather than stripes behind their labels. Before the contrast block, which takes the
+   grain off. ---------- */
+@media (min-resolution: 2dppx) {
+  :root {
+    --metal-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .04) 0 .5px, transparent .5px 1.5px), repeating-linear-gradient(180deg, rgb(0 0 0 / .07) 0 .5px, transparent .5px 3.5px);
+    --silver-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .22) 0 .5px, transparent .5px 1.5px), repeating-linear-gradient(180deg, rgb(0 0 0 / .05) 0 .5px, transparent .5px 3.5px);
+  }
+}
+@media (min-resolution: 3dppx) {
+  :root {
+    --metal-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .04) 0 .3334px, transparent .3334px 1px), repeating-linear-gradient(180deg, rgb(0 0 0 / .07) 0 .3334px, transparent .3334px 2.3334px);
+    --silver-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .22) 0 .3334px, transparent .3334px 1px), repeating-linear-gradient(180deg, rgb(0 0 0 / .05) 0 .3334px, transparent .3334px 2.3334px);
+  }
+}
+
 /* ---------- More contrast, when the phone asks: no glow, the unlit segments gone, every second word at full strength,
    no grain on the keys ---------- */
 @media (prefers-contrast: more) {
   :root {
-    --led-glow: none; --led-drop: none;
+    --led-drop: none;
     --led-off: #17120a;
     --led-soft: #ffb733; --label-soft: #eeece6;
     --metal-grain: none; --silver-grain: none;

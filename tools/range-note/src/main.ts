@@ -126,7 +126,12 @@ function toast(text: string): void {
 
 function openSheet(id: string): HTMLDialogElement {
   const dialog = $<HTMLDialogElement>(id);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    // The sheet itself takes focus as it opens, not its ✕, which wore a ring before anything was typed (v21, the user:
+    // "close 버튼의 흰색 테두리 없애줘"). Tab still reaches the ✕, ringed; a screen reader starts at the sheet's title.
+    dialog.focus();
+  }
   return dialog;
 }
 
@@ -270,6 +275,8 @@ function renderTop(): void {
   $('app-mark').hidden = session !== null;
   $('subtitle').hidden = session === null;
   $('finish-btn').hidden = session === null;
+  // The lid's power lamp is lit while a session runs, whichever view is up (v21).
+  $('app').toggleAttribute('data-session', session !== null);
 }
 
 function renderTabs(): void {
@@ -403,7 +410,7 @@ function renderPractice(): void {
 function stat(label: string, parts: [number, string][]): HTMLElement {
   const value = parts.length
     ? parts.flatMap(([n, unit], i) => [i ? ' ' : '', String(n), h('small', {}, unit)])
-    : ['—'];
+    : ['―'];   // U+2015, in the font's KS X 1001 subset; the em dash is not (v21)
   return h('div', {}, h('span', { class: 'label' }, label), h('b', {}, ...value));
 }
 
@@ -870,7 +877,7 @@ function goalStrip(s: Session): HTMLElement | null {
   return h('section', { class: 'goal-now', id: 'goal-now', 'aria-label': '오늘의 목표' },
     h('div', { class: 'goal-head' }, icon('center', 'pill'), h('p', { class: 'title' }, goalLabel(s.goal)),
       h('span', { class: 'tag' }, result.met === null ? '기록 전' : result.met ? '달성' : '아직'), change),
-    h('p', { class: 'goal-line' }, h('b', {}, result.value === null ? '—' : `${result.value}%`),
+    h('p', { class: 'goal-line' }, h('b', {}, result.value === null ? '―' : `${result.value}%`),
       h('span', {}, `${s.goal.kind === 'miss' ? '실수' : '가운데'} ${result.count} / ${result.of}구`)),
     h('span', { class: 'goal-bar', 'aria-hidden': 'true' }, fill, mark));
 }

@@ -70,11 +70,14 @@ async function typeCount(page: Page, value: string) {
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
 const tab = (page: Page, name: '연습' | '지난 연습' | '스윙 큐') => page.getByRole('tab', { name, exact: true });
 
-test('opens on the start screen with nothing saved, writes nothing, and links back to the site', async ({ page }) => {
+test('opens on the start screen with nothing saved, writes nothing, and links back to the site from 메뉴 (v21)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#title')).toHaveText('Range Note');
   await expect(page.locator('#start-clubs button')).toHaveCount(14);
   await expect(page.locator('#dock')).toBeHidden();
+  // No 홈 key on the top bar since v21; the way back to the site is in 메뉴, at every width (AGENTS.md).
+  await expect(page.locator('.top a')).toHaveCount(0);
+  await page.locator('#menu-btn').click();
   await expect(page.locator('#home-link')).toBeVisible();
   await expect(page.locator('#home-link')).toHaveAttribute('href', '../../');
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('range-note:')))).toEqual([]);
@@ -446,16 +449,15 @@ function styleInventory() {
     for (const corner of [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]) {
       if (corner !== '0px') add(seen.radius, corner, d);
     }
-    if (cs.textShadow !== 'none') {
-      if (el.closest('.lcd, .hero')) lit++;
-      else glows.push(d);
-    }
+    // No word glows (v21: the display's words lost their glow, which blurred them); the display's light is its lit segments.
+    if (cs.textShadow !== 'none') glows.push(d);
     if (cs.boxShadow !== 'none') {
       const shape = cs.boxShadow.replace(/(rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/g, 'c');
       add(seen.shadow, shape, d);
       if (/c 0px 0px (?!0px)\d+px/.test(shape)) glows.push(d);
     }
   }
+  lit = [...document.querySelectorAll('.lcd .led .on')].filter((p) => p.getBoundingClientRect().width > 0 && getComputedStyle(p).filter !== 'none').length;
   const list = (m: Map<string, string[]>) => [...m.entries()].map(([v, l]) => `${v} (${[...new Set(l)].slice(0, 3).join(' ')})`);
   return { background: list(seen.background), radius: list(seen.radius), shadow: list(seen.shadow), fontSize: list(seen.fontSize), grounds, faces: [...new Set(faces)], glows: [...new Set(glows)], lit };
 }
@@ -675,6 +677,50 @@ test('lays the machine over the page\'s foot as a lid (v20): across the screen, 
   expect(await over('.tabbar')).toBeCloseTo(20, 0);
 });
 
+test('lights the lid\'s power lamp while a session runs, whichever view is up, and cuts the model name by it (v21)', async ({ page }) => {
+  await page.goto('/');
+  const look = (selector: string, pseudo: string, prop: string) => page.locator(selector).first().evaluate((el, [p, q]) => getComputedStyle(el, p).getPropertyValue(q), [pseudo, prop] as const);
+  const token = (name: string) => page.evaluate((n) => { const i = document.createElement('i'); i.style.backgroundColor = `var(--${n})`; document.body.append(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; }, name);
+  const off = await token('lamp-off');
+  const on = await token('red-dot');
+  // Before a session the views' keys are the lid's top, the lamp out.
+  expect(await look('.tabbar', '::after', 'background-color')).toBe(off);
+  expect(await look('.tabbar', '::before', 'content')).toContain('RANGE NOTE');
+  await start(page, '7번 아이언');
+  expect(await look('#dock', '::after', 'background-color')).toBe(on);
+  expect(await look('#dock', '::before', 'content')).toContain('RN-20');
+  // Still lit on another view while the session runs.
+  await page.locator('#tab-history').click();
+  await expect(page.locator('#dock')).toBeHidden();
+  expect(await look('.tabbar', '::after', 'background-color')).toBe(on);
+});
+
+test('rings a key that has the keyboard\'s focus in silver, not the LED\'s amber (v21)', async ({ page }) => {
+  await page.goto('/');
+  const silver = await page.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--silver)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  let ring: { tag: string; colour: string; style: string; width: string } | null = null;
+  for (let i = 0; i < 12 && !ring; i++) {
+    await page.keyboard.press('Tab');
+    ring = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; if (!el || el.tagName !== 'BUTTON') return null; const cs = getComputedStyle(el); return { tag: el.tagName, colour: cs.outlineColor, style: cs.outlineStyle, width: cs.outlineWidth }; });
+  }
+  expect(ring).not.toBeNull();
+  expect(ring!.style).toBe('solid');
+  expect(ring!.width).toBe('2px');
+  expect(ring!.colour).toBe(silver);
+});
+
+test('opens a sheet with the sheet itself in focus and no ring on its ✕ (v21)', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#menu-btn').click();
+  const sheet = page.locator('#menu-sheet');
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('menu-sheet');
+  const close = sheet.getByRole('button', { name: '닫기' });
+  expect(await close.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+  // A key the keyboard reaches is ringed in silver (the test above). Tab is left out here: WebKit's Tab, as Safari's by
+  // default, does not move to a sheet's buttons at all, so it would test the engine rather than the app.
+});
+
 test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
   const found = await page.evaluate(() => {
@@ -864,9 +910,9 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) {
     }
     // The words and their icons on one middle line in the buttons.
     for (const id of ['dir-left', 'dir-center', 'dir-right']) near((await box(`#${id} svg`)).m, (await box(`#${id} span`)).m, `#${id} icon middle`);
-    // The bar: its title centred on the screen, 홈's key and 마치기 on the panels' edge.
+    // The bar: its title centred on the screen, 마치기's stop key on the panels' edge, square (v21; 홈 went into 메뉴).
     near((await box('.heading')).c, width / 2, 'title centre');
-    near((await box('#home-link')).l, 16, '홈 key left');
+    expect(await page.locator('#finish-btn').evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), el.querySelector('svg')?.getAttribute('data-icon')]; })).toEqual([44, 44, 'stop']);
     near((await box('#finish-btn')).r, width - 16, '마치기 right');
 
     // A sheet: its title, its field and its × on the sheet's 16px edges.
