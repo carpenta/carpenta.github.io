@@ -401,9 +401,9 @@ function styleInventory() {
     probe.style.backgroundColor = `var(--${name})`;
     return rgb(bytes(getComputedStyle(probe).backgroundColor));
   };
-  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
+  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
   const led = token('led');
-  const silver = [token('silver-hi'), token('silver'), token('silver-lo')];
+  const silver = [token('silver'), token('silver-down')];
 
   probe.remove();
   const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
@@ -412,7 +412,7 @@ function styleInventory() {
   const seen = { background: new Map<string, string[]>(), radius: new Map<string, string[]>(), shadow: new Map<string, string[]>(), fontSize: new Map<string, string[]>() };
   const add = (m: Map<string, string[]>, k: string, d: string) => m.set(k, [...(m.get(k) ?? []), d]);
   const desc = (el: Element) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : '');
-  // A key's face: its own colour, or the top of its metal's gradient. Silver is a screen's main action's and what is
+  // A key's face: its own colour (flat since v17's 시안 5), or a gradient's first stop. Silver is a screen's main action's and what is
   // chosen's alone (v17), and the LED's amber no key's.
   const faces: string[] = [];
   for (const control of document.querySelectorAll('button, a[href], [role="tab"]')) {
@@ -572,10 +572,10 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
 ];
 
 /**
- * A shadow's layers on the machine: a metal key's bevel (light on its top edge, shade on its foot), the gap it sits in
- * and its shade, a key or a plate pressed in, a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
+ * A shadow's layers on the machine: a metal key's cut edge (an even 1px ring, no top-lit bevel), the gap it sits in
+ * and its foot, a key or a plate pressed in, a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
  */
-const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px -1px 0px 0px inset|0px 2px 3px 0px|0px 2px 5px 0px inset|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
+const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -596,7 +596,7 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
         const off = found.background.filter((b) => !found.grounds.includes(b.replace(/ \(.*$/, '')));
         if (off.length) over.push(`${name}: grounds off the machine: ${off.join(' | ')}`);
         limit('radii', found.radius, 4);
-        const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['999px', '16px', '12px', '8px'].includes(r));
+        const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['14px', '8px', '6px'].includes(r));
         if (radii.length) over.push(`${name}: radii off the scale: ${radii.join(' | ')}`);
         const layers = found.shadow.map((s) => s.replace(/ \(.*$/, '')).flatMap((s) => s.split(/, (?=c )/)).filter((l) => !SHADOW_LAYER.test(l));
         if (layers.length) over.push(`${name}: shadow layers off the machine: ${layers.join(' | ')}`);
@@ -665,7 +665,7 @@ test('sets the machine 16px off the screen\'s sides at the thumb, its display ov
   expect(lcd.right).toBeCloseTo(24, 0);
 });
 
-test('keys the counter in metal (v17): round gunmetal keys with a grain, 되돌리기 and +1 circles, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
+test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
   const found = await page.evaluate(() => {
     const probe = document.createElement('i');
@@ -674,25 +674,29 @@ test('keys the counter in metal (v17): round gunmetal keys with a grain, 되돌�
       probe.style.backgroundColor = `var(--${name})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const tops = { gun: token('gun-hi'), silver: token('silver-hi'), red: token('red-dot') };
+    const faces = { gun: token('gun'), silver: token('silver'), red: token('red-dot') };
     probe.remove();
     const look = (id: string) => {
       const el = document.getElementById(id)!;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return { radius: cs.borderTopLeftRadius, metal: cs.backgroundImage.startsWith('linear-gradient('), top: /rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0], grain: getComputedStyle(el, '::before').backgroundImage !== 'none', width: r.width, height: r.height };
+      return { radius: cs.borderTopLeftRadius, face: cs.backgroundColor, image: cs.backgroundImage, grain: getComputedStyle(el, '::before').backgroundImage, width: r.width, height: r.height };
     };
     const dot = getComputedStyle(document.querySelector('#dir-center svg .ic-s')!).fill;
-    return { tops, dot, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
+    return { faces, dot, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
   });
   for (const [id, key] of Object.entries(found.keys)) {
-    expect(key.radius, id).toBe('999px');
-    expect(key.metal, id).toBe(true);
-    expect(key.grain, id).toBe(true);
-    expect(key.top, id).toBe(id === 'add-10' ? found.tops.silver : found.tops.gun);
+    expect(key.radius, id).toBe('6px');
+    // A flat face in its metal's colour with no light laid over it, and a grain of fine lines: no sheen (the user found
+    // v17's first keys too round and their white gloss old, 2026-12-05).
+    expect(key.image, id).toBe('none');
+    expect(key.face, id).toBe(id === 'add-10' ? found.faces.silver : found.faces.gun);
+    expect(key.grain, id).toMatch(/^repeating-linear-gradient\(/);
+    expect(key.grain, id).not.toMatch(/radial-gradient/);
   }
-  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(found.keys[id].width - found.keys[id].height), `${id} is round`).toBeLessThanOrEqual(0.5);
-  expect(found.dot).toBe(found.tops.red);
+  expect(found.keys['add-10'].grain, 'the silver key\'s grain is its own').not.toBe(found.keys['dir-left'].grain);
+  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(found.keys[id].width - found.keys[id].height), `${id} is square`).toBeLessThanOrEqual(0.5);
+  expect(found.dot).toBe(found.faces.red);
 });
 
 test('puts out the glow and the unlit segments, and sets the second words at full strength, when the phone asks for more contrast', async ({ page }) => {

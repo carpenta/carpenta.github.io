@@ -1,6 +1,6 @@
 /* Range Note v14: the tee-up machine at a 인도어 연습장 bay (the user's pick of three concepts, 2026-12-05). Until v13 the
    app wore Fairway Note's glass over a painted range, and the two apps looked alike. Now the page is the machine's
-   graphite body and plates are set into it. The controls are round metal keys that press in (v17): gunmetal, and silver for a screen's main action and what is chosen. The one light is
+   graphite body and plates are set into it. The controls are metal keys with 6px corners that press in (v17): gunmetal, and silver for a screen's main action and what is chosen. The one light is
    the display's amber LED, which counts the balls in seven-segment digits (src/led.ts). Nothing is see-through or
    blurred. Four radii, the machine's shadows only, five type sizes and three weights, every value from the tokens below
    (tests/ui-rules.test.ts); measured as v2 learned to (skills/screen-cleanup-by-measurement). */
@@ -11,12 +11,10 @@
   --housing-deep: #222428;  /* the band the views' keys stand in */
   --plate: #33373d;         /* a plate set into the body: cards, the keypad's bed, a list in a sheet */
   --plate-up: #3a3e45;      /* a plate standing out of the body: the strips, a picker's rows, the toast */
-  --gun-hi: #4e5258;        /* a gunmetal key's lit top (dark anodised aluminium), */
-  --gun: #3a3d43;           /* its face, */
-  --gun-lo: #2e3136;        /* and the band where it turns from the light */
-  --silver-hi: #f3f4f5;     /* a silver key's lit top: a screen's main action, and what is chosen, */
-  --silver: #c8cbd0;
-  --silver-lo: #aeb2b8;
+  --gun: #3a3d43;           /* a gunmetal key's face (dark anodised aluminium), */
+  --gun-down: #2e3136;      /* and pressed in */
+  --silver: #c8cbd0;        /* a silver key's face: a screen's main action, and what is chosen, */
+  --silver-down: #b6babf;   /* and pressed in */
   --silver-ink: #16171a;
   --key-down: #26292d;      /* a plate pressed in */
   --red-dot: #e5372f;       /* 가운데's target, the one red */
@@ -37,11 +35,13 @@
   --data: #cfcac0;          /* data bars, one colour */
   --track: #23262a;         /* under a bar */
   --backdrop: rgb(0 0 0 / .55);
-  /* ---------- Shadows: a key's lip and its top light, a key pressed in, a plate's bed and a raised plate's top light,
-     the display's window and rim, the drop under what floats, a 1px edge in the LED or the tape's ink; the LED's glow ---------- */
-  --metal-edge: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .35);   /* a key's bevel: light on its top edge, shade on its foot */
-  --metal-seat: 0 0 0 1px rgb(0 0 0 / .55), 0 2px 3px rgb(0 0 0 / .45);                  /* the gap it sits in, and its shade */
-  --metal-pressed: inset 0 2px 5px rgb(0 0 0 / .55), 0 0 0 1px rgb(0 0 0 / .55);
+  /* ---------- Shadows: a key's cut edge, the gap it sits in and its foot, a key pressed in, a plate pressed in, a plate's
+     bed and a raised plate's top light, the display's window and rim, the drop under what floats, a 1px edge in the LED
+     or the tape's ink; the LED's glow ---------- */
+  --metal-edge: inset 0 0 0 1px rgb(255 255 255 / .1);       /* a gunmetal key's cut edge, catching the light all round */
+  --silver-edge: inset 0 0 0 1px rgb(255 255 255 / .5);      /* a silver key's */
+  --metal-seat: 0 0 0 1px rgb(0 0 0 / .6), 0 1px 0 1px rgb(0 0 0 / .3);   /* the gap a key sits in, and its foot */
+  --metal-pressed: inset 0 1px 3px rgb(0 0 0 / .55), 0 0 0 1px rgb(0 0 0 / .6);
   --pressed: inset 0 2px 4px rgb(0 0 0 / .5);                                           /* a plate pressed in */
   --bed: inset 0 1px 3px rgb(0 0 0 / .35);
   --plate-light: inset 0 1px 0 rgb(255 255 255 / .05);
@@ -52,15 +52,14 @@
   --tape-edge: inset 0 0 0 1px var(--tape-ink);
   --led-glow: 0 0 10px rgb(255 183 51 / .45);
   --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));
-  /* ---------- Key faces (v17): metal, lit from above with a band where the face turns from the light, a sheen and
-     a fine grain laid over it (the keys' ::before) ---------- */
-  --gun-face: linear-gradient(180deg, var(--gun-hi) 0%, var(--gun) 48%, var(--gun-lo) 52%, var(--gun) 100%);
-  --silver-face: linear-gradient(180deg, var(--silver-hi) 0%, var(--silver) 48%, var(--silver-lo) 52%, var(--silver) 100%);
-  --gun-down: linear-gradient(180deg, var(--gun-lo), var(--gun));
-  --silver-down: linear-gradient(180deg, var(--silver-lo), var(--silver));
-  --metal-grain: radial-gradient(130% 70% at 50% 0%, rgb(255 255 255 / .22), transparent 62%), repeating-linear-gradient(0deg, rgb(255 255 255 / .045) 0 1px, transparent 1px 2px);
-  /* ---------- Shapes: four radii. ---------- */
-  --r-round: 999px; --r-ctl: 12px; --r-card: 16px; --r-tile: 8px;
+  /* ---------- Key faces (v17): flat metal and a fine brushed grain laid over it (the keys' ::before), fine lines across
+     the face, lighter and darker; no sheen. v17's first keys were lit at the top with a white gloss and a band, and the
+     user found them too round and the gloss old (2026-12-05); after a study of Dieter Rams' Braun controls and five
+     mock-ups, 시안 5 kept the metal and took the light off. ---------- */
+  --metal-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .04) 0 1px, transparent 1px 3px), repeating-linear-gradient(180deg, rgb(0 0 0 / .07) 0 1px, transparent 1px 7px);
+  --silver-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .22) 0 1px, transparent 1px 3px), repeating-linear-gradient(180deg, rgb(0 0 0 / .05) 0 1px, transparent 1px 7px);
+  /* ---------- Shapes: four radii, every corner a little square (v17): a key's 6px and the 8px around it make the keypad bed's 14px ---------- */
+  --r-key: 6px; --r-ctl: 8px; --r-card: 14px; --r-tile: 6px;
   /* ---------- Type: five sizes in rem (they grow with a larger browser text size), three weights. ---------- */
   --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.375rem; --t-2xl: 2.125rem;
   --w-value: 800; --w-label: 600; --w-help: 400;
@@ -138,9 +137,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   justify-content: center;
   width: var(--icon-btn);
   height: var(--icon-btn);
-  border-radius: var(--r-round);
+  border-radius: var(--r-key);
   color: var(--label);
-  background: var(--gun-face);
+  background: var(--gun);
   box-shadow: var(--metal-edge), var(--metal-seat);
 }
 .home-link:active { background: var(--gun-down); box-shadow: var(--metal-pressed); }
@@ -159,7 +158,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   padding: 4px max(var(--m), env(safe-area-inset-right)) var(--m) max(var(--m), env(safe-area-inset-left));
 }
 
-/* ---------- Keys (v17): round metal keys, stadiums when wide and circles when square: gunmetal, and silver for a
+/* ---------- Keys (v17): metal keys with 6px corners, flat, a fine grain and a cut edge: gunmetal, and silver for a
    screen's main action and for what is chosen. Pressed, they sink 1px into the gap they sit in. Deleting is light red
    with no key under it. ---------- */
 .btn {
@@ -169,28 +168,29 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   gap: 6px;
   min-height: var(--tap);
   padding: 0 16px;
-  border-radius: var(--r-round);
+  border-radius: var(--r-key);
   font-size: var(--t-l);
   font-weight: var(--w-label);
   line-height: 1.2;
   text-decoration: none;
   color: var(--label);
-  background: var(--gun-face);
+  background: var(--gun);
   box-shadow: var(--metal-edge), var(--metal-seat);
   transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
 .btn:active:not(:disabled) { background: var(--gun-down); box-shadow: var(--metal-pressed); transform: translateY(1px); }
 .btn:disabled { opacity: .4; }
 /* The main action is a screen's one silver key, its label dark; what is chosen turns silver too (v17). */
-.btn.primary { background: var(--silver-face); color: var(--silver-ink); font-weight: var(--w-value); }
+.btn.primary { background: var(--silver); color: var(--silver-ink); font-weight: var(--w-value); box-shadow: var(--silver-edge), var(--metal-seat); }
 .btn.primary:active:not(:disabled) { background: var(--silver-down); }
-.btn[aria-pressed='true'] { background: var(--silver-face); color: var(--silver-ink); }
+.btn[aria-pressed='true'] { background: var(--silver); color: var(--silver-ink); box-shadow: var(--silver-edge), var(--metal-seat); }
 .btn.danger { background: transparent; box-shadow: none; color: var(--fault); }
 .btn.danger:active:not(:disabled) { background: var(--plate-up); box-shadow: none; transform: none; }
 .btn.danger::before { content: none; }
-/* Every key's face under its label (v17): a sheen and a fine grain, as on machined aluminium. */
+/* Every key's face under its label (v17): a fine brushed grain, as on anodised aluminium, the silver keys' lighter; no sheen. */
 .btn, .club, .tab, .bar-menu, .home-link { position: relative; isolation: isolate; }
 .btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--metal-grain); pointer-events: none; }
+.btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before { background: var(--silver-grain); }
 .btn.map, .btn.small { min-height: 40px; padding: 0 12px; font-size: var(--t-m); }
 .icon-btn {
   display: inline-flex;
@@ -198,7 +198,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   justify-content: center;
   width: var(--icon-btn);
   height: var(--icon-btn);
-  border-radius: var(--r-round);
+  border-radius: var(--r-key);
   color: var(--label);
 }
 .icon-btn:active { background: var(--plate-up); }
@@ -243,16 +243,16 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .club {
   min-height: var(--tap);
   padding: 4px 8px;
-  border-radius: var(--r-round);
+  border-radius: var(--r-key);
   color: var(--label);
   font-size: var(--t-m);
   font-weight: var(--w-label);
-  background: var(--gun-face);
+  background: var(--gun);
   box-shadow: var(--metal-edge), var(--metal-seat);
   transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
 .club:active { background: var(--gun-down); box-shadow: var(--metal-pressed); transform: translateY(1px); }
-.club[aria-pressed='true'] { background: var(--silver-face); color: var(--silver-ink); }
+.club[aria-pressed='true'] { background: var(--silver); color: var(--silver-ink); box-shadow: var(--silver-edge), var(--metal-seat); }
 
 /* ---------- 연습, in a session ---------- */
 /* The strips over the view (the cue, the round, the tempo, a mishit pattern, the goal): plates standing out. */
@@ -299,7 +299,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   display: grid;
   gap: 8px;
   margin: 0 max(var(--m), env(safe-area-inset-right)) 10px max(var(--m), env(safe-area-inset-left));
-  padding: 8px;   /* the keys' 8px corners concentric with the bed's 16px (v4) */
+  padding: 8px;   /* the keys' 6px corners concentric with the bed's 14px (v4's rule, v17's radii) */
   border-radius: var(--r-card);
   background: var(--plate);
   box-shadow: var(--bed);
@@ -354,7 +354,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 /* 가운데, the shot tapped most and hoped for: a gunmetal key like the rest, its target's centre the one red (v17). */
 #dir-center svg .ic-s { fill: var(--red-dot); }
 .dock .adds .btn { min-height: 56px; padding: 0 6px; font-variant-numeric: tabular-nums; }
-/* 되돌리기 and +1: round keys, each as wide as its half of the first column (the ET66's round keys). */
+/* 되돌리기 and +1: square keys, each as wide as its half of the first column. */
 .dock .adds .pair .btn { min-height: 0; aspect-ratio: 1; align-self: center; padding: 0; }
 /* +10, the key tapped most: the largest, its figure lit, findable in the sun without looking (v2's critique). */
 .dock .adds #add-10 { grid-column: span 2; font-size: var(--t-2xl); }
@@ -377,17 +377,17 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   justify-content: center;
   gap: 2px;
   height: var(--island);
-  border-radius: var(--r-round);
+  border-radius: var(--r-key);
   color: var(--label);
   font-size: var(--t-s);
   font-weight: var(--w-label);
-  background: var(--gun-face);
+  background: var(--gun);
   box-shadow: var(--metal-edge), var(--metal-seat);
 }
 .tab .ti, .bar-menu .ti { display: grid; place-items: center; height: 22px; }
 .tab-label { line-height: 1.2; white-space: nowrap; }
 .tab:active, .bar-menu:active { background: var(--gun-down); box-shadow: var(--metal-pressed); }
-.tab[aria-selected='true'], .bar-menu[aria-expanded='true'] { background: var(--silver-face); color: var(--silver-ink); }
+.tab[aria-selected='true'], .bar-menu[aria-expanded='true'] { background: var(--silver); color: var(--silver-ink); box-shadow: var(--silver-edge), var(--metal-seat); }
 
 /* ---------- Notes while practising (v3): four keys over the record, the notes in a plate, newest first ---------- */
 /* 느낀 점 and 고칠 점, then 목표 (v9) and 템포 (v11), two by two. */
@@ -630,13 +630,13 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 }
 
 /* ---------- More contrast, when the phone asks: no glow, the unlit segments gone, every second word at full strength,
-   flat keys ---------- */
+   no grain on the keys ---------- */
 @media (prefers-contrast: more) {
   :root {
     --led-glow: none; --led-drop: none;
     --led-off: #17120a;
     --led-soft: #ffb733; --label-soft: #eeece6;
-    --gun-face: #3a3d43; --silver-face: #c8cbd0; --metal-grain: none;
+    --metal-grain: none; --silver-grain: none;
   }
 }
 
