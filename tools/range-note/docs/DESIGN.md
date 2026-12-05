@@ -82,6 +82,7 @@ The user found this app and Fairway Note too alike (2026-12-05: "앱 디자인�
 - **Data bars.** One colour, a light warm grey (`--data`) on a dark track.
 - **More contrast.** When the phone asks for it (`prefers-contrast: more`), the glow goes out, the unlit segments take the window's colour, the second words take the first's, and the keys lose their grain.
 - **Fields.** They are 17px, so iOS does not zoom into them. `color-scheme: dark` makes the time fields and the checkbox draw for the dark body.
+- **Focus (v21).** What has focus is ringed in silver, 2px and 2px off its edge (`:focus-visible`, and the place and ball fields while typed in), the keys' chosen metal. Until v21 the ring was the LED's amber, which the user found out of place on the keys ("버튼 포커스될때 border 가 주황색인것은 어울리지 않음"); the amber stays the display's light.
 - **Kept from v2–v4.** The counters at the thumb on three columns (the display over all three); only the views scroll, so the keys stay under the thumb; the record's rows with the club in hand first; the notes, the goal, the tempo and the cue; sheets with their actions in a foot that stays in view; the one 16px edge, with the words 16px inside it; and 마치기, 메뉴 and the views where they were.
 
 ## Verification

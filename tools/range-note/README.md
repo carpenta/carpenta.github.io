@@ -62,10 +62,10 @@ bunx playwright test -c playwright.webkit.config.ts --workers=1 # WebKit(iPhone 
 
 | 검사 | 명령 | 결과 (2026-12-04) |
 |---|---|---|
-| 단위 | `bun run test` | 152개 통과 (v21) |
+| 단위 | `bun run test` | 153개 통과 (v21) |
 | 타입·빌드 | `bun run build` | 통과 |
-| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 47개 통과 (v21) |
-| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 47개 통과 (v21) |
+| e2e Chromium | `CI=1 bunx playwright test --workers=1` | 48개 통과 (v21) |
+| e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 48개 통과 (v21) |
 
 e2e는 모든 테스트에서 콘솔 오류(CSP 위반 포함)를 실패로 셉니다. 360×640·375×553·390×844에서 가로 스크롤 없음(페이지와 스크롤하는 `#views` 모두, v7), 도크·탭 버튼이 화면 안에 44px 이상, 입력칸 16px 이상을 잽니다. 19개 화면에서 디자인 체계(바탕은 기계의 색뿐, 반지름·그림자·글자 크기 가짓수, 키 면은 하는 일대로, 빛은 표시창에만)와 모든 글자의 실제 대비(몸체 위에 판·키·표시창·시트를 얹은 색에서 4.5:1)를 잽니다. 실기기에서만 볼 수 있는 항목은 `docs/WEBKIT-QA.md`에 있습니다.
 
