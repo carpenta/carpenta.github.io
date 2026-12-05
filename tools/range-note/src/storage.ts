@@ -36,6 +36,10 @@ export interface Prefs {
   place: string;
   /** Local date of the last backup file saved or shared, YYYY-MM-DD. */
   backedUpAt: string | null;
+  /** How many past practices were kept at that backup (v23), to ask again five practices on. */
+  backedUpCount?: number;
+  /** The start screen's line about the home screen, put away with 알겠어요 (v23). */
+  homeSeen?: boolean;
   /** The tempo sound's last setting (v11), once one was started. */
   tempo?: Tempo;
 }
@@ -47,7 +51,16 @@ export function parsePrefs(value: unknown): Prefs | null {
   if (!(p.backedUpAt === null || (typeof p.backedUpAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.backedUpAt)))) return null;
   // A tempo kept by v11 and later; one this version cannot read is left out, the rest of the settings kept.
   const tempo = parseTempo(p.tempo);
-  return { place: p.place, backedUpAt: p.backedUpAt, ...(tempo ? { tempo } : {}) };
+  // v23's count and line, optional as the tempo is: what this version cannot read is left out, and a count with no
+  // backup counts nothing. The prefs keep their key; v22 reads them and leaves these out.
+  const count = p.backedUpAt !== null && Number.isInteger(p.backedUpCount) && (p.backedUpCount as number) >= 0 ? (p.backedUpCount as number) : null;
+  return {
+    place: p.place,
+    backedUpAt: p.backedUpAt,
+    ...(count !== null ? { backedUpCount: count } : {}),
+    ...(p.homeSeen === true ? { homeSeen: true } : {}),
+    ...(tempo ? { tempo } : {}),
+  };
 }
 
 export type Read<T> = { state: 'missing' } | { state: 'ok'; value: T } | { state: 'unreadable'; copied: boolean };

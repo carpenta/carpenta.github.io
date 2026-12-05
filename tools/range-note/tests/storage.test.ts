@@ -75,6 +75,14 @@ describe('prefs', () => {
     expect(parsePrefs({ place: 3, backedUpAt: null })).toBeNull();
     expect(parsePrefs({ place: '', backedUpAt: 'yesterday' })).toBeNull();
   });
+
+  it('keep how many practices the backup held and the home-screen line put away (v23), leaving out what they cannot read', () => {
+    expect(parsePrefs({ place: '연습장', backedUpAt: '2026-12-06', backedUpCount: 3, homeSeen: true })).toEqual({ place: '연습장', backedUpAt: '2026-12-06', backedUpCount: 3, homeSeen: true });
+    expect(parsePrefs({ place: '연습장', backedUpAt: '2026-12-06', backedUpCount: -1, homeSeen: 'yes' })).toEqual({ place: '연습장', backedUpAt: '2026-12-06' });
+    expect(parsePrefs({ place: '연습장', backedUpAt: '2026-12-06', backedUpCount: 2.5 })).toEqual({ place: '연습장', backedUpAt: '2026-12-06' });
+    // A count with no backup counts nothing.
+    expect(parsePrefs({ place: '연습장', backedUpAt: null, backedUpCount: 2 })).toEqual({ place: '연습장', backedUpAt: null });
+  });
 });
 
 describe('a new storage format (v3)', () => {

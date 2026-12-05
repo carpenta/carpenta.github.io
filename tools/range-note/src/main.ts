@@ -3,6 +3,8 @@
 import './fonts.css';
 import './style.css';
 import { BACKUP_TYPE, backupName, backupText, mergeBackup, parseBackup, type BackupData } from './backup';
+import { backupLine, nudgeText, shouldAskBackup, type BackupMark, type NudgeReason } from './backup-nudge';
+import { homeParts, homePhone } from './home-steps';
 import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
 import { CUE_SETS, cueFromSet, keepsSet, recommendCueSet, type Recommendation } from './cue-sets';
@@ -55,6 +57,18 @@ let promptedStep = '';
 let myRoutines: Routine[] = [];
 /** The start check on 스윙 큐's display (v22): a set picked on its keys, or null for the one recommended. */
 let shownSet: string | null = null;
+/**
+ * The ask for a backup file at the top of the sheet that opens as a practice is saved (v23): why it asks, or 'saved'
+ * once the file is out; null otherwise. In memory only, and let go as the sheet closes, so a past practice opened from
+ * the list asks nothing.
+ */
+let keepAsk: NudgeReason | 'saved' | null = null;
+/** Opened from the home screen with nothing stored at all (v23), and its note not yet put away with 확인. */
+let goneDue = false;
+let goneClosed = false;
+
+/** Opened from the home screen (v23): the manifest's display mode, or iOS's own flag. */
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 function newId(): string {
   try {
@@ -68,8 +82,10 @@ function newId(): string {
 
 function readAll(): void {
   const found: string[] = [];
+  let anything = false;
   const read = <T>(key: string, parse: (value: unknown) => T | null, label: string): T | null => {
     const result = store.read(key, parse);
+    if (result.state !== 'missing') anything = true;
     if (result.state === 'ok') return result.value;
     if (result.state === 'unreadable') {
       found.push(result.copied
@@ -93,6 +109,9 @@ function readAll(): void {
   cues = read(KEYS.cues, parseCues, '스윙 큐 목록') ?? [];
   prefs = read(KEYS.prefs, parsePrefs, '설정') ?? { place: DEFAULT_PLACE, backedUpAt: null };
   notices = found;
+  // v23: opened from the home screen with nothing stored at all, as an app just added there is (an iPhone's keeps its
+  // own storage apart from Safari's), or one whose storage was cleared: the start screen says how records come over.
+  goneDue = !anything && standalone();
 }
 
 function save(key: string, value: unknown): boolean {
@@ -345,6 +364,48 @@ function noticeCards(): HTMLElement[] {
   return cards;
 }
 
+/**
+ * Keeping the records (v23), on the start screen under its display: in the home-screen app with nothing stored, how
+ * records come over from the browser (불러오기 is 메뉴's); in a browser, once, that the home screen keeps them longer,
+ * its steps a sheet away (Fairway Note's v52 line).
+ */
+function keepCards(): HTMLElement[] {
+  if (goneDue && !goneClosed && history.length === 0) {
+    const load = h('button', { class: 'btn small', type: 'button' }, '불러오기');
+    load.addEventListener('click', () => $('backup-file').click());
+    const ok = h('button', { class: 'btn small', type: 'button' }, '확인');
+    ok.addEventListener('click', () => {
+      goneClosed = true;
+      render();
+    });
+    return [h('section', { class: 'card tip', id: 'gone-card', role: 'status' },
+      h('p', {}, '이 앱에는 아직 기록이 없어요. 홈 화면 앱은 브라우저와 기록을 따로 둘 수 있어요. 브라우저에서 메뉴의 파일로 저장을 누른 뒤 여기서 불러오세요.'),
+      h('div', { class: 'tip-keys' }, load, ok))];
+  }
+  if (prefs.homeSeen || standalone()) return [];
+  const how = h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'dialog' }, '방법 보기');
+  how.addEventListener('click', openHome);
+  return [h('section', { class: 'card tip', id: 'home-line' }, h('p', {}, '홈 화면에 추가하면 기록이 더 오래 남아요.'), how)];
+}
+
+/** The home screen's steps for this phone (v23); 알겠어요 puts the start screen's line away for good. */
+function openHome(): void {
+  const parts = homeParts(homePhone(navigator.userAgent, navigator.maxTouchPoints));
+  $('hs-ios').hidden = !parts.ios;
+  $('hs-android').hidden = !parts.android;
+  $('hs-then').hidden = !parts.then;
+  openSheet('home-sheet');
+}
+
+$('hs-ok').addEventListener('click', () => {
+  prefs = { ...prefs, homeSeen: true };
+  save(KEYS.prefs, prefs);
+  closeSheet('home-sheet');
+  render();
+  // The line it came from is gone: the start screen's first key takes the focus.
+  document.getElementById('routine-open')?.focus();
+});
+
 function renderPractice(): void {
   const root = $('view-practice');
   const nodes: Node[] = noticeCards();
@@ -402,6 +463,7 @@ function renderPractice(): void {
     nodes.push(h('div', { class: 'hero display' },
       h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'),
       h('p', {}, '고르면 바로 시작해요. 기록은 이 폰에만 남아요.')),
+      ...keepCards(),
       h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill')));
     const pinned = cueFor(cues, null);
     // Preset routines (v5), a treadmill's programs: the picker opens over this screen.
@@ -1311,6 +1373,9 @@ function finish(): void {
   save(KEYS.session, null);
   closeSheet('finish-sheet');
   render();
+  // v23: the sheet that opens on the practice asks for a backup file at its top: at the first practice kept, five on
+  // from the last backup, or thirty days on.
+  keepAsk = shouldAskBackup(history.length, backupMark(), localDate(new Date()));
   openDetail(done.id);
   toast('연습을 저장했어요.');
 }
@@ -1350,8 +1415,46 @@ function openDetail(id: string): void {
   $('detail-blocks').replaceChildren(...s.blocks.map((block) => blockRow(block, false)));
   $<HTMLTextAreaElement>('detail-export').value = exportText(s);
   $('share-btn').hidden = typeof navigator.share !== 'function';
+  renderKeep();
   openSheet('detail-sheet');
 }
+
+/** The ask for a backup file at the top of the past-session sheet (v23), as the practice was saved, then how to restore. */
+function renderKeep(): void {
+  const ask = keepAsk;
+  const card = $('keep-card');
+  card.hidden = ask === null;
+  if (ask === null) return;
+  const saved = ask === 'saved';
+  setText($('keep-title'), saved ? '백업 파일을 저장했어요' : '백업 파일을 저장해 두세요');
+  setText($('keep-text'), ask === 'saved' ? '새 폰에서는 메뉴의 불러오기로 이 파일을 열면 돼요.' : nudgeText(ask, history.length, backupMark(), localDate(new Date())));
+  // The file's keys under the words; 나중에, then 알겠어요, by the title.
+  $('keep-keys').hidden = saved;
+  $('keep-share').hidden = !canShareFiles();
+  setText($('keep-later'), saved ? '알겠어요' : '나중에');
+}
+
+/** The file is out: the card says how to bring it back, its keys gone but the one that puts it away. */
+function keptFile(): void {
+  keepAsk = 'saved';
+  renderKeep();
+  $('keep-later').focus();
+}
+
+$('keep-save').addEventListener('click', () => {
+  saveBackupFile(false);
+  keptFile();
+});
+$('keep-share').addEventListener('click', async () => {
+  if (await shareBackupFile()) keptFile();
+});
+$('keep-later').addEventListener('click', () => {
+  keepAsk = null;
+  renderKeep();
+  // The sheet keeps the focus as the card goes.
+  $('detail-sheet').focus();
+});
+$('detail-sheet').addEventListener('close', () => { keepAsk = null; });
 
 $('copy-btn').addEventListener('click', async () => {
   const area = $<HTMLTextAreaElement>('detail-export');
@@ -1432,29 +1535,29 @@ function canShareFiles(): boolean {
   }
 }
 
+/** The last backup as the prefs keep it: its date, and the practices kept then (null for one before v23). */
+const backupMark = (): BackupMark | null => (prefs.backedUpAt ? { at: prefs.backedUpAt, count: prefs.backedUpCount ?? null } : null);
+
 function renderMenu(): void {
   setText($('version'), VERSION_LABEL);
-  // Where the records live is said once, under 앱 정보; here only the backup, a warning until there is one.
+  // Where the records live is said once, under 앱 정보; here only the backup: since v23 how long ago and how many
+  // practices since, a warning while practices are on the phone alone or the backup is due again.
+  const line = backupLine(history.length, backupMark(), localDate(new Date()));
   const status = $('backup-status');
-  setText(status, `${store.available ? '' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요. '}마지막 백업: ${prefs.backedUpAt ?? '없음'}`);
-  status.classList.toggle('warn', !store.available || prefs.backedUpAt === null);
+  setText(status, `${store.available ? '' : '이 브라우저는 저장을 막고 있어 기록이 남지 않아요. '}${line.text}`);
+  status.classList.toggle('warn', !store.available || line.warn);
   $('backup-share').hidden = !canShareFiles();
 }
 
 function backedUp(): void {
-  prefs = { ...prefs, backedUpAt: localDate(new Date()) };
+  // The practices the file holds are counted too (v23), to ask again five practices on.
+  prefs = { ...prefs, backedUpAt: localDate(new Date()), backedUpCount: history.length };
   save(KEYS.prefs, prefs);
   renderMenu();
 }
 
-$('menu-btn').addEventListener('click', () => {
-  renderMenu();
-  openSheet('menu-sheet');
-  $('menu-btn').setAttribute('aria-expanded', 'true');
-});
-$('menu-sheet').addEventListener('close', () => $('menu-btn').setAttribute('aria-expanded', 'false'));
-
-$('backup-save').addEventListener('click', () => {
+/** Downloads the backup file: 메뉴's 파일로 저장, and the ask's (v23), which says so itself. */
+function saveBackupFile(announce = true): void {
   const now = new Date();
   const url = URL.createObjectURL(new Blob([backupText(backupData(), now)], { type: BACKUP_TYPE }));
   const link = h('a', { href: url, download: backupName(now), hidden: '' });
@@ -1464,19 +1567,32 @@ $('backup-save').addEventListener('click', () => {
   // The download keeps its own copy; the URL only has to outlive the click.
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   backedUp();
-  toast('백업 파일을 저장했어요.');
-});
+  if (announce) toast('백업 파일을 저장했어요.');
+}
 
-$('backup-share').addEventListener('click', async () => {
+/** Shares the backup file (메뉴's 파일 공유, and the ask's, v23); true once it went. */
+async function shareBackupFile(): Promise<boolean> {
   const now = new Date();
   const file = new File([backupText(backupData(), now)], backupName(now), { type: BACKUP_TYPE });
   try {
     await navigator.share({ files: [file], title: '연습장 노트 백업' });
     backedUp();
+    return true;
   } catch (error) {
     if ((error as DOMException).name !== 'AbortError') toast('공유하지 못했어요. 파일로 저장을 써 보세요.');
+    return false;
   }
+}
+
+$('menu-btn').addEventListener('click', () => {
+  renderMenu();
+  openSheet('menu-sheet');
+  $('menu-btn').setAttribute('aria-expanded', 'true');
 });
+$('menu-sheet').addEventListener('close', () => $('menu-btn').setAttribute('aria-expanded', 'false'));
+
+$('backup-save').addEventListener('click', () => saveBackupFile());
+$('backup-share').addEventListener('click', () => { void shareBackupFile(); });
 
 $('backup-load').addEventListener('click', () => $('backup-file').click());
 $('backup-file').addEventListener('change', async () => {
@@ -1497,6 +1613,8 @@ $('backup-file').addEventListener('change', async () => {
   save(KEYS.history, history);
   save(KEYS.cues, cues);
   save(KEYS.routines, myRoutines);
+  // The home-screen app's note on how records come over goes with what came (v23).
+  if (added.sessions || added.cues || added.routines) goneClosed = true;
   render();
   renderMenu();
   toast(added.sessions || added.cues || added.routines ? `지난 연습 ${added.sessions}개, 스윙 큐 ${added.cues}개${added.routines ? `, 내 루틴 ${added.routines}개` : ''}를 더했어요.` : '새로 더할 기록이 없어요.');
