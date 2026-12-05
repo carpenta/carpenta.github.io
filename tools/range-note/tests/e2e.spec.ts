@@ -1066,6 +1066,40 @@ test('runs the address routine: the hand hung on the strip, a step moved on with
   expect(saved.notes).toEqual([]);
 });
 
+// ---------- v18: the driver routine, decided behind the ball ----------
+
+test('runs the driver routine: balance first on the strip, a note that asks about deciding, and the driver\'s step to decide behind the ball and take one feel', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  const pick = page.locator('#routine-sheet').getByRole('button', { name: /드라이버 집중 60구/ });
+  await expect(pick).toContainText('느낌 하나');
+  await pick.click();
+  await expect(page.locator('#club-name')).toHaveText('9번 아이언');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/5');
+  await expect(now).toContainText('피니시에서 3초');
+  await add10(page);
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-next')).toContainText('유틸리티 10구');
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /뒤에서 정하고 들어가니/);
+  await step.locator('#step-fix').click();
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /생각이 바뀐 공들/);
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/5');
+  await expect(now).toContainText('템포 소리 3:1');
+  // 유틸리티 and 3번 우드, ten balls each, then the driver.
+  for (const next of ['3번 우드 10구', '드라이버 25구']) {
+    await add10(page);
+    await expect(step).toBeVisible();
+    await expect(step.locator('#step-next')).toContainText(next);
+    await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  }
+  await expect(page.locator('#club-name')).toHaveText('드라이버');
+  await expect(now).toContainText('4/5');
+  await expect(now).toContainText('뒤에서 정하고, 들어서면 느낌 하나로');
+});
+
 // ---------- v8: routines made on the phone ----------
 
 test('makes a routine of one\'s own: a name and steps, the same club twice, followed, kept, changed and taken away', async ({ page }) => {
