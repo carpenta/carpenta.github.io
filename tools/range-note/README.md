@@ -62,7 +62,7 @@ bunx playwright test -c playwright.webkit.config.ts --workers=1 # WebKit(iPhone 
 
 | 검사 | 명령 | 결과 (2026-12-04) |
 |---|---|---|
-| 단위 | `bun run test` | 155개 통과 (v21) |
+| 단위 | `bun run test` | 157개 통과 (v21) |
 | 타입·빌드 | `bun run build` | 통과 |
 | e2e Chromium | `CI=1 bunx playwright test --workers=1` | 49개 통과 (v21) |
 | e2e WebKit(iPhone 13) | `CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1` | 49개 통과 (v21) |
