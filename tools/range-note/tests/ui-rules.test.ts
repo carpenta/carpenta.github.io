@@ -124,6 +124,13 @@ describe('the stylesheet', () => {
     expect(read('src/main.ts')).toContain("$('app').toggleAttribute('data-session', session !== null);");
   });
 
+  it('rings what has focus in silver, the keys\' chosen metal, never the LED\'s amber (v21)', () => {
+    const body = (selector: string) => rules(css).find((r) => r.selector === selector)?.body ?? '';
+    for (const focus of [':focus-visible', '.place:focus-within', '.step-edit .balls:focus-within']) expect(body(focus), focus).toMatch(/outline: 2px solid var\(--silver\); outline-offset: 2px;/);
+    expect(declared('outline(?:-color)?').filter(({ value }) => /--led\b/.test(value))).toEqual([]);
+    expect(declared('box-shadow').filter(({ selector, value }) => /focus/.test(selector) && /--led-edge/.test(value))).toEqual([]);
+  });
+
   it('lights the LED only as light: a word, a segment or an edge, never a key\'s face', () => {
     expect(declared('background(?:-color)?').filter(({ value }) => /--led\b/.test(value)).map(({ selector }) => selector)).toEqual([]);
     expect(css).not.toMatch(/--lime\b|--action\b|--glass\b/);

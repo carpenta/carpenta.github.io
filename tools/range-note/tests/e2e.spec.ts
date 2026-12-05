@@ -693,6 +693,20 @@ test('lights the lid\'s power lamp while a session runs, whichever view is up, a
   expect(await look('.tabbar', '::after', 'background-color')).toBe(on);
 });
 
+test('rings a key that has the keyboard\'s focus in silver, not the LED\'s amber (v21)', async ({ page }) => {
+  await page.goto('/');
+  const silver = await page.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--silver)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  let ring: { tag: string; colour: string; style: string; width: string } | null = null;
+  for (let i = 0; i < 12 && !ring; i++) {
+    await page.keyboard.press('Tab');
+    ring = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; if (!el || el.tagName !== 'BUTTON') return null; const cs = getComputedStyle(el); return { tag: el.tagName, colour: cs.outlineColor, style: cs.outlineStyle, width: cs.outlineWidth }; });
+  }
+  expect(ring).not.toBeNull();
+  expect(ring!.style).toBe('solid');
+  expect(ring!.width).toBe('2px');
+  expect(ring!.colour).toBe(silver);
+});
+
 test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
   const found = await page.evaluate(() => {

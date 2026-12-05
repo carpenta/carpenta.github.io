@@ -109,7 +109,9 @@ button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
 a { color: var(--led); }
-:focus-visible { outline: 2px solid var(--led); outline-offset: 2px; }
+/* What has focus is ringed in silver, the keys' chosen metal; the LED's amber stays the display's light (v21: the user
+   found an amber ring out of place on the keys). */
+:focus-visible { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* A sheet takes focus itself when it opens in WebKit, after typing too; its edge is not a control, so no ring (v8). */
 dialog:focus-visible { outline: none; }
 [hidden] { display: none !important; }
@@ -245,7 +247,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .place input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--label); font-size: var(--t-l); font-weight: var(--w-label); }
 .place input::placeholder { color: var(--label-soft); }
 .place svg { color: var(--label-soft); }
-.place:focus-within { box-shadow: var(--led-edge); }
+.place:focus-within { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* Before a session the clubs stand at the foot, under the thumb; the question stays at the top. */
 .view.start { display: flex; flex-direction: column; min-height: 100%; }
 .view.start > .bottom { display: grid; gap: var(--gap); margin-top: auto; }
@@ -503,7 +505,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .step-edit-top { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 6rem auto; align-items: center; gap: 8px; }
 .step-edit .n { font-size: var(--t-m); font-weight: var(--w-value); color: var(--label-soft); text-align: center; font-variant-numeric: tabular-nums; }
 .step-edit .balls { display: flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
-.step-edit .balls:focus-within { box-shadow: var(--led-edge); }
+.step-edit .balls:focus-within { outline: 2px solid var(--silver); outline-offset: 2px; }
 /* No width of its own, as the place field (v7): WebKit would count its natural width into the row's. */
 .step-edit .balls input { flex: 1; min-width: 0; width: 0; height: var(--tap); padding: 0; border: 0; outline: 0; background: transparent; color: var(--label); font-size: var(--t-l); font-weight: var(--w-value); text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
 .step-edit .balls input::-webkit-inner-spin-button, .step-edit .balls input::-webkit-outer-spin-button { margin: 0; appearance: none; }
