@@ -12,8 +12,8 @@ const declared = (property: string) => rules(css)
   .filter(({ selector }) => selector !== ':root')
   .flatMap(({ selector, body }) => [...body.matchAll(new RegExp(`(?:^|;)\\s*(${property})\\s*:\\s*([^;]+)`, 'g'))].map((m) => ({ selector, property: m[1], value: m[2].trim().replace(/\s*!important$/, '') })));
 const root = rules(css).filter(({ selector }) => selector === ':root').map(({ body }) => body).join(';');
-/** The machine's grounds: the body, its plates, the metal keys and pressed in, a plate pressed in, a field, the display, the tape, the bars. */
-const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
+/** The machine's grounds: the body, the page under the lid and the lid (v20), its plates, the metal keys and pressed in, a plate pressed in, a field, the display, the tape, the bars. */
+const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'lid', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
 /** The fine grain laid over every key's face, under its label (v17), and the lighter grain on the silver keys. */
 const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before';
 const SILVER_GRAIN = ".btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before";
@@ -38,18 +38,34 @@ describe('the stylesheet', () => {
     expect(declared('font-size').filter(({ value }) => !/^var\(--t-(s|m|l|xl|2xl)\)$/.test(value))).toEqual([]);
   });
 
-  it('rounds with four radii, every corner a little square (v17): the keys 6px, concentric with the keypad bed\'s 14px, and nothing round', () => {
+  it('rounds with four radii, every corner a little square (v17): the keys 6px, the lid\'s top corners 14px (v20), and nothing round', () => {
     expect(css).toMatch(/--r-key: 6px; --r-ctl: 8px; --r-card: 14px; --r-tile: 6px;/);
     const corner = /^(var\(--r-(key|ctl|card|tile)\)|0)$/;
     // The grain over a key's face takes the key's own corners; every other corner is a token.
     expect(declared('border-radius').filter(({ selector, value }) => !(selector === GRAIN && value === 'inherit') && !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
     // The keys, and the icon keys' ground when pressed, take a key's corners.
     expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', '.tab, .bar-menu']);
-    // v4's rule, kept: the keypad's bed is as round as a key plus the gap around it, so their corners share a centre.
-    const px = (name: string) => Number(new RegExp(`--${name}: (\\d+)px;`).exec(root)?.[1]);
-    const bed = rules(css).find(({ selector }) => selector === '.dock')?.body ?? '';
-    expect(bed).toMatch(/border-radius: var\(--r-card\);/);
-    expect(px('r-key') + Number(/padding: (\d+)px;/.exec(bed)?.[1])).toBe(px('r-card'));
+    // The lid (v20): its top corners a plate's, its foot square on the screen's edge.
+    expect(rules(css).find(({ selector }) => selector === '.dock')?.body).toMatch(/border-radius: var\(--r-card\) var\(--r-card\) 0 0;/);
+  });
+
+  it('lays the machine over the page\'s foot as a lid (v20): the dock and the views\' keys one panel in the lid\'s colour, the top one lit along its edge with a lip and its shade up the page, over the views by the room they keep at their foot', () => {
+    const body = (selector: string) => rules(css).find((r) => r.selector === selector)?.body ?? '';
+    expect(root).toMatch(/--lid-overlap: \d+px;/);
+    for (const part of ['.dock', '.tabbar']) expect(body(part), part).toMatch(/background: var\(--lid\);/);
+    // The top piece: the machine in a session, the views' keys alone before one and on the other views.
+    const top = 'box-shadow: var(--lid-edge), var(--lid-lip), var(--lid-drop);';
+    for (const part of ['.dock', '.dock[hidden] + .tabbar']) {
+      expect(body(part), part).toContain(top);
+      expect(body(part), part).toContain('margin-top: calc(-1 * var(--lid-overlap));');
+    }
+    expect(body('.views')).toContain('padding-bottom: var(--lid-overlap);');
+    // The lid a step lighter than the page under it, and its shade falls up the page.
+    const light = (name: string) => { const n = parseInt(new RegExp(`--${name}: #([0-9a-f]{6});`).exec(root)?.[1] ?? '0', 16); return (n >> 16) + ((n >> 8) & 255) + (n & 255); };
+    expect(light('lid')).toBeGreaterThan(light('housing-deep'));
+    for (const page of ['html', 'body']) expect(body(page), page).toContain('background: var(--housing-deep);');
+    expect(root).toMatch(/--lid-drop: 0 -\d+px \d+px rgb\(0 0 0 \/ \.\d+\);/);
+    expect(root).toMatch(/--lid-edge: inset 0 1px 0 rgb\(255 255 255 \/ \.\d+\);/);
   });
 
   it('draws every line 1px: borders, rules and edges', () => {
@@ -74,7 +90,7 @@ describe('the stylesheet', () => {
   });
 
   it('casts shadows from the machine\'s tokens only: a metal key\'s cut edge, its seat and pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
-    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
+    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge|lid-edge|lid-lip|lid-drop)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
     // A key's edge is cut evenly all round, not lit along its top (v17).
     for (const edge of ['metal-edge', 'silver-edge']) expect(root, edge).toMatch(new RegExp(`--${edge}: inset 0 0 0 1px rgb\\(255 255 255 / \\.\\d+\\);`));
@@ -150,9 +166,10 @@ describe('the page', () => {
     expect(html).not.toMatch(/<select\b/);
   });
 
-  it('draws no picture under the screens: the machine\'s body is the page (v14)', () => {
+  it('draws no picture under the screens: the page is the machine\'s darker ground (v14), under the lid (v20), the browser\'s bar the same', () => {
     expect(html).not.toMatch(/<canvas\b/);
-    expect(html).toMatch(/<meta name="theme-color" content="#2b2e33" \/>/);
+    expect(html).toMatch(/<meta name="theme-color" content="#222428" \/>/);
+    expect(read('public/manifest.webmanifest')).toMatch(/"theme_color": "#222428"/);
   });
 
   it('shows the count on the display in LED digits, its figure kept in words for screen readers', () => {
