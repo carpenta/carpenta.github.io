@@ -93,6 +93,27 @@ export const ROUTINES: readonly Routine[] = [
     notes: { feel: '예: 왼발을 딛고 내려오니 공이 먼저 맞음', fix: '예: 드라이버에서 어깨가 먼저 돎, 그 공들이 뒤땅' },
   },
   {
+    // Address (v16): the setup before the swing, through what coaches give for it (sources in docs/DESIGN.md). The
+    // distance from the ball with the right hand hung off the grip (Butch Harmon: below the shaft too close, over the left
+    // hand too far); the ball where the practice swing brushed the mat, the bottom of the arc (Harvey Penick, Jack
+    // Nicklaus); the hips folded and the arms hanging (Nicklaus's posture); on the driver, a club along the thighs to see
+    // where the body aims, a line apart from the toes' (Penick); and the driver's own order, the club in the middle and
+    // only the hands moved left (김수현, KLPGA). The face to a spot and a stick by the toes are the direction routine's
+    // already, and the grip is left out, as no screen can see it. The 7-iron and the driver come twice in a row, each
+    // second time on a row of its own (v8).
+    id: 'address-70',
+    title: '어드레스 70구',
+    summary: '공과의 거리, 공 위치, 자세, 정렬을 하나씩 맞추고 드라이버 순서까지',
+    steps: [
+      { club: '9i', balls: 10, focus: '오른손 늘어뜨려 공과의 거리 맞추기' },
+      { club: '7i', balls: 15, focus: '빈스윙이 스친 자리 보고 공 놓기' },
+      { club: '7i', balls: 15, focus: '엉덩이부터 접고, 팔은 툭 늘어뜨리기' },
+      { club: 'dr', balls: 15, focus: '클럽을 허벅지에 대 몸이 보는 곳 확인' },
+      { club: 'dr', balls: 15, focus: '클럽 가운데 두고 선 뒤, 손만 왼쪽으로' },
+    ],
+    notes: { feel: '예: 손을 늘어뜨리니 그립 자리와 맞음, 정타가 늘어남', fix: '예: 허벅지 선이 오른쪽을 봄, 드라이버도 오른쪽으로' },
+  },
+  {
     id: 'short-70',
     title: '숏게임 70구',
     summary: '웨지 거리 맞추기 위주, 아이언은 리듬만',

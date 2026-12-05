@@ -87,6 +87,22 @@ describe('practice routines (v5)', () => {
     expect(sequence.notes?.feel).toContain('왼발');
     expect(sequence.notes?.fix).toContain('어깨가 먼저');
   });
+
+  it('make the address one set up before it swings: the right hand hung for the distance, the ball where the practice swing brushed, the hips folded, then on the driver the thighs\' line and its own order', () => {
+    const address = findRoutine('address-70')!;
+    const focus = address.steps.map((s) => s.focus);
+    expect(focus[0]).toContain('오른손 늘어뜨려');
+    const ball = focus.findIndex((f) => f.includes('스친 자리'));
+    const posture = focus.findIndex((f) => f.includes('엉덩이부터 접고'));
+    expect(ball).toBeGreaterThan(0);
+    expect(posture).toBeGreaterThan(ball);
+    // The driver twice in a row, the thighs' line before its own order (the second on a row of its own, v8).
+    expect(address.steps.filter((s) => s.club === 'dr').map((s) => s.focus)).toEqual([expect.stringContaining('허벅지'), expect.stringContaining('손만 왼쪽으로')]);
+    expect(address.steps.at(-1)?.club).toBe('dr');
+    // The note asks what the setup changed: where the hand hung, where the thighs pointed.
+    expect(address.notes?.feel).toContain('손을 늘어뜨리니');
+    expect(address.notes?.fix).toContain('허벅지 선');
+  });
 });
 
 describe('routines made on the phone (v8)', () => {
