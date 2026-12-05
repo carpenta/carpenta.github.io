@@ -146,6 +146,17 @@
     <dialog class="sheet" tabindex="-1" id="detail-sheet" aria-labelledby="detail-title">
       <header class="sheet-head"><h2 id="detail-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
       <div class="sheet-body">
+        <!-- The ask for a backup file as the practice is saved (v23): at the first one kept, five on from the last backup,
+             or thirty days on; then how to bring the file back. Its keys are 메뉴's, in gunmetal: the sheet's one silver
+             key stays 일지용 복사. -->
+        <section class="box group backup-ask" id="keep-card" aria-labelledby="keep-title" hidden>
+          <div class="backup-head"><h3 id="keep-title">백업 파일을 저장해 두세요</h3><button class="btn small" id="keep-later" type="button">나중에</button></div>
+          <p class="hint" id="keep-text"></p>
+          <div class="actions" id="keep-keys">
+            <button class="btn" id="keep-save" type="button">파일로 저장</button>
+            <button class="btn" id="keep-share" type="button" hidden>파일 공유</button>
+          </div>
+        </section>
         <dl class="facts" id="detail-facts"></dl>
         <ol class="blocks box" id="detail-blocks"></ol>
         <label class="field"><span>골프 일지 '연습 기록 요약' 표에 붙일 한 줄</span><textarea id="detail-export" rows="4" readonly></textarea></label>
@@ -155,6 +166,23 @@
         </div>
         <button class="btn danger" id="delete-btn" type="button"><svg data-icon="trash" data-size="ctl"></svg><span>이 연습 지우기</span></button>
       </div>
+    </dialog>
+
+    <!-- The home screen's steps for this phone (v23, after Fairway Note's v52), from the start screen's line: the
+         iPhone's with its note on its own records, the Android's, or both. 알겠어요 puts the line away for good. -->
+    <dialog class="sheet" tabindex="-1" id="home-sheet" aria-labelledby="home-title" aria-describedby="hs-why">
+      <header class="sheet-head"><h2 id="home-title">홈 화면에 추가해 두세요</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="hs-why">브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요. iPhone Safari는 7일이에요. 홈 화면에서 열면 기록이 더 오래 남아요.</p>
+        <ul class="box home-steps">
+          <li id="hs-ios"><b>iPhone</b>Safari의 공유 메뉴에서 홈 화면에 추가를 고르세요.</li>
+          <li id="hs-android"><b>Android</b>Chrome 메뉴에서 홈 화면에 추가를 고르세요.</li>
+        </ul>
+        <p class="hint" id="hs-then">iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. Safari에서 남긴 기록은 메뉴에서 파일로 저장한 뒤, 홈 화면 앱의 메뉴에서 불러오면 옮겨져요.</p>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn primary" id="hs-ok" type="button">알겠어요</button>
+      </footer>
     </dialog>
 
     <dialog class="sheet" tabindex="-1" id="cue-sheet" aria-labelledby="cue-sheet-title">

@@ -211,8 +211,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .hint { font-size: var(--t-m); color: var(--label-soft); }
 .error { color: var(--fault); }
 .title { font-size: var(--t-l); font-weight: var(--w-value); }
-.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.notice p { flex: 1 1 12rem; }
+.notice, .tip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.notice p, .tip p { flex: 1 1 12rem; }
 .coach { font-size: var(--t-s); color: var(--label-soft); text-align: center; }
 
 /* ---------- A display at the top of each view: before a session the question on 연습 (.hero), and since v22 the
@@ -654,6 +654,16 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .group { display: grid; gap: 10px; }
 .group + .group { padding-top: 14px; border-top: 1px solid var(--line); }
 .group h3 { font-size: var(--t-l); font-weight: var(--w-value); }
+
+/* ---------- Keeping the records (v23): the start screen's note with two keys, the ask atop the past-session sheet,
+   the home screen's steps, and a sheet's one key across its foot ---------- */
+.tip-keys { display: flex; gap: 8px; margin-left: auto; }
+.backup-ask { padding: 14px var(--m); }
+.backup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-steps li { padding: 10px 0; font-size: var(--t-m); line-height: 1.45; }
+.home-steps li:not([hidden]) + li:not([hidden]) { border-top: 1px solid var(--line); }
+.home-steps b { margin-right: 6px; font-weight: var(--w-value); }
+.sheet-foot > .btn:only-child { grid-column: 1 / -1; }
 
 /* ---------- Floating messages: a raised plate with the drop under it ---------- */
 .toast, .update-prompt {

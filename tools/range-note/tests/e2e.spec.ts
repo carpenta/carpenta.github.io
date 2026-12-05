@@ -70,6 +70,22 @@ async function typeCount(page: Page, value: string) {
 const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
 const tab = (page: Page, name: '연습' | '지난 연습' | '스윙 큐') => page.getByRole('tab', { name, exact: true });
 
+const PREFS = 'range-note:prefs:v1';
+/** A local date some days before today. */
+const daysAgo = (days: number) => {
+  const x = new Date();
+  x.setDate(x.getDate() - days);
+  return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+};
+/** Saves the session under way as it was counted, from the top bar's stop key; the past-session sheet opens on it. */
+async function saveSession(page: Page) {
+  await page.getByRole('button', { name: '마치기' }).click();
+  await page.locator('#finish-save').click();
+  await expect(page.locator('#detail-sheet')).toBeVisible();
+}
+/** As opened from the home screen (v23): iOS's own flag, since the display mode cannot be set in a test. */
+const fromHomeScreen = (page: Page) => page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }));
+
 test('opens on the start screen with nothing saved, writes nothing, and links back to the site from 메뉴 (v21)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#title')).toHaveText('Range Note');
@@ -252,13 +268,18 @@ test('backs up to a file and adds it on another device without replacing anythin
   const { iso } = today();
   await seed(page, { [HISTORY]: [done('a', iso, [{ club: 'dr', balls: 50, center: 3, left: 1 }])], [CUES]: [{ id: 'c1', title: '리듬', steps: ['천천히'], club: '', pinned: true, date: iso }] });
   await page.getByRole('button', { name: '메뉴' }).click();
-  await expect(page.locator('#backup-status')).toContainText('마지막 백업: 없음');
+  // How many practices are on the phone alone, as a warning, until the first backup (v23).
+  await expect(page.locator('#backup-status')).toHaveText('마지막 백업: 없음 · 지난 연습 1개가 이 폰에만 있어요');
+  await expect(page.locator('#backup-status')).toHaveClass(/warn/);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 저장' }).click()]);
   expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
   // File version 3 since v8 (with the routines made on the phone); the session seeded as record version 1 goes back as 2.
   expect(JSON.parse(file)).toMatchObject({ app: 'range-note', version: 3, history: [{ id: 'a', version: 2, notes: [] }], cues: [{ id: 'c1' }], routines: [] });
-  await expect(page.locator('#backup-status')).toContainText(`마지막 백업: ${iso}`);
+  // The backup's date in days, no warning, and how many practices it held, to ask again five on (v23).
+  await expect(page.locator('#backup-status')).toHaveText(`마지막 백업: ${iso} (오늘)`);
+  await expect(page.locator('#backup-status')).not.toHaveClass(/warn/);
+  expect(await stored(page, PREFS)).toMatchObject({ backedUpAt: iso, backedUpCount: 1 });
 
   const other = await browser.newContext();
   const phone = await other.newPage();
@@ -274,6 +295,125 @@ test('backs up to a file and adds it on another device without replacing anythin
   await phone.getByRole('tab', { name: '지난 연습' }).click();
   await expect(phone.locator('#history-list .item')).toHaveCount(1);
   await other.close();
+});
+
+test('asks for a backup file as the first practice is saved, then says how to bring it back (v23)', async ({ page }) => {
+  const { iso } = today();
+  await start(page);
+  await add10(page);
+  await saveSession(page);
+  const card = page.locator('#keep-card');
+  await expect(card).toBeVisible();
+  await expect(card.locator('h3')).toHaveText('백업 파일을 저장해 두세요');
+  await expect(card.locator('p')).toHaveText('기록은 이 폰에만 있어요. 폰을 바꾸거나 브라우저가 기록을 지워도 이 파일로 되살릴 수 있어요.');
+  // At the top of the sheet, over the journal's row.
+  expect(await page.locator('#detail-sheet .sheet-body > *').first().getAttribute('id')).toBe('keep-card');
+  const [download] = await Promise.all([page.waitForEvent('download'), card.getByRole('button', { name: '파일로 저장' }).click()]);
+  expect(download.suggestedFilename()).toBe(`range-note-backup-${iso}.json`);
+  expect(JSON.parse(readFileSync((await download.path())!, 'utf8')).history).toHaveLength(1);
+  await expect(card.locator('h3')).toHaveText('백업 파일을 저장했어요');
+  await expect(card.locator('p')).toHaveText('새 폰에서는 메뉴의 불러오기로 이 파일을 열면 돼요.');
+  await expect(card.getByRole('button', { name: '파일로 저장' })).toBeHidden();
+  expect(await stored(page, PREFS)).toMatchObject({ backedUpAt: iso, backedUpCount: 1 });
+  await card.getByRole('button', { name: '알겠어요' }).click();
+  await expect(card).toBeHidden();
+  await expect(page.locator('#detail-sheet')).toBeVisible();
+  // The next practice is one since the backup: nothing asked.
+  await page.keyboard.press('Escape');
+  await page.locator('#start-clubs').getByRole('button', { name: '드라이버', exact: true }).click();
+  await add10(page);
+  await saveSession(page);
+  await expect(card).toBeHidden();
+});
+
+test('asks again five practices after the last backup or thirty days on, and only as a practice is saved (v23)', async ({ page }) => {
+  const base = '기록은 이 폰에만 있어요. 폰을 바꾸거나 브라우저가 기록을 지워도 이 파일로 되살릴 수 있어요.';
+  const past = [1, 2, 3, 4, 5].map((n) => done(`p${n}`, daysAgo(n), [{ club: '7i', balls: 30 }]));
+  // One practice was kept at the backup four days ago; four more since, and the fifth now.
+  await seed(page, { [HISTORY]: past, [PREFS]: { place: '인도어 연습장', backedUpAt: daysAgo(4), backedUpCount: 1 } });
+  await page.locator('#start-clubs').getByRole('button', { name: '7번 아이언', exact: true }).click();
+  await add10(page);
+  await saveSession(page);
+  const card = page.locator('#keep-card');
+  await expect(card.locator('p')).toHaveText(`${base} 마지막 백업 뒤 연습 5개를 저장했어요.`);
+  await card.getByRole('button', { name: '나중에' }).click();
+  await expect(card).toBeHidden();
+  // A past practice opened from the list asks nothing.
+  await page.keyboard.press('Escape');
+  await tab(page, '지난 연습').click();
+  await page.locator('#history-list .item').first().click();
+  await expect(page.locator('#detail-sheet')).toBeVisible();
+  await expect(card).toBeHidden();
+  // A backup made before v23 counted nothing: thirty days on, it is asked for by the days.
+  await seed(page, { [HISTORY]: past.slice(0, 1), [PREFS]: { place: '인도어 연습장', backedUpAt: daysAgo(30) } });
+  await page.locator('#start-clubs').getByRole('button', { name: '7번 아이언', exact: true }).click();
+  await add10(page);
+  await saveSession(page);
+  await expect(card.locator('p')).toHaveText(`${base} 마지막 백업이 30일 전이에요.`);
+});
+
+test('says once on the start screen that the home screen keeps records longer, with the phone\'s steps in a sheet (v23)', async ({ page }) => {
+  await page.goto('/');
+  const line = page.locator('#home-line');
+  await expect(line).toBeVisible();
+  await expect(line.locator('p')).toHaveText('홈 화면에 추가하면 기록이 더 오래 남아요.');
+  // Under the start screen's display, which stays the view's top (v22).
+  expect(await page.locator('#view-practice > *').evaluateAll((els) => els.slice(0, 2).map((el) => el.id || el.className))).toEqual(['hero display', 'home-line']);
+  await line.getByRole('button', { name: '방법 보기' }).click();
+  const sheet = page.locator('#home-sheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('h2')).toHaveText('홈 화면에 추가해 두세요');
+  await expect(page.locator('#hs-why')).toHaveText('브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요. iPhone Safari는 7일이에요. 홈 화면에서 열면 기록이 더 오래 남아요.');
+  // This phone's steps: an iPhone's (WebKit's iPhone 13) with its note on its own records, or both where it cannot tell.
+  const iphone = await page.evaluate(() => /iPhone/.test(navigator.userAgent));
+  await expect(page.locator('#hs-ios')).toBeVisible();
+  await expect(page.locator('#hs-android')).toBeVisible({ visible: !iphone });
+  await expect(page.locator('#hs-then')).toHaveText('iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. Safari에서 남긴 기록은 메뉴에서 파일로 저장한 뒤, 홈 화면 앱의 메뉴에서 불러오면 옮겨져요.');
+  // Closed without 알겠어요, the line stays; 알겠어요 puts it away for good.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(line).toBeVisible();
+  await line.getByRole('button', { name: '방법 보기' }).click();
+  await sheet.getByRole('button', { name: '알겠어요' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(line).toHaveCount(0);
+  expect(await stored(page, PREFS)).toMatchObject({ homeSeen: true });
+  await page.reload();
+  await expect(page.locator('#start-clubs')).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
+test('in the home-screen app: no line about adding it, and with nothing stored, how records come over from the browser (v23)', async ({ page }) => {
+  const { iso } = today();
+  await fromHomeScreen(page);
+  await page.goto('/');
+  await expect(page.locator('#start-clubs')).toBeVisible();
+  await expect(page.locator('#home-line')).toHaveCount(0);
+  const card = page.locator('#gone-card');
+  await expect(card).toBeVisible();
+  await expect(card.locator('p')).toHaveText('이 앱에는 아직 기록이 없어요. 홈 화면 앱은 브라우저와 기록을 따로 둘 수 있어요. 브라우저에서 메뉴의 파일로 저장을 누른 뒤 여기서 불러오세요.');
+  // 불러오기 is 메뉴's: what it adds, the card goes with.
+  const file = JSON.stringify({ app: 'range-note', version: 3, history: [done('a', iso, [{ club: 'dr', balls: 20 }])], cues: [], routines: [] });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), card.getByRole('button', { name: '불러오기' }).click()]);
+  await chooser.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+  await expect(page.locator('#toast')).toHaveText('지난 연습 1개, 스윙 큐 0개를 더했어요.');
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#start-clubs')).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test('puts the home-screen app\'s note away with 확인 for the visit, and keeps it away once anything is stored (v23)', async ({ page }) => {
+  await fromHomeScreen(page);
+  await page.goto('/');
+  const card = page.locator('#gone-card');
+  await card.getByRole('button', { name: '확인' }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(card).toBeVisible();
+  await seed(page, { [CUES]: [{ id: 'c1', title: '리듬', steps: ['천천히'], club: '', pinned: true, date: today().iso }] });
+  await expect(page.locator('#start-clubs')).toBeVisible();
+  await expect(card).toHaveCount(0);
 });
 
 test('copies an unreadable stored value aside and starts clean', async ({ page }) => {
@@ -567,6 +707,8 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['템포', async (page) => { await page.keyboard.press('Escape'); await page.locator('#tempo-open').click(); }],
   ['템포 중', (page) => page.locator('#tempo-start').click()],
   ['마치기', async (page) => { await page.keyboard.press('Escape'); await page.getByRole('button', { name: '마치기' }).click(); }],
+  // The ask for a backup file at the top of the sheet that opens as the practice is saved (v23).
+  ['백업 권함', (page) => page.locator('#finish-save').click()],
   ['지난 연습', async (page) => { await page.keyboard.press('Escape'); await tab(page, '지난 연습').click(); }],
   ['상세', (page) => page.locator('#history-list .item').first().click()],
   ['스윙 큐', async (page) => { await page.keyboard.press('Escape'); await tab(page, '스윙 큐').click(); }],
@@ -575,6 +717,9 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['메뉴', (page) => page.getByRole('button', { name: '메뉴' }).click()],
   // A free practice's first moments (v22): the start check where a cue would stand, until the first ball.
   ['시작 점검', async (page) => { await page.keyboard.press('Escape'); await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#start-clubs button').first().click(); }],
+  // Keeping the records (v23): the home screen's steps over a fresh start, then the home-screen app with nothing stored.
+  ['홈 화면 안내', async (page) => { await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#home-line button').click(); }],
+  ['빈 홈 화면 앱', async (page) => { await page.keyboard.press('Escape'); await fromHomeScreen(page); await page.goto('/'); }],
 ];
 
 /**
