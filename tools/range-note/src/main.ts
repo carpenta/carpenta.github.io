@@ -5,6 +5,7 @@ import './style.css';
 import { BACKUP_TYPE, backupName, backupText, mergeBackup, parseBackup, type BackupData } from './backup';
 import { CLUBS, clubGlyph, clubName, isClub, type ClubId } from './clubs';
 import { CUES_MAX, cueFor, parseCues, splitSteps, TITLE_MAX, togglePin, type Cue } from './cues';
+import { CUE_SETS, cueFromSet, keepsSet, recommendCueSet, type Recommendation } from './cue-sets';
 import { $, h, setText } from './dom';
 import { icon } from './icons';
 import { drawLed, ledText } from './led';
@@ -15,6 +16,7 @@ import {
   STEPS_MAX, type Routine, type StepDraft,
 } from './routines';
 import { NINE, NINE_SHOTS, shuffle } from './round';
+import { reviewStep, summarizeRoutine } from './review';
 import { HINT_TEXT, missHint, showsAgain } from './hints';
 import { play as playTempo, playing as tempoPlaying, stop as stopTempo } from './metronome';
 import { DEFAULT_TEMPO, EVERY, PACES, tempoLabel, tempoSeconds, type Tempo } from './tempo';
@@ -51,6 +53,8 @@ let editingCue: string | null = null;
 let promptedStep = '';
 /** The routines made on the phone (v8), newest first; routines.ts looks them up with the presets. */
 let myRoutines: Routine[] = [];
+/** The start check on 스윙 큐's display (v22): a set picked on its keys, or null for the one recommended. */
+let shownSet: string | null = null;
 
 function newId(): string {
   try {
@@ -193,6 +197,13 @@ function cueCard(cue: Cue): HTMLElement {
   return h('section', { class: 'cue-strip', id: 'cue-now', 'aria-label': '스윙 큐' },
     h('div', { class: 'cue-head' }, icon('cue', 'pill'), h('p', { class: 'title' }, cue.title), h('span', { class: 'tag' }, cue.club ? clubName(cue.club) : '공통')),
     h('ol', { class: 'steps' }, ...cue.steps.map((step) => h('li', {}, step))));
+}
+
+/** A free practice's first moments with no cue for the club (v22): the start check recommended, as a cue's strip. */
+function startCard(pick: Recommendation): HTMLElement {
+  return h('section', { class: 'cue-strip', id: 'cue-start', 'aria-label': '시작 점검' },
+    h('div', { class: 'cue-head' }, icon('cue', 'pill'), h('p', { class: 'title' }, `시작 점검 · ${pick.set.title}`), h('span', { class: 'tag' }, '추천')),
+    h('ol', { class: 'steps' }, ...pick.set.steps.map((step) => h('li', {}, step))));
 }
 
 /** Keeps a club's name with its count, and a label with its figure, on one line when a long list wraps (display only). */
@@ -362,6 +373,9 @@ function renderPractice(): void {
     if (pattern) nodes.push(pattern);
     const cue = cueFor(cues, inHand(s));
     if (cue) nodes.push(cueCard(cue));
+    // What to check as practice starts (v22): before the first ball of a practice of one's own, the set recommended from
+    // the last session, where a cue would stand. A routine and the nine holes bring their own first step.
+    else if (sum.balls === 0 && !s.routine && !s.round) nodes.push(startCard(recommendCueSet(history)));
     // Notes while practising (v3): what was felt and what to fix, a tap from the cue, written with the club in hand.
     nodes.push(h('div', { class: 'note-add', role: 'group', 'aria-label': '메모와 목표' },
       ...(['feel', 'fix'] as const).map((kind) => {
@@ -385,7 +399,7 @@ function renderPractice(): void {
     place.value = typed ? typed.value : prefs.place;
     // The question on the machine's display (v14), the place as a field under it; the clubs at the foot, under the
     // thumb, since a club tapped starts the session.
-    nodes.push(h('div', { class: 'hero' },
+    nodes.push(h('div', { class: 'hero display' },
       h('h2', { id: 'start-label' }, '어떤 클럽부터 칠까요?'),
       h('p', {}, '고르면 바로 시작해요. 기록은 이 폰에만 남아요.')),
       h('label', { class: 'place' }, h('span', {}, '장소'), place, icon('pencil', 'pill')));
@@ -424,18 +438,21 @@ function durationParts(total: number): [number, string][] {
 
 function renderHistory(): void {
   const root = $('view-history');
+  // The month on a display at the top (v22), as the start screen's question is: its figures in the display's light.
   if (history.length === 0) {
-    root.replaceChildren(h('section', { class: 'card' },
-      h('p', { class: 'title' }, '아직 마친 연습이 없어요'),
-      h('p', { class: 'hint' }, '연습 화면에서 마치기를 누르면 여기에 쌓이고, 골프 일지에 붙일 한 줄로 복사할 수 있어요.')));
+    root.replaceChildren(h('section', { class: 'display', id: 'history-display', 'aria-labelledby': 'history-empty' },
+      h('h2', { id: 'history-empty' }, '아직 마친 연습이 없어요'),
+      h('p', {}, '연습 화면에서 마치기를 누르면 여기에 쌓이고, 골프 일지에 붙일 한 줄로 복사할 수 있어요.')));
     return;
   }
   const now = new Date();
   const month = monthOf(localDate(now));
   const sum = monthSummary(history, month);
-  const nodes: Node[] = [h('section', { class: 'card', 'aria-labelledby': 'month-title' },
-    h('h2', { class: 'title', id: 'month-title' }, `${now.getMonth() + 1}월`),
-    h('div', { class: 'stats', id: 'month-stats' }, stat('연습', [[sum.sessions, '번']]), stat('공', [[sum.balls, '구']]), stat('시간', sum.minutes ? durationParts(sum.minutes) : [])))];
+  const last = history[0];
+  const nodes: Node[] = [h('section', { class: 'display', id: 'history-display', 'aria-labelledby': 'month-title' },
+    h('h2', { id: 'month-title' }, `${now.getMonth() + 1}월`),
+    h('div', { class: 'stats', id: 'month-stats' }, stat('연습', [[sum.sessions, '번']]), stat('공', [[sum.balls, '구']]), stat('시간', sum.minutes ? durationParts(sum.minutes) : [])),
+    h('p', { id: 'history-last' }, together(`마지막 연습 · ${shortDate(last.date)} · ${totals(last.blocks).balls}구`)))];
   const clubs = clubTotals(history, month);
   if (clubs.length) {
     const most = clubs[0].balls;
@@ -462,15 +479,49 @@ function renderHistory(): void {
 
 function renderCues(): void {
   const root = $('view-cues');
+  // What to check as practice starts (v22), on a display at the top: the set recommended from the last session, or the
+  // one picked on the keys under it, as a treadmill's display shows the program its keys pick.
+  const pick = recommendCueSet(history);
+  const shown = CUE_SETS.find((set) => set.id === shownSet) ?? pick.set;
+  const recommended = shown.id === pick.set.id;
+  const nodes: Node[] = [h('section', { class: 'display', id: 'cue-display', 'aria-labelledby': 'cue-display-title' },
+    h('div', { class: 'display-head' }, h('h2', { id: 'cue-display-title' }, shown.title),
+      h('span', { class: 'tag' }, recommended ? '오늘 추천' : shown.club ? clubName(shown.club) : '공통')),
+    h('p', {}, recommended ? pick.reason : shown.why),
+    h('ol', { class: 'steps' }, ...shown.steps.map((step) => h('li', {}, step))))];
+  nodes.push(h('div', { class: 'set-keys', id: 'cue-sets', role: 'group', 'aria-label': '시작 점검 큐 세트' }, ...CUE_SETS.map((set) => {
+    const key = h('button', { class: 'btn', type: 'button', 'data-set': set.id, 'aria-pressed': String(set.id === shown.id) },
+      h('span', {}, set.title), set.id === pick.set.id ? h('small', {}, '추천') : null);
+    key.addEventListener('click', () => {
+      shownSet = set.id;
+      render();
+      document.querySelector<HTMLButtonElement>(`#cue-sets [data-set="${set.id}"]`)?.focus();
+    });
+    return key;
+  })));
+  const kept = keepsSet(cues, shown);
+  const keep = h('button', { class: 'btn', type: 'button', id: 'cue-keep' }, icon('plus', 'ctl'), kept ? '내 큐에 있어요' : '내 큐에 담기');
+  keep.toggleAttribute('disabled', kept);
+  keep.addEventListener('click', () => {
+    if (cues.length >= CUES_MAX) {
+      toast(`큐는 ${CUES_MAX}개까지 담을 수 있어요. 안 쓰는 큐를 지우고 담아 주세요.`);
+      return;
+    }
+    const cue = cueFromSet(shown, cues, newId(), localDate(new Date()));
+    cues = [cue, ...cues];
+    save(KEYS.cues, cues);
+    render();
+    toast(cue.pinned ? '내 큐에 담고 고정했어요. 연습 화면 맨 위에 보여요.' : '내 큐에 담았어요.');
+  });
   const add = h('button', { class: 'btn primary', type: 'button', id: 'cue-add' }, icon('plus', 'ctl'), '큐 추가');
   add.addEventListener('click', () => openCue(null));
-  const nodes: Node[] = [add];
+  nodes.push(keep, h('h2', { class: 'label', id: 'my-cues-title' }, '내 큐'), add);
   if (cues.length === 0) {
     nodes.push(h('section', { class: 'card' },
       h('p', { class: 'title' }, '연습 중 찾은 느낌을 단계로 적어 두세요'),
       h('p', { class: 'hint' }, '클럽을 정하면 그 클럽을 칠 때, 공통 큐는 고정하면 연습 화면 맨 위에 보여요. 마치기에서 오늘 찾은 큐를 바로 더할 수도 있어요.')));
   } else {
-    nodes.push(h('ol', { class: 'cue-list', id: 'cue-list' }, ...cues.map((cue) => h('li', {}, cueItem(cue)))));
+    nodes.push(h('ol', { class: 'cue-list', id: 'cue-list', 'aria-labelledby': 'my-cues-title' }, ...cues.map((cue) => h('li', {}, cueItem(cue)))));
   }
   root.replaceChildren(...nodes);
 }
@@ -640,7 +691,10 @@ function routineStrip(s: Session): HTMLElement | null {
   const line = step
     ? h('p', { class: 'routine-step' }, h('b', {}, `${clubName(step.club)} ${step.balls}/${step.target}구`), step.focus ? h('span', {}, step.focus) : null)
     : h('p', { class: 'routine-step' }, h('span', {}, '루틴을 다 쳤어요. 마치기로 오늘 연습을 저장하세요.'));
-  return h('section', { class: 'routine-now', id: 'routine-now', 'aria-label': '연습 루틴' }, head, line, bar);
+  // How to tell the step went right (v22), under what to work on; a short phone leaves it to the step's end.
+  const check = step ? routine.steps[at]?.check : undefined;
+  return h('section', { class: 'routine-now', id: 'routine-now', 'aria-label': '연습 루틴' }, head, line,
+    check ? h('p', { class: 'routine-check' }, `확인 · ${check}`) : null, bar);
 }
 
 let stepKind: NoteKind = 'feel';
@@ -666,7 +720,21 @@ function openStep(): void {
   setText($('step-title'), step.done ? `${name} ${step.balls}구 끝` : `${name} ${step.balls}/${step.target}구에서 넘어가기`);
   setText($('step-hint'), step.focus ? `이번 목표 · ${step.focus}` : '');
   $('step-hint').hidden = !step.focus;
+  // How to tell it went right (v22), as the strip said it; a short phone's strip leaves it to here.
+  const own = routine.steps[step.index];
+  setText($('step-check'), own?.check ? `확인 · ${own.check}` : '');
+  $('step-check').hidden = !own?.check;
+  // The step read back (v22): its balls in a line and one hint, by its routine and how they went.
+  const block = current(s);
+  const review = reviewStep(routine, block.club === step.club ? block : null);
+  setText($('step-review-line'), review.line);
+  setText($('step-review-hint'), review.hint);
+  $('step-review-hint').hidden = !review.hint;
+  $('step-review').dataset.kind = review.kind;
   setText($('step-next'), next ? `다음 · ${clubName(next.club)} ${next.balls}구${next.focus ? `, ${next.focus}` : ''}` : '마지막 클럽이에요. 이어서 오늘 연습을 마쳐요.');
+  // Why the next step is there (v22), under it.
+  setText($('step-why'), next?.why ?? '');
+  $('step-why').hidden = !next?.why;
   setText($('step-skip'), next ? '메모 없이 다음' : '메모 없이 마치기');
   setText($('step-save'), next ? '저장하고 다음' : '저장하고 마치기');
   $<HTMLTextAreaElement>('step-text').value = '';
@@ -1149,6 +1217,18 @@ function openFinish(): void {
   const played9 = roundLine(s.round);
   $('finish-round').hidden = !played9;
   if (played9) setText($('finish-round'), played9);
+  // A routine read back (v22): a line a step, then the step that went best and the one to look at next time.
+  const routine = s.routine ? findRoutine(s.routine.id) : null;
+  const read = routine && s.routine ? summarizeRoutine(routine, s.blocks, s.routine.step) : null;
+  $('f-routine-row').hidden = !routine || !read || read.rows.length === 0;
+  if (routine && read) {
+    setText($('f-routine-title'), `루틴 · ${routine.title}`);
+    $('f-routine').replaceChildren(...read.rows.map((row) => h('li', {}, row)));
+    setText($('f-routine-best'), read.best ?? '');
+    $('f-routine-best').hidden = !read.best;
+    setText($('f-routine-work'), read.work ?? '');
+    $('f-routine-work').hidden = !read.work;
+  }
   // What was written while practising, to look at while writing how it went (v3).
   $('f-notes').replaceChildren(...s.notes.map((note) => noteRow(note, false)));
   $('f-notes-row').hidden = s.notes.length === 0;

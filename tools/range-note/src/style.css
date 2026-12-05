@@ -215,8 +215,10 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .notice p { flex: 1 1 12rem; }
 .coach { font-size: var(--t-s); color: var(--label-soft); text-align: center; }
 
-/* ---------- 연습, before a session: the question on the display, the place under it, the clubs at the foot ---------- */
-.hero {
+/* ---------- A display at the top of each view: before a session the question on 연습 (.hero), and since v22 the
+   month on 지난 연습 and the start check on 스윙 큐 (the user asked for one on each). The machine's window, its words
+   in the LED's amber and the second words dimmer, as the count's display under them. ---------- */
+.display {
   display: grid;
   gap: 6px;
   padding: 14px var(--m) 16px;
@@ -225,8 +227,16 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   box-shadow: var(--window), var(--window-rim);
   color: var(--led);
 }
-.hero h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; }
-.hero p { font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); }
+.display h2 { font-size: var(--t-xl); font-weight: var(--w-value); line-height: 1.25; letter-spacing: -.01em; }
+.display p { font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); }
+.display-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.display .tag, .display .stats .label, .display .steps li::before { color: var(--led-soft); }
+.display .steps li { font-size: var(--t-m); font-weight: var(--w-label); }
+/* 스윙 큐's sets under its display (v22), three keys to a row as a treadmill's program keys; the recommended one says so. */
+.set-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.set-keys .btn { flex-direction: column; gap: 0; padding: 4px 6px; font-size: var(--t-m); }
+.set-keys .btn small { font-size: var(--t-s); font-weight: var(--w-help); }
+/* 연습, before a session: the place under the question, the clubs at the foot. */
 /* The place under the question: a field, its pencil saying it can be changed. */
 .place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
 .place span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--label-soft); white-space: nowrap; }
@@ -460,6 +470,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 #routine-now .routine-bar li { background: var(--tape-track); }
 #routine-now .routine-bar li.done, #routine-now .routine-bar li i { background: var(--tape-ink); }
 #routine-now .routine-bar li.now { box-shadow: var(--tape-edge); }
+/* How to tell the step went right (v22), under what to work on. */
+.routine-check { font-size: var(--t-s); color: var(--label-soft); }
+#routine-now .routine-check { color: var(--tape-soft); }
 /* 루틴으로 시작 and 실전 9홀 on the start screen, wide keys; the presets in their sheet, each a raised plate. */
 .routine-open { justify-content: flex-start; gap: 10px; padding: 0 20px; }
 .routine-open .name { flex: 1; text-align: left; }
@@ -479,6 +492,13 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 /* Three choices in a row (v11: the tempo's pace and how often it sounds). */
 .kind.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .step-next { font-size: var(--t-m); font-weight: var(--w-label); }
+/* A step read back (v22): its balls in a line and one hint, on a plate in the step's sheet; the routine's steps in a
+   list at 마치기. */
+.review { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--r-ctl); background: var(--plate); box-shadow: var(--bed); }
+.review-line { font-weight: var(--w-label); font-variant-numeric: tabular-nums; }
+.review-hint { color: var(--label-soft); }
+.step-rows > li { padding: 8px 0; font-variant-numeric: tabular-nums; }
+.step-rows > li + li { border-top: 1px solid var(--line); }
 /* Routines made on the phone (v8). In the picker, a way to make one, then the ones made, each with a pencil in its
    corner to change it. In the editor, a row a step (its number, club, balls and a bin) with what to work on under it. */
 .routine-group { display: grid; gap: 8px; }
@@ -663,6 +683,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   .lcd { grid-template-areas: 'club count' 'day count'; padding: 0 12px 6px; }
   .count-btn { justify-self: end; }
   .split { display: none; }
+  .routine-check { display: none; }   /* v22: the strip stays three lines; the step's sheet says the check at its end */
 }
 
 /* ---------- Phones that draw two or three device pixels to a CSS pixel (v21): the grain's lines one device pixel fine,
