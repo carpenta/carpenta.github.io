@@ -872,7 +872,7 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await page.goto('/');
   await page.getByRole('button', { name: '루틴으로 시작' }).click();
   const picker = page.locator('#routine-sheet');
-  await expect(picker.locator('.routine')).toHaveCount(6);
+  await expect(picker.locator('.routine')).toHaveCount(7);
   await expect(picker.getByRole('button', { name: /숏게임 70구/ })).toContainText('샌드 20 → 어프로치 20 → 피칭 15 → 7번 아이언 15');
   await picker.getByRole('button', { name: /숏게임 70구/ }).click();
   await expect(picker).toBeHidden();
@@ -992,6 +992,36 @@ test('runs the direction routine: the aim on the strip, balls tapped by where th
   expect(saved.notes).toEqual([expect.objectContaining({ kind: 'fix', club: 'pw', text: '출발은 스팟 위, 끝에서 오른쪽으로 휨' })]);
 });
 
+// ---------- v15: a sequence routine, the lower body first ----------
+
+test('runs the sequence routine: feet together on the strip, its ten balls filled by mishits and +1, and the note asks what moved first', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /시퀀스 80구/ }).click();
+  await expect(page.locator('#club-name')).toHaveText('7번 아이언');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/5');
+  await expect(now).toContainText('발 모으고 풀스윙');
+  for (let i = 0; i < 2; i++) await page.locator('#miss-fat').click();
+  for (let i = 0; i < 8; i++) await page.locator('#add-1').click();
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-hint')).toContainText('발 모으고 풀스윙');
+  await expect(step.locator('#step-next')).toContainText('8번 아이언 15구');
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /왼발을 딛고 내려오니/);
+  await step.locator('#step-fix').click();
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /어깨가 먼저 돎/);
+  await step.locator('#step-text').fill('발을 모으니 팔이 먼저 나감, 뒤땅 둘');
+  await step.getByRole('button', { name: '저장하고 다음' }).click();
+  await expect(step).toBeHidden();
+  await expect(page.locator('#club-name')).toHaveText('8번 아이언');
+  await expect(now).toContainText('2/5');
+  await expect(now).toContainText('탑에서 왼발 딛고');
+  const saved = await stored(page, SESSION);
+  expect(saved.blocks[0]).toEqual({ club: '7i', balls: 10, left: 0, center: 0, right: 0, fat: 2, top: 0, shank: 0 });
+  expect(saved.notes).toEqual([expect.objectContaining({ kind: 'fix', club: '7i', text: '발을 모으니 팔이 먼저 나감, 뒤땅 둘' })]);
+});
+
 // ---------- v8: routines made on the phone ----------
 
 test('makes a routine of one\'s own: a name and steps, the same club twice, followed, kept, changed and taken away', async ({ page }) => {
@@ -1062,7 +1092,7 @@ test('makes a routine of one\'s own: a name and steps, the same club twice, foll
   page.once('dialog', (dialog) => dialog.accept());
   await editor.getByRole('button', { name: '이 루틴 지우기' }).click();
   await expect(picker.locator('#my-routines')).toBeHidden();
-  await expect(picker.locator('.routine')).toHaveCount(6);
+  await expect(picker.locator('.routine')).toHaveCount(7);
   expect(await stored(page, ROUTINES_KEY)).toEqual([]);
 });
 
