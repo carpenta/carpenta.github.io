@@ -270,6 +270,8 @@ function renderTop(): void {
   $('app-mark').hidden = session !== null;
   $('subtitle').hidden = session === null;
   $('finish-btn').hidden = session === null;
+  // The lid's power lamp is lit while a session runs, whichever view is up (v21).
+  $('app').toggleAttribute('data-session', session !== null);
 }
 
 function renderTabs(): void {

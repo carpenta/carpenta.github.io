@@ -17,6 +17,10 @@ const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'lid', 'gun', '
 /** The fine grain laid over every key's face, under its label (v17), and the lighter grain on the silver keys. */
 const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before';
 const SILVER_GRAIN = ".btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before";
+/** The lid's top strip (v21): the model name cut into it, the power lamp, and the lamp lit while a session runs. */
+const STRIP = '.dock::before, .dock[hidden] + .tabbar::before';
+const LAMP = '.dock::after, .dock[hidden] + .tabbar::after';
+const LIT = '.app[data-session] .dock::after, .app[data-session] .dock[hidden] + .tabbar::after';
 
 describe('the stylesheet', () => {
   it('takes every colour, shade and filter from the palette block', () => {
@@ -33,9 +37,10 @@ describe('the stylesheet', () => {
     expect(declared('font-weight').filter(({ value }) => !/^var\(--w-(value|label|help)\)$/.test(value))).toEqual([]);
   });
 
-  it('takes every size from the five type tokens', () => {
+  it('takes every size from the five type tokens, and the lid\'s cut model name its own mark size (v21)', () => {
     expect(css).toMatch(/--t-s: \.8125rem; --t-m: \.9375rem; --t-l: 1\.0625rem; --t-xl: 1\.375rem; --t-2xl: 2\.125rem;/);
-    expect(declared('font-size').filter(({ value }) => !/^var\(--t-(s|m|l|xl|2xl)\)$/.test(value))).toEqual([]);
+    expect(declared('font-size').filter(({ selector, value }) => !/^var\(--t-(s|m|l|xl|2xl)\)$/.test(value) && !(selector === STRIP && value === 'var(--t-mark)'))).toEqual([]);
+    expect(css).toMatch(/--t-2xl: 2\.125rem; --t-mark: \.625rem;/);
   });
 
   it('rounds with four radii, every corner a little square (v17): the keys 6px, the lid\'s top corners 14px (v20), and nothing round', () => {
@@ -44,7 +49,7 @@ describe('the stylesheet', () => {
     // The grain over a key's face takes the key's own corners; every other corner is a token.
     expect(declared('border-radius').filter(({ selector, value }) => !(selector === GRAIN && value === 'inherit') && !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
     // The keys, and the icon keys' ground when pressed, take a key's corners.
-    expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', '.tab, .bar-menu']);
+    expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', LAMP, '.tab, .bar-menu']);
     // The lid (v20): its top corners a plate's, its foot square on the screen's edge.
     expect(rules(css).find(({ selector }) => selector === '.dock')?.body).toMatch(/border-radius: var\(--r-card\) var\(--r-card\) 0 0;/);
   });
@@ -82,25 +87,41 @@ describe('the stylesheet', () => {
     // found it old (2026-12-05). The faces are flat; the grain is fine lines across the face, lighter and darker.
     expect(css).not.toMatch(/radial-gradient|(?<!repeating-)linear-gradient/);
     for (const grain of ['metal-grain', 'silver-grain']) expect(root, grain).toMatch(new RegExp(`--${grain}: repeating-linear-gradient\\(180deg, [^;]+\\);`));
-    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|metal-grain|silver-grain)\\)|transparent|none)$`);
+    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|metal-grain|silver-grain|lamp-off|red-dot)\\)|transparent|none)$`);
     expect(declared('background(?:-color)?').filter(({ value }) => !ground.test(value)).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
     expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--backdrop)').map(({ selector }) => selector)).toEqual(['dialog.sheet::backdrop']);
     expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--metal-grain)').map(({ selector }) => selector)).toEqual([GRAIN]);
     expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--silver-grain)').map(({ selector }) => selector)).toEqual([SILVER_GRAIN]);
+    // The power lamp's colours are the lamp's alone (v21).
+    expect(declared('background(?:-color)?').filter(({ value }) => /var\(--(lamp-off|red-dot)\)/.test(value)).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([`${LAMP}: var(--lamp-off)`, `${LIT}: var(--red-dot)`]);
   });
 
   it('casts shadows from the machine\'s tokens only: a metal key\'s cut edge, its seat and pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
-    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge|lid-edge|lid-lip|lid-drop)\)$/;
+    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge|lid-edge|lid-lip|lid-drop|lamp-glow)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
     // A key's edge is cut evenly all round, not lit along its top (v17).
     for (const edge of ['metal-edge', 'silver-edge']) expect(root, edge).toMatch(new RegExp(`--${edge}: inset 0 0 0 1px rgb\\(255 255 255 / \\.\\d+\\);`));
   });
 
-  it('glows only on the display: its words and its lit segments', () => {
-    const shaded = declared('text-shadow').filter(({ value }) => value !== 'none');
+  it('glows only on the display, its words and its lit segments, and the lid\'s power lamp while a session runs (v21); the cut name\'s lit edge is no glow', () => {
+    const shaded = declared('text-shadow').filter(({ value }) => value !== 'none' && value !== 'var(--engrave-light)');
     expect(shaded.filter(({ value }) => value !== 'var(--led-glow)')).toEqual([]);
     expect(shaded.map(({ selector }) => selector)).toEqual(['.hero h2', '.club-btn', '.count-btn .unit', '.split dd']);
     expect(declared('filter').filter(({ value }) => value !== 'none').map(({ selector, value }) => `${selector}: ${value}`)).toEqual(['.led .on: var(--led-drop)']);
+    expect(declared('text-shadow').filter(({ value }) => value === 'var(--engrave-light)').map(({ selector }) => selector)).toEqual([STRIP]);
+    expect(declared('box-shadow').filter(({ value }) => value.includes('var(--lamp-glow)')).map(({ selector }) => selector)).toEqual([LIT]);
+  });
+
+  it('cuts the model name into the lid\'s top strip with a power lamp by it, lit while a session runs whichever view is up (v21); the name decoration that screen readers are given nothing for', () => {
+    const body = (selector: string) => rules(css).find((r) => r.selector === selector)?.body ?? '';
+    expect(body(STRIP)).toMatch(/content: 'RANGE NOTE {3}RN-20' \/ '';/);
+    expect(body(STRIP)).toContain('color: var(--engrave);');
+    expect(body(LAMP)).toContain('background: var(--lamp-off);');
+    expect(body(LIT)).toContain('background: var(--red-dot);');
+    // Room for the strip at the lid's top, on the machine and on the views' keys alone.
+    expect(body('.dock')).toMatch(/padding: 32px /);
+    expect(body('.dock[hidden] + .tabbar')).toContain('padding-top: 32px;');
+    expect(read('src/main.ts')).toContain("$('app').toggleAttribute('data-session', session !== null);");
   });
 
   it('lights the LED only as light: a word, a segment or an edge, never a key\'s face', () => {

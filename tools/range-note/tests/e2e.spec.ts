@@ -675,6 +675,24 @@ test('lays the machine over the page\'s foot as a lid (v20): across the screen, 
   expect(await over('.tabbar')).toBeCloseTo(20, 0);
 });
 
+test('lights the lid\'s power lamp while a session runs, whichever view is up, and cuts the model name by it (v21)', async ({ page }) => {
+  await page.goto('/');
+  const look = (selector: string, pseudo: string, prop: string) => page.locator(selector).first().evaluate((el, [p, q]) => getComputedStyle(el, p).getPropertyValue(q), [pseudo, prop] as const);
+  const token = (name: string) => page.evaluate((n) => { const i = document.createElement('i'); i.style.backgroundColor = `var(--${n})`; document.body.append(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; }, name);
+  const off = await token('lamp-off');
+  const on = await token('red-dot');
+  // Before a session the views' keys are the lid's top, the lamp out.
+  expect(await look('.tabbar', '::after', 'background-color')).toBe(off);
+  expect(await look('.tabbar', '::before', 'content')).toContain('RANGE NOTE');
+  await start(page, '7번 아이언');
+  expect(await look('#dock', '::after', 'background-color')).toBe(on);
+  expect(await look('#dock', '::before', 'content')).toContain('RN-20');
+  // Still lit on another view while the session runs.
+  await page.locator('#tab-history').click();
+  await expect(page.locator('#dock')).toBeHidden();
+  expect(await look('.tabbar', '::after', 'background-color')).toBe(on);
+});
+
 test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
   const found = await page.evaluate(() => {
