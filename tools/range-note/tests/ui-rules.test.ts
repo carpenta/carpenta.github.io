@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { SHAPES, SIZES } from '../src/icon-set';
 
 // The design system's rules, read from the source as text. v14 moved the app off Fairway Note's glass (v2–v13) onto the
-// tee-up machine at a 인도어 연습장 bay: a graphite body, plates set into it, rubber keys with a lip, and one light, the
-// display's amber LED, whose glow is the only glow. Nothing is see-through or blurred.
+// tee-up machine at a 인도어 연습장 bay: a graphite body, plates set into it, metal keys with small square corners (v17),
+// and one light, the display's amber LED, whose glow is the only glow. Nothing is see-through or blurred.
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const css = read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = (text: string) => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim().replace(/\s+/g, ' '), body: m[2] }));
@@ -12,8 +12,11 @@ const declared = (property: string) => rules(css)
   .filter(({ selector }) => selector !== ':root')
   .flatMap(({ selector, body }) => [...body.matchAll(new RegExp(`(?:^|;)\\s*(${property})\\s*:\\s*([^;]+)`, 'g'))].map((m) => ({ selector, property: m[1], value: m[2].trim().replace(/\s*!important$/, '') })));
 const root = rules(css).filter(({ selector }) => selector === ':root').map(({ body }) => body).join(';');
-/** The machine's grounds: the body, its plates, a key pressed in, a field, the display, the tape, and the bars. */
-const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-top', 'key', 'key-down', 'pale-top', 'pale', 'orange-top', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
+/** The machine's grounds: the body, its plates, the metal keys and pressed in, a plate pressed in, a field, the display, the tape, the bars. */
+const GROUNDS = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'];
+/** The fine grain laid over every key's face, under its label (v17), and the lighter grain on the silver keys. */
+const GRAIN = '.btn::before, .club::before, .tab::before, .bar-menu::before, .home-link::before';
+const SILVER_GRAIN = ".btn.primary::before, .btn[aria-pressed='true']::before, .club[aria-pressed='true']::before, .tab[aria-selected='true']::before, .bar-menu[aria-expanded='true']::before";
 
 describe('the stylesheet', () => {
   it('takes every colour, shade and filter from the palette block', () => {
@@ -35,16 +38,18 @@ describe('the stylesheet', () => {
     expect(declared('font-size').filter(({ value }) => !/^var\(--t-(s|m|l|xl|2xl)\)$/.test(value))).toEqual([]);
   });
 
-  it('rounds with four radii: the keys fully, stadiums when wide and circles when square, and nothing else that is not square', () => {
-    expect(css).toMatch(/--r-round: 999px; --r-ctl: 12px; --r-card: 16px; --r-tile: 8px;/);
-    const corner = /^(var\(--r-(round|ctl|card|tile)\)|0)$/;
-    expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
-    const size = (body: string, prop: string) => new RegExp(`(?:^|;)\\s*${prop}: ([^;]+)`).exec(body)?.[1].trim();
-    const round = rules(css).filter(({ body }) => /border-radius: var\(--r-round\)/.test(body));
-    expect(round.length).toBeGreaterThan(0);
-    // The keys are round all the way (the ET66's round keys, v14).
-    expect(round.map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', '.tab, .bar-menu']);
-    expect(round.filter(({ selector, body }) => !['.btn', '.club', '.tab, .bar-menu'].includes(selector) && !(size(body, 'width') && size(body, 'width') === size(body, 'height'))).map(({ selector }) => selector)).toEqual([]);
+  it('rounds with four radii, every corner a little square (v17): the keys 6px, concentric with the keypad bed\'s 14px, and nothing round', () => {
+    expect(css).toMatch(/--r-key: 6px; --r-ctl: 8px; --r-card: 14px; --r-tile: 6px;/);
+    const corner = /^(var\(--r-(key|ctl|card|tile)\)|0)$/;
+    // The grain over a key's face takes the key's own corners; every other corner is a token.
+    expect(declared('border-radius').filter(({ selector, value }) => !(selector === GRAIN && value === 'inherit') && !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
+    // The keys, and the icon keys' ground when pressed, take a key's corners.
+    expect(rules(css).filter(({ body }) => /border-radius: var\(--r-key\)/.test(body)).map(({ selector }) => selector)).toEqual(['.home-link', '.btn', '.icon-btn', '.club', '.tab, .bar-menu']);
+    // v4's rule, kept: the keypad's bed is as round as a key plus the gap around it, so their corners share a centre.
+    const px = (name: string) => Number(new RegExp(`--${name}: (\\d+)px;`).exec(root)?.[1]);
+    const bed = rules(css).find(({ selector }) => selector === '.dock')?.body ?? '';
+    expect(bed).toMatch(/border-radius: var\(--r-card\);/);
+    expect(px('r-key') + Number(/padding: (\d+)px;/.exec(bed)?.[1])).toBe(px('r-card'));
   });
 
   it('draws every line 1px: borders, rules and edges', () => {
@@ -54,18 +59,25 @@ describe('the stylesheet', () => {
     expect(root).toMatch(/--window-rim: 0 0 0 1px var\(--lip\);/);
   });
 
-  it('stands on opaque grounds: no blur, nothing see-through but the sheets\' backdrop, and the keys convex, lit above the middle', () => {
+  it('stands on opaque grounds: no blur, nothing see-through but the sheets\' backdrop, and the keys flat metal, gunmetal or silver, a fine grain over each and no sheen (v17)', () => {
     expect(declared('(?:-webkit-)?backdrop-filter')).toEqual([]);
     for (const name of GROUNDS) expect(root, name).toMatch(new RegExp(`--${name}: #[0-9a-f]{6};`));
-    for (const face of ['key', 'pale', 'orange']) expect(root, face).toContain(`--${face}-face: radial-gradient(120% 100% at 50% 15%, var(--${face}-top), var(--${face}));`);
-    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|key-face|pale-face|orange-face)\\)|transparent|none)$`);
+    // No light laid over a key: v17's first keys had a white gloss at the top and a band across the middle, and the user
+    // found it old (2026-12-05). The faces are flat; the grain is fine lines across the face, lighter and darker.
+    expect(css).not.toMatch(/radial-gradient|(?<!repeating-)linear-gradient/);
+    for (const grain of ['metal-grain', 'silver-grain']) expect(root, grain).toMatch(new RegExp(`--${grain}: repeating-linear-gradient\\(180deg, [^;]+\\);`));
+    const ground = new RegExp(`^(var\\(--(${GROUNDS.join('|')}|backdrop|metal-grain|silver-grain)\\)|transparent|none)$`);
     expect(declared('background(?:-color)?').filter(({ value }) => !ground.test(value)).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
     expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--backdrop)').map(({ selector }) => selector)).toEqual(['dialog.sheet::backdrop']);
+    expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--metal-grain)').map(({ selector }) => selector)).toEqual([GRAIN]);
+    expect(declared('background(?:-color)?').filter(({ value }) => value === 'var(--silver-grain)').map(({ selector }) => selector)).toEqual([SILVER_GRAIN]);
   });
 
-  it('casts shadows from the machine\'s tokens only: a key\'s lip and light, pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
-    const layer = /^var\(--(key-lip|key-soft|key-light|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
+  it('casts shadows from the machine\'s tokens only: a metal key\'s cut edge, its seat and pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
+    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
+    // A key's edge is cut evenly all round, not lit along its top (v17).
+    for (const edge of ['metal-edge', 'silver-edge']) expect(root, edge).toMatch(new RegExp(`--${edge}: inset 0 0 0 1px rgb\\(255 255 255 / \\.\\d+\\);`));
   });
 
   it('glows only on the display: its words and its lit segments', () => {
@@ -80,13 +92,14 @@ describe('the stylesheet', () => {
     expect(css).not.toMatch(/--lime\b|--action\b|--glass\b/);
   });
 
-  it('faces a screen\'s main action in orange and 가운데 in the light key, and no other key (Teenage Engineering\'s mapped colours, v14)', () => {
-    const faced = (name: string) => declared('background(?:-color)?').filter(({ value }) => new RegExp(`^var\\(--${name}(-face)?\\)$`).test(value)).map(({ selector }) => selector);
-    expect(faced('orange')).toEqual(['.btn.primary', '.btn.primary:active:not(:disabled)']);
-    expect(faced('pale')).toEqual(['#dir-center', '#dir-center:active']);
+  it('faces a screen\'s main action and what is chosen in silver, and no other key; 가운데\'s target dot the one red (v17)', () => {
+    const faced = (name: string) => declared('background(?:-color)?').filter(({ value }) => new RegExp(`^var\\(--${name}(-down)?\\)$`).test(value)).map(({ selector }) => selector);
+    expect(faced('silver')).toEqual(['.btn.primary', '.btn.primary:active:not(:disabled)', ".btn[aria-pressed='true']", ".club[aria-pressed='true']", ".tab[aria-selected='true'], .bar-menu[aria-expanded='true']"]);
+    expect(declared('box-shadow').filter(({ value }) => value.includes('var(--silver-edge)')).map(({ selector }) => selector)).toEqual(['.btn.primary', ".btn[aria-pressed='true']", ".club[aria-pressed='true']", ".tab[aria-selected='true'], .bar-menu[aria-expanded='true']"]);
+    expect(declared('fill').filter(({ value }) => value === 'var(--red-dot)').map(({ selector }) => selector)).toEqual(['#dir-center svg .ic-s']);
   });
 
-  it('turns the light down when the phone asks for more contrast: no glow, the unlit segments gone, every second word at full strength', () => {
+  it('turns the light down when the phone asks for more contrast: no glow, the unlit segments gone, every second word at full strength, no grain on the keys', () => {
     const more = /@media \(prefers-contrast: more\) \{\s*:root \{([^}]*)\}/.exec(read('src/style.css').replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
     expect(more).toMatch(/--led-glow: none;/);
     expect(more).toMatch(/--led-drop: none;/);
@@ -95,6 +108,7 @@ describe('the stylesheet', () => {
     expect(more).toContain(`--led-off: ${lcd};`);
     expect(more).toContain(`--led-soft: ${/--led: (#[0-9a-f]{6});/.exec(root)?.[1]};`);
     expect(more).toContain(`--label-soft: ${/--label: (#[0-9a-f]{6});/.exec(root)?.[1]};`);
+    expect(more).toMatch(/--metal-grain: none; --silver-grain: none;/);
   });
 
   it('defines each custom property once in a block, so no token quietly replaces another', () => {

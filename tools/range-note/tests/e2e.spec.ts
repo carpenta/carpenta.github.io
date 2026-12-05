@@ -401,10 +401,10 @@ function styleInventory() {
     probe.style.backgroundColor = `var(--${name})`;
     return rgb(bytes(getComputedStyle(probe).backgroundColor));
   };
-  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'key-down', 'pale', 'orange', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
+  const grounds = ['housing', 'housing-deep', 'plate', 'plate-up', 'gun', 'gun-down', 'silver', 'silver-down', 'key-down', 'well', 'lcd', 'tape', 'tape-ink', 'tape-track', 'data', 'track'].map(token);
   const led = token('led');
-  const orange = [token('orange-top'), token('orange')];
-  const pale = [token('pale-top'), token('pale')];
+  const silver = [token('silver'), token('silver-down')];
+
   probe.remove();
   const firstStop = (image: string) => /(rgba?\([^)]*\)|#[0-9a-f]{3,8}|color\([^)]*\))/i.exec(image)?.[1];
   const modal = [...document.querySelectorAll('dialog[open]')].find((d) => d.matches(':modal'));
@@ -412,8 +412,8 @@ function styleInventory() {
   const seen = { background: new Map<string, string[]>(), radius: new Map<string, string[]>(), shadow: new Map<string, string[]>(), fontSize: new Map<string, string[]>() };
   const add = (m: Map<string, string[]>, k: string, d: string) => m.set(k, [...(m.get(k) ?? []), d]);
   const desc = (el: Element) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : '');
-  // A key's face: its own colour, or where it is convex the top of its gradient. Orange is the main action's alone, the
-  // light key 가운데's, and the LED's amber no key's.
+  // A key's face: its own colour (flat since v17's 시안 5), or a gradient's first stop. Silver is a screen's main action's and what is
+  // chosen's alone (v17), and the LED's amber no key's.
   const faces: string[] = [];
   for (const control of document.querySelectorAll('button, a[href], [role="tab"]')) {
     const box = control.getBoundingClientRect();
@@ -424,8 +424,9 @@ function styleInventory() {
     const stop = firstStop(cs.backgroundImage);
     const face = solid[3] > 0 ? rgb(solid) : stop ? rgb(bytes(stop)) : '';
     if (face === led) faces.push(`${desc(control)} in the LED's amber`);
-    if (orange.includes(face) && !control.classList.contains('primary')) faces.push(`${desc(control)} in orange`);
-    if (pale.includes(face) && control.id !== 'dir-center') faces.push(`${desc(control)} as the light key`);
+    const chosen = control.classList.contains('primary') || ['aria-pressed', 'aria-selected', 'aria-expanded'].some((name) => control.getAttribute(name) === 'true');
+    if (silver.includes(face) && !chosen) faces.push(`${desc(control)} in silver, neither the main action nor chosen`);
+
   }
   const glows: string[] = [];
   let lit = 0;
@@ -571,10 +572,10 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
 ];
 
 /**
- * A shadow's layers on the machine: a key's lip, its soft shade and its top light (a raised plate's too), a key pressed
- * in, a plate's bed, the display's window and rim, the drop under what floats, and a 1px edge.
+ * A shadow's layers on the machine: a metal key's cut edge (an even 1px ring, no top-lit bevel), the gap it sits in
+ * and its foot, a key or a plate pressed in, a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
  */
-const SHADOW_LAYER = /^c (0px 2px 0px 0px|0px 3px 6px 0px|0px 1px 0px 0px inset|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
+const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -595,7 +596,7 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
         const off = found.background.filter((b) => !found.grounds.includes(b.replace(/ \(.*$/, '')));
         if (off.length) over.push(`${name}: grounds off the machine: ${off.join(' | ')}`);
         limit('radii', found.radius, 4);
-        const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['999px', '16px', '12px', '8px'].includes(r));
+        const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['14px', '8px', '6px'].includes(r));
         if (radii.length) over.push(`${name}: radii off the scale: ${radii.join(' | ')}`);
         const layers = found.shadow.map((s) => s.replace(/ \(.*$/, '')).flatMap((s) => s.split(/, (?=c )/)).filter((l) => !SHADOW_LAYER.test(l));
         if (layers.length) over.push(`${name}: shadow layers off the machine: ${layers.join(' | ')}`);
@@ -664,32 +665,38 @@ test('sets the machine 16px off the screen\'s sides at the thumb, its display ov
   expect(lcd.right).toBeCloseTo(24, 0);
 });
 
-test('keys the counter as the ET66 keys its numbers: round and convex, 되돌리기 and +1 circles, 가운데 the light key and +10 the orange one (v14)', async ({ page }) => {
+test('keys the counter in metal (v17): gunmetal keys with 6px corners, flat, a fine grain and no sheen, 되돌리기 and +1 square, +10 in silver, and 가운데\'s target dot red', async ({ page }) => {
   await seed(page, DESIGN_SEED());
-  const keys = await page.evaluate(() => {
+  const found = await page.evaluate(() => {
     const probe = document.createElement('i');
     document.body.append(probe);
     const token = (name: string) => {
       probe.style.backgroundColor = `var(--${name})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const tops = { key: token('key-top'), pale: token('pale-top'), orange: token('orange-top') };
+    const faces = { gun: token('gun'), silver: token('silver'), red: token('red-dot') };
     probe.remove();
     const look = (id: string) => {
       const el = document.getElementById(id)!;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return { radius: cs.borderTopLeftRadius, convex: cs.backgroundImage.startsWith('radial-gradient('), top: /rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0], width: r.width, height: r.height };
+      return { radius: cs.borderTopLeftRadius, face: cs.backgroundColor, image: cs.backgroundImage, grain: getComputedStyle(el, '::before').backgroundImage, width: r.width, height: r.height };
     };
-    return { tops, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
+    const dot = getComputedStyle(document.querySelector('#dir-center svg .ic-s')!).fill;
+    return { faces, dot, keys: Object.fromEntries(['dir-left', 'dir-center', 'dir-right', 'miss-fat', 'miss-top', 'miss-shank', 'undo-btn', 'add-1', 'add-10'].map((id) => [id, look(id)])) };
   });
-  for (const [id, key] of Object.entries(keys.keys)) {
-    expect(key.radius, id).toBe('999px');
-    expect(key.convex, id).toBe(true);
-    const want = id === 'dir-center' ? keys.tops.pale : id === 'add-10' ? keys.tops.orange : keys.tops.key;
-    expect(key.top, id).toBe(want);
+  for (const [id, key] of Object.entries(found.keys)) {
+    expect(key.radius, id).toBe('6px');
+    // A flat face in its metal's colour with no light laid over it, and a grain of fine lines: no sheen (the user found
+    // v17's first keys too round and their white gloss old, 2026-12-05).
+    expect(key.image, id).toBe('none');
+    expect(key.face, id).toBe(id === 'add-10' ? found.faces.silver : found.faces.gun);
+    expect(key.grain, id).toMatch(/^repeating-linear-gradient\(/);
+    expect(key.grain, id).not.toMatch(/radial-gradient/);
   }
-  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(keys.keys[id].width - keys.keys[id].height), `${id} is round`).toBeLessThanOrEqual(0.5);
+  expect(found.keys['add-10'].grain, 'the silver key\'s grain is its own').not.toBe(found.keys['dir-left'].grain);
+  for (const id of ['undo-btn', 'add-1']) expect(Math.abs(found.keys[id].width - found.keys[id].height), `${id} is square`).toBeLessThanOrEqual(0.5);
+  expect(found.dot).toBe(found.faces.red);
 });
 
 test('puts out the glow and the unlit segments, and sets the second words at full strength, when the phone asks for more contrast', async ({ page }) => {
@@ -872,7 +879,7 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await page.goto('/');
   await page.getByRole('button', { name: '루틴으로 시작' }).click();
   const picker = page.locator('#routine-sheet');
-  await expect(picker.locator('.routine')).toHaveCount(7);
+  await expect(picker.locator('.routine')).toHaveCount(8);
   await expect(picker.getByRole('button', { name: /숏게임 70구/ })).toContainText('샌드 20 → 어프로치 20 → 피칭 15 → 7번 아이언 15');
   await picker.getByRole('button', { name: /숏게임 70구/ }).click();
   await expect(picker).toBeHidden();
@@ -1022,6 +1029,43 @@ test('runs the sequence routine: feet together on the strip, its ten balls fille
   expect(saved.notes).toEqual([expect.objectContaining({ kind: 'fix', club: '7i', text: '발을 모으니 팔이 먼저 나감, 뒤땅 둘' })]);
 });
 
+// ---------- v16: an address routine, the setup before the swing ----------
+
+test('runs the address routine: the hand hung on the strip, a step moved on without a note, and the same club twice on rows of its own', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /어드레스 70구/ }).click();
+  await expect(page.locator('#club-name')).toHaveText('9번 아이언');
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/5');
+  await expect(now).toContainText('오른손 늘어뜨려');
+  await add10(page);
+  const step = page.locator('#step-sheet');
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-next')).toContainText('7번 아이언 15구');
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /손을 늘어뜨리니/);
+  await step.locator('#step-fix').click();
+  await expect(step.locator('#step-text')).toHaveAttribute('placeholder', /허벅지 선이 오른쪽/);
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(step).toBeHidden();
+  await expect(now).toContainText('2/5');
+  await expect(now).toContainText('스친 자리');
+  await add10(page);
+  for (let i = 0; i < 5; i++) await page.locator('#add-1').click();
+  await expect(step).toBeVisible();
+  await expect(step.locator('#step-next')).toContainText('7번 아이언 15구');
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  // The same club again: a row of its own, counted from none.
+  await expect(page.locator('#club-name')).toHaveText('7번 아이언');
+  await expect(now).toContainText('3/5');
+  await expect(now).toContainText('엉덩이부터 접고');
+  await expect(count(page)).toHaveText('0');
+  await page.locator('#add-1').click();
+  const saved = await stored(page, SESSION);
+  expect(saved.blocks.map((b: { club: string; balls: number }) => [b.club, b.balls])).toEqual([['9i', 10], ['7i', 15], ['7i', 1]]);
+  expect(saved.notes).toEqual([]);
+});
+
 // ---------- v8: routines made on the phone ----------
 
 test('makes a routine of one\'s own: a name and steps, the same club twice, followed, kept, changed and taken away', async ({ page }) => {
@@ -1092,7 +1136,7 @@ test('makes a routine of one\'s own: a name and steps, the same club twice, foll
   page.once('dialog', (dialog) => dialog.accept());
   await editor.getByRole('button', { name: '이 루틴 지우기' }).click();
   await expect(picker.locator('#my-routines')).toBeHidden();
-  await expect(picker.locator('.routine')).toHaveCount(7);
+  await expect(picker.locator('.routine')).toHaveCount(8);
   expect(await stored(page, ROUTINES_KEY)).toEqual([]);
 });
 
