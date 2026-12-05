@@ -7,11 +7,12 @@ export const HINT_LEAST = 3;
 export const HINT_SHARE = 0.2;
 export const HINT_MIN_BALLS = 5;
 
-/** What usually causes each mishit and what to try, one or two short lines. */
+/** What usually causes each mishit and what to try, and since v19 how to check it: the right hand hung to find the
+ * distance from the ball (Butch Harmon), or the feet together to bring the low point back to one place (Pete Cowen). */
 export const HINT_TEXT: Record<Miss, string> = {
-  fat: '최저점이 공 뒤에 와요. 왼발에 먼저 압력을 싣고 손을 공 앞에 두세요. 수건을 공 뒤 20cm에 두면 바로 보여요.',
-  top: '몸이 일찍 펴지거나 체중이 오른발에 남으면 최저점이 들려요. 숙인 자세 그대로 왼발로 넘어가며 공 앞 동전까지 쓸고 지나가세요.',
-  shank: '내려오며 체중이 발끝으로 쏠리면 공이 호젤에 맞아요. 발바닥 가운데에 체중을 두고, 너무 가까이 서지 않았는지 보세요.',
+  fat: '최저점이 공 뒤에 와요. 왼발에 먼저 압력을 싣고 손을 공 앞에 두세요. 수건을 공 뒤 20cm에 두면 바로 보여요. 계속되면 발을 모으고 10구 쳐서 최저점을 한곳에 모으세요.',
+  top: '몸이 일찍 펴지거나 체중이 오른발에 남으면 최저점이 들려요. 숙인 자세 그대로 왼발로 넘어가며 공 앞 동전까지 쓸고 지나가세요. 너무 멀리 서도 몸이 일어서요. 오른손을 늘어뜨려 왼손 위로 오면 먼 거예요.',
+  shank: '내려오며 체중이 발끝으로 쏠리면 공이 호젤에 맞아요. 발바닥 가운데에 체중을 두세요. 오른손을 떼어 늘어뜨렸을 때 샤프트 아래로 내려오면 너무 가까이 선 거예요.',
 };
 
 export interface MissHint {

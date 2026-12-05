@@ -1329,7 +1329,7 @@ test('sounds the tempo: three beeps a swing, again every few seconds until stopp
 
 // ---------- v12: mishit patterns ----------
 
-test('points out a mishit piling up on the club in hand with what usually causes it, and once closed, after three more', async ({ page }) => {
+test('points out a mishit piling up on the club in hand with what usually causes it and how to check it (v19), and once closed, after three more', async ({ page }) => {
   await start(page, '7번 아이언');
   const fat = page.locator('#miss-fat');
   const hint = page.locator('#hint-now');
@@ -1340,6 +1340,7 @@ test('points out a mishit piling up on the club in hand with what usually causes
   await add1(page);
   await expect(hint).toContainText('7번 아이언 뒤땅 3/5구');
   await expect(hint).toContainText('왼발에 먼저 압력');
+  await expect(hint).toContainText('발을 모으고 10구');
   await hint.getByRole('button', { name: '닫기' }).click();
   await expect(hint).toHaveCount(0);
   await fat.click();
@@ -1357,4 +1358,5 @@ test('points out a mishit piling up on the club in hand with what usually causes
   await add1(page);
   await expect(hint).toContainText('드라이버 탑볼 3/5구');
   await expect(hint).toContainText('숙인 자세 그대로');
+  await expect(hint).toContainText('왼손 위로 오면 먼 거예요');
 });
