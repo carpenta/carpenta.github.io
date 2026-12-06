@@ -217,6 +217,35 @@ Every icon is the app's own drawing (the user's pick of three concepts, B+). Tab
 
 ## UI
 
+### v56: Dieter Rams's details (supersedes the looks below where they differ)
+
+- Why: the user asked for Range Note's Dieter Rams line. Two re-themed mock-ups were turned down: "the current state is best; it is not about changing colours or the theme but adding design details". From a third, which keeps v54's colours, glass and painted course, the user took all four details below.
+- Keys. Every button, chip and ‹ › is a key of anodised aluminium in the deep rough's green:
+  - a flat face (`--key`) with a fine brushed grain over it (`--key-grain`)
+  - an even 1px cut edge (`--key-edge`)
+  - the gap it sits in, with a 1px foot (`--key-seat`)
+  - 6px corners (`--r-key`)
+  - Pressed, it sinks 1px (`--key-pressed`, `translate: 0 1px`) and its face darkens a step (`--key-down`, a chosen one `--key-on-down`), so every control still answers a press with its colour (v23).
+  - What is chosen, and the main action, is a step lighter (`--key-on`) with v39's lime edge (`--key-edge-on`).
+  - A plain key's label is the key's one ink (`--on-glass`). The lime marks only what is chosen and the main action. A deleting key's words are v39's light red on the glass (`--key-fault`), 4.5:1 or more, pressed too.
+  - Not keys: list rows, table cells, the summary's round buttons, the penalties' drawings, the card's tabs and the switches.
+- Windows. The hole switcher, the score badge, 스코어카드's figures and the first screen's search field are set into the glass:
+  - darker (`--window`), with the shade inside and a 1px rim with a lit lower edge (`--window-shade`)
+  - 8px corners (`--r-tile`)
+  - PAR and HCP in spaced capitals where the switcher has room (340px and wider; on a narrow or zoomed screen they keep v55's width so HCP clears the ring in 큰 글씨). The words stay Par and HCP.
+- Counters. Both halves carry the grain. The split is an engraved groove instead of v38's dashes: its lit lower lip in the capsule's soft ink, solid (`--on-capsule-soft`), with the dark cut just above it (`--groove-cut`), so the line keeps v34's rule: see-through, lighter than the glyphs, 1.5:1 on both halves.
+- The island has a lit top edge and the gap it sits in (`--island-edge`).
+- The hole dial. v9's tick bar (`#ticks`) stands round the hole number inside the ring:
+  - One tick per hole of the round, at that hole's place: hole 1 at the top, then clockwise, 20° apart in 18 holes and 40° in 9. `main.ts` sets each tick's `--k` of `--n`.
+  - The ticks sit 34px out in the 80px ring, 27px in a short screen's 64px ring (`--dial-r`).
+  - The current hole is lime, played holes `--on-glass`, skipped holes sand, the rest white at 24%. The dial is drawn for the eye; the hole button's name carries the news.
+- The name plate (the first screen's row, Range Note's engraved name and power lamp):
+  - The app's name in spaced capitals at `--t-mark` (10px). The plate is decoration, hidden from screen readers (the document's title names the app), so it stands apart from the words' 13px floor, as Range Note's engraved name does.
+  - The model FN-18, where the row's inside is 349px or wider (a container query; phones of 381px and up).
+  - A lamp, lit lime with its glow while a round is open behind the picker (`.pb-lamp.on`), dark on a first visit (`--lamp-off`). The lamp and the ring are the only things that glow.
+- 대비 높게: the keys lose their grain and the windows turn solid.
+- The first screen's title is "Course" (`lang="en"`). The picker's other titles stay Korean (코스 바꾸기, 지난 라운드 넣기).
+
 ### v51: 되돌리기 at the card's tab row, and 대비 높게
 
 - Why: until v50 the last change could be taken back for 4 seconds from a dark pill under the chip row: the screen's far end from the thumb, gone if one looked up late, and on a 360×740 phone in 상세 lying over the hole ring and arrows. The user chose its new place from three mock-ups (over the band above the switcher, the tab row's right end, a row kept under the tabs): the tab row's right end.
