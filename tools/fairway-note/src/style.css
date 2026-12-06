@@ -1386,6 +1386,12 @@ button.scell:active { background: var(--fill); }
 .kakao-sheet .kakao-how { padding: 10px 12px; border-radius: var(--r-tile); background: var(--paper); }
 .kakao-sheet b { font-weight: var(--w-label); }
 .kakao-sheet .kakao-then { color: var(--muted); font-size: var(--t-s); }
+/* v55: where the clipboard cannot be written, the address on a white tile, chosen whole by one touch and broken
+   anywhere, so a long address stays inside the sheet at 360px and zoomed; then what 주소 복사 did, read out as it
+   changes. Empty, the status takes no room. */
+.kakao-sheet .ia-url { padding: 10px 12px; border-radius: var(--r-tile); background: var(--white); outline: 1px solid var(--line); outline-offset: -1px; font-size: var(--t-s); overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.kakao-sheet .ia-status { font-size: var(--t-s); font-weight: var(--w-label); color: var(--turf); }
+.kakao-sheet .ia-status:empty { margin: 0; }
 
 /* ---------- long-press a count: a one-row 0 … 5+ picker ---------- */
 .pill { -webkit-touch-callout: none; }
@@ -1530,6 +1536,7 @@ body .pk-missing .btn:not(.primary) { color: var(--sand-ink); outline: 1px solid
    a block on its own line since v47). */
 .steps .kebab, .kakao-how .kebab { display: inline-block; width: 1.1em; height: 1.1em; margin-inline: -0.2em; vertical-align: -0.2em; }
 .kakao-how .keep { white-space: nowrap; }   /* v55: ⋮ and the name of its menu on one line, as the eye reads them */
+.kakao-how .kebab.across { transform: rotate(90deg); }   /* v55: the ⋯ other apps' menus use, the same dots turned */
 .nc-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---------- the long-press coach mark: once, on hole 1 of the first round, on the capsules' midline ----------

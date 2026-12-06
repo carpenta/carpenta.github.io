@@ -10153,20 +10153,34 @@ test('the quick entry\'s chips run from −2 to +7 in two rows that fit 360px un
 const KAKAO_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.82 Mobile Safari/537.36;KAKAOTALK 2410590';
 const KAKAO_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.8.5';
 const CHROME_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.6367.82 Mobile Safari/537.36';
+const IOS_WEB_VIEW = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const ANDROID_WEB_VIEW = 'Mozilla/5.0 (Linux; Android 14; SM-S918N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.82 Mobile Safari/537.36';
+/** v55: the other apps whose links open in their own browser, by the mark each adds (tests/in-app.test.ts has both phones'). */
+const IN_APPS = [
+  ['네이버', `${IOS_WEB_VIEW} NAVER(inapp; search; 2000; 12.10.1)`],
+  ['밴드', `${ANDROID_WEB_VIEW} BAND/14.3.1 (Android)`],
+  ['인스타그램', `${IOS_WEB_VIEW} Instagram 337.0.3.23.54 (iPhone15,2; iOS 17_5; ko_KR; ko; scale=3.00; 1179x2556; 614088254)`],
+  ['페이스북', `${ANDROID_WEB_VIEW} [FB_IAB/FB4A;FBAV/470.0.0.43.108;]`],
+  ['라인', `${IOS_WEB_VIEW} Safari Line/14.8.0`],
+  ['다음', `${ANDROID_WEB_VIEW} DaumApps/8.9.0 DaumDevice/mobile`],
+] as const;
+const NAVER_IPHONE = IN_APPS[0][1];
 
-for (const [phone, ua, shown, other] of [['Android', KAKAO_ANDROID, '#kakao-android', '#kakao-ios'], ['iPhone', KAKAO_IPHONE, '#kakao-ios', '#kakao-android']] as const) {
+for (const [phone, ua, shown, other] of [['Android', KAKAO_ANDROID, '#ia-kakao-android', '#ia-kakao-ios'], ['iPhone', KAKAO_IPHONE, '#ia-kakao-ios', '#ia-kakao-android']] as const) {
   test.describe(`in KakaoTalk's in-app browser on ${phone} (v47)`, () => {
     test.use({ userAgent: ua });
 
     test('says once that records kept here stay here, and how to open the app in the phone\'s browser', async ({ page }) => {
       const requests = outgoing(page);
       await page.goto('/');
-      const note = page.locator('#kakao');
+      const note = page.locator('#in-app');
       await expect(note).toBeVisible();
-      await expect(page.locator('#kakao-title')).toHaveText('카카오톡 안에서 열었어요');
-      await expect(page.locator('#kakao-why')).toContainText('보이지 않을 수 있어요');
+      await expect(page.locator('#ia-title')).toHaveText('카카오톡 안에서 열었어요');
+      await expect(page.locator('#ia-why')).toContainText('보이지 않을 수 있어요');
       await expect(page.locator(shown)).toBeVisible();
       await expect(page.locator(other)).toBeHidden();
+      // v55: KakaoTalk's own menu, not the other apps' general steps.
+      await expect(page.locator('#ia-other')).toBeHidden();
       await page.getByRole('button', { name: '알겠어요' }).click();
       await expect(note).toBeHidden();
       // The course picker under it is there to use.
@@ -10187,12 +10201,12 @@ test.describe("in KakaoTalk's in-app browser on Android, the ⋮ of 더보기 (v
     await page.goto('/');
     for (const big of [false, true]) {
       if (big) await bigText(page);
-      await expect(page.locator('#kakao')).toBeVisible();
+      await expect(page.locator('#in-app')).toBeVisible();
       for (const width of [360, 375, 390]) {
         await page.setViewportSize({ width, height: 740 });
         await settled(page);
         const where = `${width}${big ? ' 큰 글씨' : ''}`;
-        const kebab = await page.locator('#kakao-android').evaluate((p) => {
+        const kebab = await page.locator('#ia-kakao-android').evaluate((p) => {
           const icon = p.querySelector('svg[data-icon="dots"]')!.getBoundingClientRect();
           const words = p.querySelector('b')!.getBoundingClientRect();
           return { off: (icon.top + icon.bottom) / 2 - (words.top + words.bottom) / 2, height: icon.height, line: words.height };
@@ -10204,19 +10218,150 @@ test.describe("in KakaoTalk's in-app browser on Android, the ⋮ of 더보기 (v
   });
 });
 
-test.describe('in Chrome on Android (v47)', () => {
-  test.use({ userAgent: CHROME_ANDROID });
-  test('says nothing about KakaoTalk', async ({ page }) => {
+test.describe("in NAVER's in-app browser, the ⋮ and ⋯ of its menu (v55)", () => {
+  test.use({ userAgent: NAVER_IPHONE });
+  test('sit in the sentence on the line of 메뉴, named once for the screen reader, on 360, 375 and 390 phones, in 큰 글씨 and not', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#picker')).toBeVisible();
-    await expect(page.locator('#kakao')).toBeHidden();
+    await expect(page.locator('#ia-other').getByRole('img', { name: '점 세 개' })).toHaveCount(1);
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      await expect(page.locator('#in-app')).toBeVisible();
+      for (const width of [360, 375, 390]) {
+        await page.setViewportSize({ width, height: 740 });
+        await settled(page);
+        const where = `${width}${big ? ' 큰 글씨' : ''}`;
+        const icons = await page.locator('#ia-other').evaluate((p) => {
+          const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          let text: Node | null = walk.nextNode();
+          while (text && !text.textContent!.includes('메뉴')) text = walk.nextNode();
+          if (!text) throw new Error('no 메뉴 in the steps');
+          const range = document.createRange();
+          const at = text.textContent!.indexOf('메뉴');
+          range.setStart(text, at);
+          range.setEnd(text, at + 2);
+          const words = range.getBoundingClientRect();
+          return [...p.querySelectorAll('svg[data-icon="dots"]')].map((svg) => {
+            const icon = svg.getBoundingClientRect();
+            return { off: (icon.top + icon.bottom) / 2 - (words.top + words.bottom) / 2, width: icon.width, height: icon.height, line: words.height };
+          });
+        });
+        expect(icons, where).toHaveLength(2);
+        for (const [k, icon] of icons.entries()) {
+          expect(Math.abs(icon.off), `${where}: icon ${k + 1} on the line of 메뉴`).toBeLessThanOrEqual(1);
+          expect(icon.height, `${where}: icon ${k + 1} no taller than the words`).toBeLessThanOrEqual(icon.line);
+        }
+      }
+    }
   });
 });
 
-test('says nothing about KakaoTalk in this browser either (v47)', async ({ page }) => {
+/**
+ * v55: six more apps open links in a browser of their own, which keeps its own records and cannot add the page to the
+ * home screen. The same notice, once, named for the app, with the general steps (each app names its menu item its own
+ * way), and no line about the home screen after it.
+ */
+for (const [name, ua] of IN_APPS) {
+  test.describe(`in ${name}'s in-app browser (v55)`, () => {
+    test.use({ userAgent: ua });
+    test('says once, by the app\'s name, that records kept here stay here, and the general way to the phone\'s browser', async ({ page }) => {
+      const requests = outgoing(page);
+      await page.goto('/');
+      const note = page.locator('#in-app');
+      await expect(note).toBeVisible();
+      await expect(page.locator('#ia-title')).toHaveText(`${name} 앱 안에서 열었어요`);
+      await expect(page.locator('#ia-why')).toContainText('보이지 않을 수 있어요');
+      await expect(page.locator('#ia-other')).toBeVisible();
+      await expect(page.locator('#ia-kakao-android')).toBeHidden();
+      await expect(page.locator('#ia-kakao-ios')).toBeHidden();
+      // Opening it writes nothing.
+      expect(await page.evaluate(() => localStorage.length)).toBe(0);
+      await page.getByRole('button', { name: '알겠어요' }).click();
+      await expect(note).toBeHidden();
+      // No line about the home screen: a browser inside an app cannot add the page there, and the notice said where to go.
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(page.locator('#pk-home')).toBeHidden();
+      // Put away for good, in the prefs key under its v47 name.
+      await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}').kakao, PREFS_KEY)).toBe(true);
+      await page.reload();
+      await expect(page.locator('#picker')).toBeVisible();
+      await expect(note).toBeHidden();
+      expect(requests).toEqual([]);
+    });
+  });
+}
+
+test.describe('주소 복사 in an in-app browser (v55)', () => {
+  test.use({ userAgent: NAVER_IPHONE });
+
+  test("puts the page's address, without its fragment, on the clipboard and says where to paste it", async ({ page, context, browserName }) => {
+    await useClipboard(page, context, browserName);
+    const requests = outgoing(page);
+    await page.goto('/#top');
+    const address = page.url().replace(/#.*$/, '');
+    await expect(page.locator('#ia-copy-how')).toHaveText('메뉴에 없으면 주소 복사를 누르고 Chrome·Safari의 주소 칸에 붙여 넣으세요.');
+    await page.getByRole('button', { name: '주소 복사' }).click();
+    await expect(page.locator('#ia-status')).toHaveText('주소를 복사했어요. Chrome·Safari의 주소 칸에 붙여 넣으세요.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await expect(page.locator('#ia-url')).toBeHidden();
+    // The notice stays until it is put away, and copying writes nothing to storage.
+    await expect(page.locator('#in-app')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    expect(requests).toEqual([]);
+  });
+
+  for (const [how, refuse] of [['refuses', true], ['has none', false]] as const) {
+    test(`shows the address chosen to copy by hand where the clipboard ${how}`, async ({ page }) => {
+      await page.addInitScript((r) => {
+        const clipboard = r ? { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } : undefined;
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard });
+      }, refuse);
+      await page.goto('/');
+      const address = page.url().replace(/#.*$/, '');
+      await expect(page.locator('#ia-url')).toBeHidden();
+      await page.getByRole('button', { name: '주소 복사' }).click();
+      await expect(page.locator('#ia-status')).toHaveText('복사하지 못했어요. 아래 주소를 길게 눌러 복사하세요.');
+      await expect(page.locator('#ia-url')).toHaveText(address);
+      expect(await page.evaluate(() => window.getSelection()!.toString())).toBe(address);
+    });
+  }
+
+  test('is whole with the address shown, on 360, 375 and 390 phones, zoomed to 200%, in 큰 글씨 and not', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+    await page.goto('/');
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      await page.getByRole('button', { name: '주소 복사' }).click();
+      await expect(page.locator('#ia-url')).toBeVisible();
+      for (const [width, height] of [[360, 740], [375, 667], [390, 844], [195, 422]] as const) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const where = `${width}×${height}${big ? ' 큰 글씨' : ''}`;
+        expect(await layoutFaults(page, '#in-app'), where).toEqual([]);
+        expect(await sideScroll(page), where).toBe(0);
+        // The two buttons are a thumb's size, scrolled to in the sheet where it is taller than the screen.
+        for (const sel of ['#ia-copy', '#ia-ok']) {
+          await page.locator(sel).scrollIntoViewIfNeeded();
+          const area = await pressArea(page, sel);
+          expect(Math.min(area.width, area.height), `${where}: ${sel}`).toBeGreaterThanOrEqual(width < 300 ? 24 : 44);
+        }
+      }
+    }
+  });
+});
+
+test.describe('in Chrome on Android (v47)', () => {
+  test.use({ userAgent: CHROME_ANDROID });
+  test('says nothing about an in-app browser', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(page.locator('#in-app')).toBeHidden();
+  });
+});
+
+test('says nothing about an in-app browser in this browser either (v47)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
-  await expect(page.locator('#kakao')).toBeHidden();
+  await expect(page.locator('#in-app')).toBeHidden();
 });
 
 /* ---------- v52: the first visit's line about the home screen ---------- */
@@ -10310,16 +10455,19 @@ test.describe('the first visit suggests the home screen above the course list (v
     });
   }
 
-  test.describe("in KakaoTalk's in-app browser", () => {
-    test.use({ userAgent: KAKAO_IPHONE });
-    test('is not there: KakaoTalk\'s own notice says to open the phone\'s browser and add it there', async ({ page }) => {
-      await page.goto('/');
-      await expect(page.locator('#kakao')).toBeVisible();
-      await page.locator('#kakao-ok').click();
-      await expect(page.locator('#picker')).toBeVisible();
-      await expect(page.locator('#pk-home')).toBeHidden();
+  // v55: in the other apps' in-app browsers too.
+  for (const [where, ua] of [["KakaoTalk's", KAKAO_IPHONE], ["NAVER's", NAVER_IPHONE]] as const) {
+    test.describe(`in ${where} in-app browser`, () => {
+      test.use({ userAgent: ua });
+      test('is not there: the in-app browser\'s own notice says to open the phone\'s browser and add it there', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('#in-app')).toBeVisible();
+        await page.locator('#ia-ok').click();
+        await expect(page.locator('#picker')).toBeVisible();
+        await expect(page.locator('#pk-home')).toBeHidden();
+      });
     });
-  });
+  }
 
   test('sits on the list\'s edges, whole and readable, on 360, 375 and 390 phones and a short one, in 큰 글씨 and not', async ({ page }) => {
     await page.goto('/');

@@ -540,19 +540,26 @@
       </div>
     </dialog>
 
-    <!-- KakaoTalk's in-app browser (v47): rounds kept there stay there, so the first visit says how to open the app in
-         the phone's own browser, with the steps of that phone's KakaoTalk menu (src/kakao.ts shows one or both). -->
-    <dialog id="kakao" class="sheet-dialog sum-sheet check-sheet kakao-sheet" aria-labelledby="kakao-title" aria-describedby="kakao-why">
+    <!-- An app's in-app browser (v47 KakaoTalk, v55 six more apps): rounds kept there stay there, so the first visit
+         says how to open the app in the phone's own browser: the steps of that phone's KakaoTalk menu, or the general
+         steps for another app (src/in-app.ts shows them and names the app), and 주소 복사 for pasting the address into
+         Chrome or Safari, the address shown to select where the clipboard cannot be written. -->
+    <dialog id="in-app" class="sheet-dialog sum-sheet check-sheet kakao-sheet" aria-labelledby="ia-title" aria-describedby="ia-why">
       <div class="grab" aria-hidden="true"></div>
       <header class="sum-head">
-        <div><h2 id="kakao-title">카카오톡 안에서 열었어요</h2></div>
+        <div><h2 id="ia-title">카카오톡 안에서 열었어요</h2></div>
       </header>
-      <p id="kakao-why" class="kakao-why">기록은 브라우저마다 따로 남아요. 여기서 남긴 기록은 휴대폰의 Chrome·Safari나 홈 화면 앱에서는 보이지 않을 수 있어요.</p>
-      <p id="kakao-android" class="kakao-how">휴대폰 브라우저로 열려면 오른쪽 아래 <span class="keep"><svg data-icon="dots" class="kebab" data-size="pill"></svg> <b>더보기</b>를</span> 누르고 <b>다른 브라우저로 열기</b>를 고르세요.</p>
-      <p id="kakao-ios" class="kakao-how">Safari로 열려면 오른쪽 아래 <b>공유</b> 버튼을 누르고 <b>Safari</b>를 고르세요.</p>
+      <p id="ia-why" class="kakao-why">기록은 브라우저마다 따로 남아요. 여기서 남긴 기록은 휴대폰의 Chrome·Safari나 홈 화면 앱에서는 보이지 않을 수 있어요.</p>
+      <p id="ia-kakao-android" class="kakao-how">휴대폰 브라우저로 열려면 오른쪽 아래 <span class="keep"><svg data-icon="dots" class="kebab" data-size="pill"></svg> <b>더보기</b>를</span> 누르고 <b>다른 브라우저로 열기</b>를 고르세요.</p>
+      <p id="ia-kakao-ios" class="kakao-how">Safari로 열려면 오른쪽 아래 <b>공유</b> 버튼을 누르고 <b>Safari</b>를 고르세요.</p>
+      <p id="ia-other" class="kakao-how" hidden>휴대폰 브라우저로 열려면 화면의 <span class="keep"><span role="img" aria-label="점 세 개"><svg data-icon="dots" class="kebab" data-size="pill"></svg> 또는 <svg data-icon="dots" class="kebab across" data-size="pill"></svg></span> 메뉴에서</span> <b>다른 브라우저로 열기</b>를 고르세요(앱에 따라 <b>Chrome으로 열기</b>나 <b>Safari로 열기</b>).</p>
+      <p id="ia-copy-how" class="kakao-how">메뉴에 없으면 <b>주소 복사</b>를 누르고 Chrome·Safari의 주소 칸에 붙여 넣으세요.</p>
+      <p id="ia-url" class="ia-url" hidden></p>
+      <p id="ia-status" class="ia-status" role="status"></p>
       <p class="kakao-then">그 브라우저에서 홈 화면에 추가하면 앱처럼 열 수 있어요.</p>
       <div class="check-actions">
-        <button type="button" class="primary" id="kakao-ok">알겠어요</button>
+        <button type="button" class="primary" id="ia-ok">알겠어요</button>
+        <button type="button" id="ia-copy">주소 복사</button>
       </div>
     </dialog>
 

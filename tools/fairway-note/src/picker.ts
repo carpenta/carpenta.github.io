@@ -38,7 +38,7 @@ export interface PickerOptions {
   onEnter?: (choice: CourseChoice) => void;
   /**
    * v52: shows the first screen's line about the home screen over the list. The caller decides (not put away yet, not
-   * opened from the home screen, not in KakaoTalk's browser); never in 'new' mode.
+   * opened from the home screen, not in an app's in-app browser); never in 'new' mode.
    */
   home?: boolean;
 }
