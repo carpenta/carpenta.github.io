@@ -50,6 +50,9 @@
           <button class="club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
           <p class="day">오늘 <b id="total">0</b>구</p>
           <button class="count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="led" id="count-led" aria-hidden="true"></span><b class="sr" id="count">0</b><span class="unit" id="count-unit">구</span></button>
+          <!-- A routine's step (v26): a cell a ball and the balls left, lit as the count is, read at a glance from the swing.
+               Beside the count on a tall phone, in the day's place on a short one. The strip above says it in words. -->
+          <div class="step-lights" id="step-lights" aria-hidden="true" hidden><div class="step-bar led" id="step-bar"></div><p class="step-left"><b id="step-left">0</b>구 남음</p></div>
           <dl class="split" id="split" aria-label="지금 클럽의 공">
             <div><dt>왼쪽</dt><dd id="split-left">0</dd></div>
             <div><dt>가운데</dt><dd id="split-center">0</dd></div>
@@ -69,9 +72,10 @@
           <button class="btn" id="miss-shank" type="button" aria-label="생크 친 공 하나 더하기">생크</button>
         </div>
         <div class="row adds">
-          <!-- 되돌리기 as its arrow alone (its name stays for screen readers) and +1 share the first column; +10 spans two. -->
+          <!-- 되돌리기 as its arrow, with a word under it for what it would take back (v26), and +1 share the first column;
+               +10 spans two. -->
           <div class="pair">
-            <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg></button>
+            <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg><span class="undo-word" id="undo-word" hidden></span></button>
             <button class="btn" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
           </div>
           <button class="btn primary" id="add-10" type="button" aria-label="공 10개 더하기">+10</button>
