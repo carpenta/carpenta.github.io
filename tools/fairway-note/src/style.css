@@ -1526,8 +1526,10 @@ body .pk-missing .btn:not(.primary) { color: var(--sand-ink); outline: 1px solid
 .steps strong { font-weight: var(--w-label); }   /* v52: the names of the buttons to press, in the sentence */
 /* Chrome's ⋮ menu, drawn in the sentence (v25: the font has no ⋮): 1.1em with its middle 0.35em over the baseline,
    the middle of the Hangul beside it, so it scales with 큰 글씨. Its dots are 0.17em wide in that box, so -0.2em each
-   side leaves about the air a ⋮ glyph would have between the words. */
-.steps .kebab { display: inline-block; width: 1.1em; height: 1.1em; margin-inline: -0.2em; vertical-align: -0.2em; }
+   side leaves about the air a ⋮ glyph would have between the words. The KakaoTalk notice's 더보기 takes it too (v55:
+   a block on its own line since v47). */
+.steps .kebab, .kakao-how .kebab { display: inline-block; width: 1.1em; height: 1.1em; margin-inline: -0.2em; vertical-align: -0.2em; }
+.kakao-how .keep { white-space: nowrap; }   /* v55: ⋮ and the name of its menu on one line, as the eye reads them */
 .nc-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---------- the long-press coach mark: once, on hole 1 of the first round, on the capsules' midline ----------

@@ -10181,6 +10181,29 @@ for (const [phone, ua, shown, other] of [['Android', KAKAO_ANDROID, '#kakao-andr
   });
 }
 
+test.describe("in KakaoTalk's in-app browser on Android, the ⋮ of 더보기 (v55)", () => {
+  test.use({ userAgent: KAKAO_ANDROID });
+  test('sits in the sentence, centred on the words beside it, on 360, 375 and 390 phones, in 큰 글씨 and not', async ({ page }) => {
+    await page.goto('/');
+    for (const big of [false, true]) {
+      if (big) await bigText(page);
+      await expect(page.locator('#kakao')).toBeVisible();
+      for (const width of [360, 375, 390]) {
+        await page.setViewportSize({ width, height: 740 });
+        await settled(page);
+        const where = `${width}${big ? ' 큰 글씨' : ''}`;
+        const kebab = await page.locator('#kakao-android').evaluate((p) => {
+          const icon = p.querySelector('svg[data-icon="dots"]')!.getBoundingClientRect();
+          const words = p.querySelector('b')!.getBoundingClientRect();
+          return { off: (icon.top + icon.bottom) / 2 - (words.top + words.bottom) / 2, height: icon.height, line: words.height };
+        });
+        expect(Math.abs(kebab.off), `${where}: on the line of 더보기`).toBeLessThanOrEqual(1);
+        expect(kebab.height, `${where}: no taller than the words`).toBeLessThanOrEqual(kebab.line);
+      }
+    }
+  });
+});
+
 test.describe('in Chrome on Android (v47)', () => {
   test.use({ userAgent: CHROME_ANDROID });
   test('says nothing about KakaoTalk', async ({ page }) => {
