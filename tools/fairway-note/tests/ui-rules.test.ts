@@ -52,10 +52,12 @@ describe('one design system (v30)', () => {
   // v39 adds one named exception: the scorecard table's 6px corners (the user: "표의 round 를 줄여줘"). v46 (the user:
   // "조금 더 선이 깔끔하게 떨어지고 edge 가 있었으면, 약간 유아틱"; their pick of mock-up A, design/v46/): no more pills.
   // Controls 12px, cards 16px, tiles 8px, and full round only for what is round on purpose (next test).
-  it('rounds corners with four radii only: round, control, card and tile, and the scorecard table\'s 6px (v46)', () => {
+  // v56 (the user's pick of 시안 C, Range Note's keys): a fifth, the keys' 6px corners (`--r-key`).
+  it('rounds corners with five radii only: round, control, card, tile and the keys\' 6px, and the scorecard table\'s 6px (v56)', () => {
     expect(css).toMatch(/--r-round: 999px; --r-ctl: 12px; --r-card: 16px; --r-tile: 8px;/);
+    expect(css).toMatch(/--r-key: 6px;/);
     expect(css).not.toMatch(/--r-full/);
-    const corner = /^(var\(--r-(round|ctl|card|tile)\)|0|inherit)$/;
+    const corner = /^(var\(--r-(round|ctl|card|tile|key)\)|0|inherit)$/;
     const off = declared(/border(?:-(?:top|bottom)-(?:left|right))?-radius/)
       .filter(({ selector, value }) => !(selector === '.ct' && value === '6px'))
       .filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))
@@ -81,7 +83,14 @@ describe('one design system (v30)', () => {
   // glow (a blur with no offset, in --lime-glow), and since v46 a panel's 1px hairline (--panel-line) where the panels
   // had a lime halo. One exception, the tee dots in the tee list: a 1px dark ring so a white tee's dot reads on the glass.
   // v46: every lime edge is 1px (the user: "선이 깔끔하게").
-  it('casts the v30 drops, the glass drop, a 1px lime edge, the panel hairline and the ring\'s glow only (v46)', () => {
+  // v56 (the user's pick of 시안 C): Range Note's materials, each a token defined once: a key's cut edge, its lime edge
+  // when chosen, OB's sand edge, the gap it sits in and its foot, pressed; a window's shade; an engraved groove's lit
+  // edge; the island's lit top edge; the lamp set into the name plate.
+  it('casts the v30 drops, the glass drop, a 1px lime edge, the panel hairline, the ring\'s glow and v56\'s key and window materials only (v56)', () => {
+    expect(css).toMatch(/--key-edge: inset 0 0 0 1px rgb\(255 255 255 \/ \.1\);/);
+    expect(css).toMatch(/--key-edge-on: inset 0 0 0 1px var\(--lime\);/);
+    expect(css).toMatch(/--key-seat: 0 0 0 1px rgb\(0 0 0 \/ \.55\), 0 1px 0 1px rgb\(0 0 0 \/ \.3\);/);
+    expect(css).toMatch(/--window-shade: inset 0 2px 8px rgb\(0 0 0 \/ \.7\), [^;]+;/);
     expect(css).toMatch(/--sh-float: [^;]+;/);
     expect(css).toMatch(/--sh-raise: [^;]+;/);
     expect(css).toMatch(/--sh-sheet: [^;]+;/);
@@ -95,6 +104,8 @@ describe('one design system (v30)', () => {
       String.raw`var\(--panel-line\)`,
       String.raw`inset 0 0 0 1px var\(--lime\)`,
       String.raw`0 0 \d+px( \d+px)? var\(--lime-glow\)`,
+      String.raw`var\(--key-(edge|edge-on|edge-ob|seat|pressed)\)`,
+      String.raw`var\(--(window-shade|groove-cut|island-edge|lamp-shade)\)`,
     ].map((s) => `^(${s})$`).join('|'));
     const off = declared(/box-shadow/)
       .filter(({ selector, value }) => !(selector === '.tee-dot' && value === 'inset 0 0 0 1px rgb(0 0 0 / .25)'))
@@ -112,9 +123,10 @@ describe('one design system (v30)', () => {
   // v42 (the user's call on the research's glow budget): a glow marked two things, where you are (the hole ring) and what
   // to do next (the main action). v46 (the user's call: "홀 링에만 남기기"): the ring alone; a main action keeps its 1px
   // lime edge, unlit, as everything chosen does.
-  it('glows on the hole ring only (v46)', () => {
+  // v56 (the user's pick: Range Note's power lamp): and the name plate's lamp, lit while a round is open.
+  it('glows on the hole ring and the name plate\'s lit lamp only (v56)', () => {
     const glow = /0 0 \d+px(?: \d+px)? (?:var\(--lime-glow\)|rgb\(196 224 79 \/ \.(?:2[5-9]|[3-9])\d*\))/;
-    const allowed = /\.hole-title/;
+    const allowed = /\.hole-title|^\.pb-lamp\.on$/;
     /** A selector list split at its top-level commas, each :is(…) list opened into its own entries. */
     const atoms = (selector: string): string[] => selector.split(/,(?![^(]*\))/).flatMap((part) => {
       const inner = /:is\(([^]*)\)/.exec(part);
@@ -151,8 +163,11 @@ describe('one design system (v30)', () => {
       // The score badge laid out as the ring is (the user: too tight before): a 1.25rem (20px) number, and Ace, shown
       // alone, at .9375rem (15px).
       .filter(({ selector, value }) => !((value === '1.25rem' && selector === '.badge #hole-strokes') || (value === '.9375rem' && selector === '.badge.hio .badge-name')))
+      // v56: the name plate's spaced capitals at one mark size (10px), as Range Note's engraved name, and nowhere else.
+      .filter(({ selector, value }) => !(value === 'var(--t-mark)' && selector === '.pb-name, .pb-model'))
       .map(({ selector, value }) => `${selector}: ${value}`);
     expect(off).toEqual([]);
+    expect(css).toMatch(/--t-mark: \.625rem;/);
     // No size in px: a word set in px would stay small when the browser's text grows. (The counts' clamp keeps its px
     // floor: it fits the number between the capsule's glyphs, which are drawn in px.)
     expect(declared(/font-size/).filter(({ value }) => /\dpx/.test(value) && !value.startsWith('clamp(')).map(({ selector, value }) => `${selector}: ${value}`)).toEqual([]);
@@ -181,6 +196,8 @@ describe('one design system (v30)', () => {
       .filter(({ selector }) => !selector.includes('::backdrop'))
       // A gradient that fades from transparent into a solid is the scroll fade, not a surface.
       .filter(({ value }) => !/gradient\(transparent/.test(value))
+      // v56: a key's fine grain over its opaque face (at rest or pressed in) is a texture on a solid, not a see-through surface.
+      .filter(({ value }) => !/^var\(--key-grain\), var\(--key(-on)?(-down)?\)$/.test(value))
       .filter(({ value }) => /transparent\)|\/ \.?\d/.test(value) || [...clear].some((name) => value.includes(`var(${name})`)));
   };
   // Besides the two glass tokens, a see-through colour is one of three tints, alone or in a gradient: the dark green of
@@ -194,7 +211,9 @@ describe('one design system (v30)', () => {
     return Math.max(r, g, b) <= 40;
   };
   const isGlass = (value: string) => {
-    if (['var(--map-glass)', 'var(--deep-glass)'].includes(value)) return true;
+    // v56: a window set into the glass (the hole switcher, the badge, the figures, the search field) is its own token,
+    // the glass's dark green (checked below).
+    if (['var(--map-glass)', 'var(--deep-glass)', 'var(--window)'].includes(value)) return true;
     const colours = [...value.matchAll(/rgb\((\d+ \d+ \d+) \/ (\.?\d+(?:\.\d+)?)\)/g)];
     // Nothing else may colour it: no hex, named colour, token or mix beside the tints.
     const rest = value.replace(/rgb\([^)]*\)/g, '').replace(/linear-gradient\(|\d+deg|\d+%|[,()\s]/g, '');
@@ -207,6 +226,9 @@ describe('one design system (v30)', () => {
     expect(css).toMatch(/--map-blur: blur\(10px\)/);
     expect(css).toMatch(/--deep-glass: linear-gradient\(180deg, rgb\(14 30 21 \/ \.62\), rgb\(10 22 15 \/ \.74\)\);/);
     expect(css).toMatch(/--deep-blur: blur\(18px\)/);
+    // v56: the windows in the glass's own dark green (each channel at most 40), solid in 대비 높게.
+    expect(css).toMatch(/--window: rgb\(4 12 8 \/ \.78\);/);
+    expect(css).toMatch(/body\.contrast \{ --key-grain: none; --window: rgb\(4 12 8\); \}/);
     // v38's rule for the chip pills is still in the file, overridden by the map glass on #hole-info (the e2e checks the
     // computed glass); it is the one old value allowed to remain.
     const off = seeThrough()
@@ -246,6 +268,29 @@ describe('one design system (v30)', () => {
     for (const part of ['.btn.primary', '.sum-actions .primary', '.check-actions .primary', '.sh-go', '.vc-go', '.next', '.hole-nav .round.finish']) {
       expect(glass!.selector, part).toContain(part);
     }
+  });
+
+  // v56 (the user's pick of 시안 C, 2026-12-06): Range Note's keys on v54's colours. Every button, chip and ‹ › is a key (the
+  // grain over its face, the cut edge and the seat it sits in); what is chosen and every main action a lighter key with
+  // v39's lime edge; pressed, a key sinks 1px into its gap. The e2e checks the computed keys on screen.
+  it('makes every button, chip and ‹ › a key, and what is chosen and the main actions a lighter key with the lime edge (v56)', () => {
+    const v56 = (re: RegExp) => rules(css).find(({ selector, body }) => selector.startsWith('html body :is(') && re.test(body));
+    const keys = v56(/background: var\(--key-grain\), var\(--key\);/);
+    const chosen = v56(/background: var\(--key-grain\), var\(--key-on\); color/);
+    expect(keys?.body).toMatch(/box-shadow: var\(--key-edge\), var\(--key-seat\); border-radius: var\(--r-key\)/);
+    expect(chosen?.body).toMatch(/box-shadow: var\(--key-edge-on\), var\(--key-seat\)/);
+    for (const part of ['.btn', '.hole-nav .round', '.lbl-in', '.tchip', '.dir', '.np-row button', '.sp-chip', '.step-sm', '.menu-close',
+      '.check-actions button', '.edit', '.fin-pill', '.head-btn', '.picker .chip', '.pk-len button', '.nine-pick button', '.sc-switch button']) {
+      expect(keys!.selector, part).toContain(part);
+    }
+    for (const part of ['.btn.primary', '.sum-actions .primary', '.check-actions .primary', '.sh-go', '.vc-go', '.next', '.hole-nav .round.finish',
+      ".picker .chip[aria-pressed='true']", ".pk-len button[aria-pressed='true']", ".nine-pick button[aria-checked='true']", ".sc-switch button[aria-checked='true']"]) {
+      expect(chosen!.selector, part).toContain(part);
+    }
+    // Pressed: the seat closes over it and it sinks 1px; a disabled key does not move.
+    const pressed = rules(css).find(({ body }) => /translate: 0 1px/.test(body));
+    expect(pressed?.body).toMatch(/box-shadow: var\(--key-pressed\)/);
+    expect(pressed?.selector).toContain(':active:not(:disabled)');
   });
 
   // v51 (the user's call): the menu's top stands nearer the screen's so the whole of it fits a 390×844 phone; its foot

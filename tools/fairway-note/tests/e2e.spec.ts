@@ -84,6 +84,17 @@ const token = (page: Page, name: string) => page.evaluate((n) => {
   probe.remove();
   return colour;
 }, name);
+/**
+ * v56 (the user's pick of 시안 C: Range Note's keys on v54's colours): a key as the browser computes it, its face and its
+ * ring: the cut edge inside, the seat and its 1px foot outside. What is chosen and a main action: the lighter face and
+ * v39's lime edge. A display window set into the glass, darker.
+ */
+const KEY = 'rgb(33, 55, 41)';
+const KEY_ON = 'rgb(44, 72, 54)';
+const SEAT = 'rgba(0, 0, 0, 0.55) 0px 0px 0px 1px, rgba(0, 0, 0, 0.3) 0px 1px 0px 1px';
+const KEY_RING = `rgba(255, 255, 255, 0.1) 0px 0px 0px 1px inset, ${SEAT}`;
+const KEY_ON_RING = `rgb(196, 224, 79) 0px 0px 0px 1px inset, ${SEAT}`;
+const WINDOW = 'rgba(4, 12, 8, 0.78)';
 
 async function showCard(page: Page) {
   await tab(page, '스코어카드').click();
@@ -220,9 +231,9 @@ test('shows the hole score in the badge on map glass, its mark kept but not draw
   await expect(mark).toHaveAttribute('data-mark', 'birdie');
   await expect(shape.locator('circle')).toHaveCount(1);
   await expect(badge).toHaveClass(/celebrate/);
-  // v39: the badge stays map glass whatever the score (v42: the frostier .64), and no scorecard mark rings the number (the user: "숫자에 Border
-  // 를 억지스럽게 씌우지 말아줘"); under par the number turns a light red.
-  expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(10, 24, 16, 0.64)');
+  // v39: the badge keeps one ground whatever the score (map glass until v55; v56 a window set into the glass), and no
+  // scorecard mark rings the number (the user: "숫자에 Border 를 억지스럽게 씌우지 말아줘"); under par the number turns a light red.
+  expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(WINDOW);
   expect(await page.locator('#hole-strokes').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 154, 143)');
   await expect(shape).toBeHidden();
   await page.getByRole('button', { name: '퍼터 하나 빼기' }).click();
@@ -413,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v55');
+  await expect(page.locator('#menu-version')).toHaveText('v56');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v55');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v56');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -487,6 +498,7 @@ test('moves the round to another course from the menu, keeping its strokes', asy
   await menu(page, '코스 바꾸기');
   await page.getByRole('button', { name: '다른 코스 고르기' }).click();
   await expect(page.locator('#picker-title')).toHaveText('코스 바꾸기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   // Lake first, then Saebyul: hole 3 becomes 레이크 3, a par 4.
   await page.locator('#picker-chosen').getByRole('radio', { name: '레이크' }).first().click();
   await page.locator('#picker-chosen').getByRole('radio', { name: '새별' }).nth(1).click();
@@ -499,7 +511,8 @@ test('moves the round to another course from the menu, keeping its strokes', asy
   // The picker is the plain one again next time.
   await menu(page, '새 라운드');
   await page.locator('#new-round').click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 치세요?');
+  await expect(page.locator('#picker-title')).toHaveText('Course');
+  await expect(page.locator('#picker-title')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('button', { name: '이 코스로 시작' })).toBeVisible();
 });
 
@@ -5422,16 +5435,25 @@ test('an old saved round shows its approach shots under 그린까지, keeping th
 // v39 (the user: "투명도 50% 까지도 허용", borderless glass): the switcher's pill and arrows are map glass, half see-through
 // with a light blur (v42, the user's call: frostier, .64 and a 10px blur); the card is deep glass with a stronger blur; the ring is opaque ("투명도가 있으면 오히려 어색함") with
 // a 1.5px lime edge. None has an outline or a border (v30's opaque white is gone).
-test('the hole switcher is map glass round an opaque ring and the entry card deep glass, none outlined (v39; opaque white v30–v38)', async ({ page }) => {
+test('the hole switcher is a window and two keys round an opaque ring and the entry card deep glass, none outlined (v56; map glass v39–v55, opaque white v30–v38)', async ({ page }) => {
   await open(page);
   const look = (selector: string) => page.locator(selector).evaluate((el) => {
     const s = getComputedStyle(el);
     return { bg: s.backgroundColor, image: s.backgroundImage, filter: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none', shadow: s.boxShadow, outline: s.outlineStyle, border: s.borderTopWidth };
   });
-  for (const selector of ['#entry .nav-pill', '#prev-hole', '#next-hole']) {
+  // v56 (the user's pick of 시안 C): Par · the ring · HCP in a window set into the glass (darker, the map glass's blur
+  // kept, its shade inside), ‹ and › metal keys (solid, the grain over the face, no blur).
+  const window = await look('#entry .nav-pill');
+  expect(window.bg).toBe(WINDOW);
+  expect(window.filter).toBe('blur(10px) saturate(1.2)');
+  expect(window.shadow).toContain('inset');
+  expect([window.outline, window.border]).toEqual(['none', '0px']);
+  for (const selector of ['#prev-hole', '#next-hole']) {
     const s = await look(selector);
-    expect(s.bg, selector).toBe('rgba(10, 24, 16, 0.64)');
-    expect(s.filter, selector).toBe('blur(10px) saturate(1.2)');
+    expect(s.bg, selector).toBe(KEY);
+    expect(s.image, selector).toContain('repeating-linear-gradient');
+    expect(s.shadow, selector).toBe(KEY_RING);
+    expect(s.filter, selector).toBe('none');
     expect([s.outline, s.border], selector).toEqual(['none', '0px']);
   }
   const ring = await look('#hole-btn');
@@ -7213,7 +7235,8 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] a
         // The rule of 기록's card row (v51): the first word and the pill on the panel's content edges, one midline.
         await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, panel) }, where);
         expect(pill.x, `${where}: clear of 분석`).toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
-        expect(pill.height, `${where}: a 32px pill`).toBe(32);
+        // A 32px pill in v52; since v56 (the user's pick of 시안 C) a key as tall as the switch's keys beside it.
+        expect(pill.height, `${where}: a 40px key`).toBe(40);
         const area = await pressArea(page, '#finish-top');
         expect(area.width, `${where}: wide enough to press`).toBeGreaterThanOrEqual(44);
         expect(area.height, `${where}: tall enough to press`).toBeGreaterThanOrEqual(48);
@@ -7684,7 +7707,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v55');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v56');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -7970,13 +7993,18 @@ const isGlass = (bg: string) => {
   const lime = Math.abs(r - 196) <= 8 && Math.abs(g - 224) <= 8 && Math.abs(b - 79) <= 8 && a <= 0.1;
   // The map glass at 64% (v42) reads back a byte under its dark green (9 23 16) through the canvas, so ±1 there.
   const mapGreen = Math.abs(r - 10) <= 1 && Math.abs(g - 24) <= 1 && Math.abs(b - 16) <= 1;
-  return (mapGreen && (a === 0.64 || a === 0.7)) || (r === 13 && g === 28 && b === 20 && a === 0.82) || (r === 255 && g === 255 && b === 255 && a <= 0.24) || lime;
+  // v56: a window set into the glass (the switcher, the badge, the figures, the search field), the glass's darker green.
+  const windowGreen = Math.abs(r - 4) <= 1 && Math.abs(g - 12) <= 1 && Math.abs(b - 8) <= 1 && a === 0.78;
+  return (mapGreen && (a === 0.64 || a === 0.7)) || windowGreen || (r === 13 && g === 28 && b === 20 && a === 0.82) || (r === 255 && g === 255 && b === 255 && a <= 0.24) || lime;
 };
 /**
  * A shadow's layers in v39: the v30 drops, the glass drop, the lime edge, and lime glows no wider than 26px. v46: the
  * edge is 1px, and a panel's 1px hairline (inset) took the place of its lime halo.
  */
-const SHADOW_LAYER = /^c (0px 2px 6px 0px|0px 12px 32px 0px|0px -8px 32px 0px|0px 6px 16px 0px|0px 0px 0px 1px( inset)?|0px 0px (\d|1\d|2[0-6])px( \dpx)?( 0px)?)$/;
+// v56 (the user's pick of 시안 C): Range Note's materials besides: a key's seat and its 1px foot (the window's lit lower
+// edge is the same layer), a window's shade inside, an engraved groove's lit edge, the island's lit top edge, and the
+// name plate's lamp set into it.
+const SHADOW_LAYER = /^c (0px 2px 6px 0px|0px 12px 32px 0px|0px -8px 32px 0px|0px 6px 16px 0px|0px 0px 0px 1px( inset)?|0px 0px (\d|1\d|2[0-6])px( \dpx)?( 0px)?|0px 1px 0px 1px|0px 2px 8px 0px inset|0px 1px 0px 0px( inset)?|0px -1px 0px 0px|0px 1px 1px 0px inset)$/;
 
 for (const [width, height] of [[390, 844], [375, 553]] as const) {
   test.describe(`one design system on a ${width}×${height} phone (v30; v39 glass)`, () => {
@@ -7987,7 +8015,7 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
     // scorecard's 6px); at most five shadows, each made of the v39 layers; seven type sizes (v30's five on 기록 plus the
     // ring's 32 and the badge's 20, or the strip's 22 over the low switcher's); and the accent never fills anything a tap
     // lands on.
-    test('every screen keeps to six opaque backgrounds and glass, four radii, five shadows of the v39 layers and seven type sizes, and no lime slab', async ({ page }) => {
+    test('every screen keeps to six opaque backgrounds and glass, five radii, eight shadows of the v39 layers and v56 materials and seven type sizes, and no lime slab', async ({ page }) => {
       const over: string[] = [];
       for (const [name, go] of SYSTEM_SCREENS) {
         await go(page);
@@ -8006,7 +8034,8 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
         limit('radii', found.radius, 5);
         const radii = found.radius.map((r) => r.replace(/ \(.*$/, '')).filter((r) => !['999px', '16px', '12px', '8px', '6px', '50%'].includes(r));
         if (radii.length) over.push(`${name}: radii off the scale: ${radii.join(' | ')}`);
-        limit('shadows', found.shadow, 5);
+        // v56 (the user's pick of 시안 C) adds three: a key's ring, a chosen key's lime ring and a window's shade.
+        limit('shadows', found.shadow, 8);
         const layers = found.shadow.map((s) => s.replace(/ \(.*$/, '')).flatMap((s) => s.split(/, (?=c )/)).filter((l) => !SHADOW_LAYER.test(l));
         if (layers.length) over.push(`${name}: shadow layers off the system: ${[...new Set(layers)].join(' | ')}`);
         limit('type sizes', found.fontSize, 7);
@@ -8023,7 +8052,10 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
 // (white 10%) with white letters, a 1.5px lime edge inside and a soft lime glow; a chosen tab (the card's, the scorecard's
 // switch, the island's) has no fill, white letters and a glowing lime underline or dot. The course picker is still on
 // paper: its chosen ones white with ink letters and a turf edge, and on its dark rough the region chip inverts (v30).
-test('marks whatever is chosen one way: light glass with a lime edge (no glow since v42), tabs by a lime underline; the picker the same (v39)', async ({ page }) => {
+// v56 (the user's pick of 시안 C): a chosen control is a key now, the lighter one with the same lime edge; a chosen list
+// row (the picker's course) stays light glass with it; the card's tabs and the island keep their lime mark, and
+// 스코어카드 | 분석 became two keys.
+test('marks whatever is chosen one way: a lighter key with a lime edge (v56), a list row light glass with it, tabs by a lime underline; the picker the same', async ({ page }) => {
   const chosen: string[] = [];
   const look = async (selector: string) => {
     const el = page.locator(selector).first();
@@ -8040,7 +8072,8 @@ test('marks whatever is chosen one way: light glass with a lime edge (no glow si
   // ring alone glows.
   const LIME_EDGE = 'rgb(196, 224, 79) 0px 0px 0px 1px inset';
   const onGlass = 'rgb(244, 247, 240)';
-  const control = (selector: string) => expectLook(selector, { background: 'rgba(255, 255, 255, 0.1)', color: onGlass, ring: LIME_EDGE });
+  const control = (selector: string) => expectLook(selector, { background: KEY_ON, color: onGlass, ring: KEY_ON_RING });
+  const row = (selector: string) => expectLook(selector, { background: 'rgba(255, 255, 255, 0.1)', color: onGlass, ring: LIME_EDGE });
   /** A tab: no fill, white letters, and the lime mark (underline or dot) under it, unlit (v42; it glowed in v39–v41). */
   const tabMark = async (selector: string, mark: '::before' | '::after') => {
     const got = await look(selector);
@@ -8056,10 +8089,11 @@ test('marks whatever is chosen one way: light glass with a lime edge (no glow si
   // The picker is on the glass too now (the user: 새 라운드's screen had not taken the design): its chosen region,
   // length, nines and course the same light glass with a lime edge (unlit since v42), and no outline drawn besides.
   for (const selector of [".picker .chip[aria-pressed='true']", ".pk-len button[aria-pressed='true']", ".nine-pick button[aria-checked='true']", ".picker-list .course[aria-pressed='true']"]) {
-    await control(selector);
+    await (selector.includes('.course') ? row(selector) : control(selector));
     expect(await page.locator(selector).first().evaluate((el) => getComputedStyle(el).outlineStyle), selector).toBe('none');
   }
-  expect(await page.locator(".picker .chip[aria-pressed='false']").first().evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+  // One not chosen: a key with no lime (v56; no ring at all until v55).
+  expect(await page.locator(".picker .chip[aria-pressed='false']").first().evaluate((el) => getComputedStyle(el).boxShadow)).toBe(KEY_RING);
   await page.getByRole('button', { name: '이 코스로 시작' }).click();
   await tabMark(".sheet .mode[aria-pressed='true']", '::before');
   await tabMark('#tab-entry', '::after');
@@ -8080,7 +8114,7 @@ test('marks whatever is chosen one way: light glass with a lime edge (no glow si
   await control(".sp-chip[aria-pressed='true']");
   await page.keyboard.press('Escape');
   await showCard(page);
-  await tabMark("#sc-pick-card[aria-checked='true']", '::before');
+  await control("#sc-pick-card[aria-checked='true']");
   expect(chosen.filter((line) => !line.endsWith(': ok'))).toEqual([]);
   // The island's chosen tab is white, its icon and name.
   expect(await page.locator('#tab-card').evaluate((el) => getComputedStyle(el).color)).toBe(onGlass);
@@ -8322,8 +8356,9 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       const edit = await rect(page, '#edit-par');
       expectAligned(edit.x + edit.width, width - 16, '파 수정 on the right inset');
       expectAligned(midY(edit), line, '파 수정 on the line');
-      // v39: 파 수정 is light glass, 40px, no outline or shadow, so the round's score stays the loudest thing on the page.
-      expect(await page.locator('#edit-par').evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow }))).toEqual({ background: 'rgba(255, 255, 255, 0.1)', shadow: 'none' });
+      // v39: 파 수정 is quiet and 40px, so the round's score stays the loudest thing on the page: light glass until v55,
+      // since v56 a plain key (no lime).
+      expect(await page.locator('#edit-par').evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow }))).toEqual({ background: KEY, shadow: KEY_RING });
       expectAligned(edit.height, 40, '파 수정 40px');
     });
 
@@ -8510,8 +8545,9 @@ test('each capsule’s split is one see-through line across its midline, edge to
       }));
       expect(line.content, where).not.toBe('none');
       expect(line.width, `${where}: a hairline`).toBe('1px');
-      // Dashed since v38 (the user's call): a quieter split than a solid line, on both sides of the count.
-      expect(line.styles, `${where}: dashed`).toEqual(['dashed', 'dashed']);
+      // Dashed from v38 (the user's call: a quieter split than a solid line); since v56 an engraved groove (the user's pick
+      // of 시안 C): a dark cut on both sides of the count, its lit lower edge under it.
+      expect(line.styles, `${where}: engraved`).toEqual(['solid', 'solid']);
       // See-through ink since v34 (the user: the line and the glyphs blend into the capsule): it takes each half's tone,
       // lighter than the glyphs. Decorative, as the two tones mark the split, so under 3:1, but still seen on both.
       const [ours, theirs] = [await overPaint(page, line.colour, halves[0]), await overPaint(page, glyph, halves[0])];
@@ -9165,7 +9201,7 @@ for (const [width, height] of [[360, 640], [375, 553], [390, 844]] as const) {
       expect(Math.min(close.width, close.height), '닫기: a 48px target').toBeGreaterThanOrEqual(48);
       expect(close.x, '닫기 clear of the title').toBeGreaterThanOrEqual(title.x + title.width - 0.5);
       expect(await page.locator('#past-close').evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow, color: getComputedStyle(el).color })))
-        .toEqual({ background: 'rgba(255, 255, 255, 0.1)', shadow: 'none', color: 'rgb(244, 247, 240)' });
+        .toEqual({ background: KEY, shadow: KEY_RING, color: 'rgb(244, 247, 240)' });   // v56: a key (light glass until v55)
       // The round right under the header, across the screen, clear so the deep shows.
       const head = await rect(page, '#past .sc-top');
       const body = await rect(page, '#past > .sc-body');
@@ -9209,6 +9245,10 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
       await page.goto('/');
       await expect(page.locator('#picker')).toBeVisible();
       await settled(page);
+      // v56 (the user's call: "어디서 치세요?" read as childish): the first screen's title is the English word Course,
+      // marked as English so a screen reader says it as one.
+      await expect(page.locator('#picker-title')).toHaveText('Course');
+      await expect(page.locator('#picker-title')).toHaveAttribute('lang', 'en');
       // v37: on the first visit 홈 hides with 취소 (it opens 기록, and there is no round yet); its slot is the views' 홈's box.
       await expect(page.locator('#picker .picker-home')).toBeHidden();
       const views = await rect(page, '.app > .home-link');
@@ -9301,8 +9341,9 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
       expectAligned(cancel.x + cancel.width, width - 16, '취소 on the right inset');
       expectAligned(midY(cancel), line, '취소 on the line');
       expect(Math.min(cancel.width, cancel.height), '취소: a 48px target').toBeGreaterThanOrEqual(48);
+      // A ghost until v55; since v56 (the user's pick of 시안 C) a key, as every header's action (파 수정, 닫기, 넣기) is.
       expect(await page.locator('#picker-cancel').evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow })))
-        .toEqual({ background: 'rgba(0, 0, 0, 0)', shadow: 'none' });
+        .toEqual({ background: KEY, shadow: KEY_RING });
       if (height < 700) expect((await textBox(page, '#picker-title')).x + (await textBox(page, '#picker-title')).width, 'title clear of 취소').toBeLessThanOrEqual(cancel.x);
       expect(await sideScroll(page)).toBe(0);
     });
@@ -9713,7 +9754,8 @@ const qeCell = (page: Page, hole: number) => page.locator(`#quick .qe-cell[data-
 async function openQuickEntry(page: Page) {
   await showPast(page);
   await page.locator('#hist-add').click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 쳤나요?');
+  await expect(page.locator('#picker-title')).toHaveText('지난 라운드 넣기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   await page.getByRole('button', { name: '다음' }).click();
   await expect(page.locator('#quick')).toBeVisible();
 }
@@ -10024,24 +10066,25 @@ const pills = (page: Page) => page.evaluate(() => {
   return out;
 });
 
-test('nothing is a pill any more: controls 12px, cards 16px, and only what is as wide as tall rounds fully (v46)', async ({ page }) => {
+test('nothing is a pill any more: controls 12px and keys 6px (v56), windows and the island 8px, cards 16px, and only what is as wide as tall rounds fully (v46)', async ({ page }) => {
   const corner = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
   await page.goto('/');
   await expect(page.locator('#picker')).toBeVisible();
   await settled(page);
   expect(await pills(page), '코스 선택').toEqual([]);
   expect(await corner('.picker-foot'), 'the picker card').toBe('16px');
-  expect(await corner('#picker-start'), '이 코스로 시작').toBe('12px');
+  expect(await corner('#picker-start'), '이 코스로 시작, a key since v56').toBe('6px');
   await page.getByRole('button', { name: '이 코스로 시작' }).click();
   await expect(page.locator('#picker')).toBeHidden();
   await settled(page);
   expect(await pills(page), '기록').toEqual([]);
-  expect(await corner('.tabbar'), 'the island').toBe('12px');
-  expect(await corner('.nav-pill'), 'the hole switcher').toBe('12px');
+  // v56 (the user's pick of 시안 C): the island and the hole switcher's window at the tile's 8px, the score a window too.
+  expect(await corner('.tabbar'), 'the island').toBe('8px');
+  expect(await corner('.nav-pill'), 'the hole switcher').toBe('8px');
   expect(await corner('.sheet'), 'the card').toBe('16px');
-  // Round on purpose: the hole ring and the score badge.
+  // Round on purpose: the hole ring (and the score badge until v55; a window since v56).
   expect(await corner('#hole-btn'), 'the hole ring').toBe('999px');
-  expect(await corner('.badge'), 'the score').toBe('999px');
+  expect(await corner('.badge'), 'the score').toBe('8px');
   await page.getByRole('button', { name: '상세', exact: true }).click();
   await settled(page);
   expect(await pills(page), '기록 상세').toEqual([]);
@@ -10060,7 +10103,7 @@ test('nothing is a pill any more: controls 12px, cards 16px, and only what is as
   await expect(page.locator('#summary')).toBeVisible();
   await settled(page);
   expect(await pills(page), '라운드 요약').toEqual([]);
-  expect(await corner('#sum-archive'), '지난 라운드에 보관').toBe('12px');
+  expect(await corner('#sum-archive'), '지난 라운드에 보관, a key since v56').toBe('6px');
   // v49: a round button is its circle and its word under it; the circle, as wide as tall, rounds fully, the button
   // around both is a control.
   expect(await corner('#sum-share .ra-ico'), 'the round icon buttons').toBe('999px');
@@ -10602,7 +10645,9 @@ const wordSizes = (page: Page) => page.evaluate(() => {
     for (let p: Element | null = el; p; p = p.parentElement) {
       const s = getComputedStyle(p);
       if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0 || /^inset\(50%/.test(s.clipPath)) return true;
-      if (p.matches('[hidden], dialog:not([open]), .sr-only, svg')) return true;
+      // v56: the name plate's capitals are a mark (10px), as Range Note's engraved name, not words to read; the v56
+      // test pins them on their own.
+      if (p.matches('[hidden], dialog:not([open]), .sr-only, svg, .pk-brand')) return true;
     }
     return false;
   };
@@ -10738,7 +10783,9 @@ const layoutFaults = (page: Page, within?: string) => page.evaluate((sel) => {
     for (let p: Element | null = el; p; p = p.parentElement) {
       const s = getComputedStyle(p);
       if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0 || /^inset\(50%/.test(s.clipPath)) return true;
-      if (p.matches('[hidden], dialog:not([open]), .sr-only, svg')) return true;
+      // v56: the name plate's capitals are a mark (10px), as Range Note's engraved name, not words to read; the v56
+      // test pins them on their own.
+      if (p.matches('[hidden], dialog:not([open]), .sr-only, svg, .pk-brand')) return true;
     }
     return false;
   };
@@ -11389,7 +11436,8 @@ test('지난 라운드 has 지난 라운드 넣기 as a button as wide as its bo
   expect(box.y + box.height).toBeLessThan(trends.y + 1);
   expect(box.y + box.height).toBeLessThan(list.y + 1);
   await enter.click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 쳤나요?');
+  await expect(page.locator('#picker-title')).toHaveText('지난 라운드 넣기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   await page.getByRole('button', { name: '다음' }).click();
   await expect(page.locator('#quick')).toBeVisible();
 });
@@ -12182,4 +12230,167 @@ test('shows 지난 라운드’s home-screen card with the first visit’s pictu
     expect(plus.x + plus.width, 'the + clear of the words').toBeLessThanOrEqual(words.x);
     expect(await layoutFaults(page)).toEqual([]);
   }
+});
+
+/* ---------- v56: Dieter Rams's details (the user's four picks of 시안 C, on v54's colours, glass and painted course) ---------- */
+test.describe('v56: Dieter Rams’s details', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  /** A control's face, grain, ring and corners as the browser computes them. */
+  const face = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundColor, grain: s.backgroundImage, ring: s.boxShadow, radius: s.borderTopLeftRadius };
+  });
+
+  test('every button, chip and ‹ › is a metal key, and what is chosen and the main action a lighter key with the lime edge (v56)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    await settled(page);
+    expect(await token(page, '--key')).toBe(KEY);
+    expect(await token(page, '--key-on')).toBe(KEY_ON);
+    // The first screen: a region, the holes, a nine and 라운드 넣기 are keys; the chosen ones and 이 코스로 시작 lighter
+    // keys with the lime edge. 6px corners, the grain over the face, the cut edge inside and the seat outside.
+    for (const selector of ['#picker-areas .chip[aria-pressed="false"]', '#picker-len button[aria-pressed="false"]', '#picker-chosen button[aria-checked="false"]', '#picker-enter']) {
+      expect(await face(page, selector), selector).toEqual({ bg: KEY, grain: expect.stringContaining('repeating-linear-gradient'), ring: KEY_RING, radius: '6px' });
+    }
+    for (const selector of ['#picker-areas .chip[aria-pressed="true"]', '#picker-len button[aria-pressed="true"]', '#picker-chosen button[aria-checked="true"]', '#picker-start']) {
+      expect(await face(page, selector), selector).toEqual({ bg: KEY_ON, grain: expect.stringContaining('repeating-linear-gradient'), ring: KEY_ON_RING, radius: '6px' });
+    }
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await expect(page.locator('#picker')).toBeHidden();
+    // 기록: ‹ (disabled on hole 1, still a key) and ›, the length, 홀 안내, a club's name and 되돌리기.
+    await tap(page, 'driver');
+    for (const selector of ['#prev-hole', '#next-hole', '#hole-info .meta', '#info-btn', '#lbl-driver .lbl-in', '#undo .u-pill']) {
+      expect(await face(page, selector), selector).toEqual({ bg: KEY, grain: expect.stringContaining('repeating-linear-gradient'), ring: KEY_RING, radius: '6px' });
+    }
+    // 스코어카드: 파 수정, 분석 and 라운드 마치기 keys, the chosen 스코어카드 the lighter one.
+    await showCard(page);
+    for (const selector of ['#edit-par', '#sc-pick-analysis', '#finish-top .fin-pill']) expect((await face(page, selector)).bg, selector).toBe(KEY);
+    expect((await face(page, '#sc-pick-card')).ring).toBe(KEY_ON_RING);
+  });
+
+  test('the hole switcher, the score badge, the figures and the search field are windows; PAR and HCP in spaced capitals; the counters grained and grooved (v56)', async ({ page }) => {
+    await open(page);
+    for (const selector of ['#entry .nav-pill', '#badge']) {
+      const w = await face(page, selector);
+      expect(w.bg, selector).toBe(WINDOW);
+      expect(w.radius, selector).toBe('8px');
+      expect(w.ring, selector).toMatch(/0px 2px 8px 0px inset/);
+    }
+    for (const label of await page.locator('#entry .nav-stat span').all()) {
+      const s = await label.evaluate((el) => ({ case: getComputedStyle(el).textTransform, spacing: parseFloat(getComputedStyle(el).letterSpacing) }));
+      expect(s.case).toBe('uppercase');
+      expect(s.spacing).toBeGreaterThan(0);
+    }
+    // Still read as the words (the capitals are the style's).
+    await expect(page.locator('#entry .nav-stat span').first()).toHaveText('Par');
+    // The counters: the grain on both halves, the split an engraved groove: its lit lip (the capsule's soft ink, solid) and the dark cut above.
+    for (const half of ['.club-driver .step.plus', '.club-driver .step.minus']) expect((await face(page, half)).grain, half).toContain('repeating-linear-gradient');
+    const groove = await page.locator('.club-driver .num-row').evaluate((el) => {
+      const s = getComputedStyle(el, '::before');
+      return { style: s.borderTopStyle, colour: s.borderTopColor, light: s.boxShadow };
+    });
+    expect(groove).toEqual({ style: 'solid', colour: 'rgba(255, 255, 255, 0.35)', light: 'rgba(0, 0, 0, 0.5) 0px -1px 0px 0px' });
+    expect((await face(page, '.club-driver .pill')).radius).toBe('8px');
+    // 스코어카드's figures under the round's score.
+    await tap(page, 'driver');
+    await showCard(page);
+    expect((await face(page, '.sh-stats div')).bg).toBe(WINDOW);
+    // The first screen's search field, a well.
+    await menu(page, '새 라운드');
+    await page.locator('#new-round').click();
+    expect((await face(page, '.pk-search')).bg).toBe(WINDOW);
+  });
+
+  test('the hole dial: a tick for every hole round the hole number, at its place on the round, the current one lime and the played ones lit (v56)', async ({ page }) => {
+    await open(page);
+    const ticks = page.locator('#ticks i');
+    await expect(ticks).toHaveCount(18);
+    await expect(page.locator('#ticks')).toBeVisible();
+    const lime = await token(page, '--lime');
+    const place = async (k: number) => {
+      const ring = await rect(page, '#hole-btn');
+      const b = (await ticks.nth(k).boundingBox())!;
+      const [x, y] = [b.x + b.width / 2 - (ring.x + ring.width / 2), b.y + b.height / 2 - (ring.y + ring.height / 2)];
+      return { r: Math.hypot(x, y), deg: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360 };
+    };
+    // 34px out, inside the 80px ring's lime edge, hole k at k × 20° clockwise from the top.
+    for (const k of [0, 4, 9, 13, 17]) {
+      const p = await place(k);
+      expect(Math.abs(p.r - 34), `tick ${k + 1} out`).toBeLessThan(1);
+      expect(Math.min(Math.abs(p.deg - k * 20), 360 - Math.abs(p.deg - k * 20)), `tick ${k + 1} angle`).toBeLessThan(2);
+    }
+    const paint = (k: number) => ticks.nth(k).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await paint(0)).toBe(lime);
+    expect(await paint(1)).toBe('rgba(255, 255, 255, 0.24)');
+    // Hole 1 played and hole 2 on: the first lit, the second the lime one.
+    await tap(page, 'driver');
+    await tap(page, 'approach');
+    await tap(page, 'putts', 2);
+    await next(page).click();
+    await expect(page.locator('#hole-n')).toHaveText('2');
+    await expect(ticks.nth(0)).toHaveAttribute('data-t', 'done');
+    expect(await paint(0)).toBe(await token(page, '--on-glass'));
+    expect(await paint(1)).toBe(lime);
+    // A short screen's 64px ring: the ticks 27px out.
+    await page.setViewportSize({ width: 375, height: 553 });
+    await settled(page);
+    expect(Math.abs((await place(1)).r - 27), 'tick 2 out on the small ring').toBeLessThan(1);
+  });
+
+  test('a 9-hole round’s dial has nine ticks, 40° apart (v56)', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#picker-len button[data-holes="9"]').click();
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await expect(page.locator('#picker')).toBeHidden();
+    const ticks = page.locator('#ticks i');
+    await expect(ticks).toHaveCount(9);
+    const ring = await rect(page, '#hole-btn');
+    const b = (await ticks.nth(2).boundingBox())!;
+    const deg = (Math.atan2(b.x + b.width / 2 - (ring.x + ring.width / 2), -(b.y + b.height / 2 - (ring.y + ring.height / 2))) * 180 / Math.PI + 360) % 360;
+    expect(Math.abs(deg - 80), 'hole 3 at 80°').toBeLessThan(2);
+  });
+
+  test('the name plate: the app’s name in spaced capitals, the model where the row has room, the lamp lit while a round is open (v56)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#picker')).toBeVisible();
+    const name = page.locator('#picker .pb-name');
+    await expect(name).toHaveText('Fairway Note');
+    expect(await name.evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase');
+    // A mark, as Range Note's engraved name: the one 10px size, and decoration to a screen reader (the words' 13px floor
+    // leaves it out for that).
+    expect(await name.evaluate((el) => getComputedStyle(el).fontSize)).toBe('10px');
+    await expect(page.locator('#picker .pk-brand')).toHaveAttribute('aria-hidden', 'true');
+    const model = page.locator('#picker .pb-model');
+    await expect(model).toHaveText('FN-18');
+    await expect(model).toBeVisible();
+    // A first visit: no round, the lamp dark.
+    const lamp = page.locator('#pb-lamp');
+    await expect(lamp).not.toHaveClass(/\bon\b/);
+    expect(await lamp.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await token(page, '--lamp-off'));
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await menu(page, '새 라운드');
+    await page.locator('#new-round').click();
+    await expect(page.locator('#picker')).toBeVisible();
+    // A round open behind the picker: the lamp lit, the lime.
+    await expect(lamp).toHaveClass(/\bon\b/);
+    expect(await lamp.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await token(page, '--lime'));
+    // Between 홈 and 취소 and clear of both, on a 390 phone with the model and on a 360 one, where the model steps aside.
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settled(page);
+      const brand = await rect(page, '#picker .pk-brand');
+      const home = await rect(page, '#picker-home');
+      const cancel = await rect(page, '#picker-cancel');
+      expect(brand.x, `${width}: clear of 홈`).toBeGreaterThanOrEqual(home.x + home.width);
+      expect(brand.x + brand.width, `${width}: clear of 취소`).toBeLessThanOrEqual(cancel.x);
+      await expect(model, `${width}`).toBeVisible({ visible: width === 390 });
+    }
+  });
+
+  test('대비 높게: the keys lose their grain and the windows are solid (v56)', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await open(page);
+    expect((await face(page, '#next-hole')).grain).not.toContain('gradient');
+    expect((await face(page, '#entry .nav-pill')).bg).toBe('rgb(4, 12, 8)');
+  });
 });
