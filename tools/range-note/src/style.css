@@ -250,7 +250,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .set-keys .btn small { font-size: var(--t-s); font-weight: var(--w-help); }
 /* 연습, before a session: the place under the question, the clubs at the foot. */
 /* The place under the question: a field, its pencil saying it can be changed. */
-.place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
+.place { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 var(--m); border-radius: var(--r-ctl); background: var(--well); box-shadow: var(--bed); }
 .place span { font-size: var(--t-s); font-weight: var(--w-label); color: var(--label-soft); white-space: nowrap; }
 /* No width of its own (v7): WebKit counted the field's natural width (328px here: its default 20 characters in this
    face) into the start screen's, which grew to 430px and scrolled sideways inside #views. The row gives it what is left. */
@@ -280,7 +280,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 /* The strips over the view (the cue, the round, the tempo, a mishit pattern, the goal): plates standing out. */
 .cue-strip, .routine-now, .goal-now { border-radius: var(--r-ctl); background: var(--plate-up); box-shadow: var(--plate-light); }
 /* The cue while practising: its title and club, then its steps on a line joined by →. */
-.cue-strip { display: grid; gap: 6px; padding: 10px var(--m); }   /* its words 16px in, as every panel's (v4) */
+.cue-strip { display: grid; gap: 6px; padding: var(--m); }   /* its words 16px in, as every panel's (v4), at its top and foot too (v27) */
 .cue-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--label-soft); }
 .cue-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cue-strip .steps { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; }
@@ -414,7 +414,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
 /* 가운데, the shot tapped most and hoped for: a gunmetal key like the rest, its target's centre the one red (v17). */
 #dir-center svg .ic-s { fill: var(--red-dot); }
-.dock .adds .btn { min-height: 56px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+/* The row as tall as its square keys (v27): +10 fills it, on their top and bottom; 56px tall beside them it stood
+   1.5px over them on a 390px phone and 4px on a 360. A full tap at the least. */
+.dock .adds .btn { min-height: var(--tap); padding: 0 6px; font-variant-numeric: tabular-nums; }
 /* 되돌리기 and +1: square keys, each as wide as its half of the first column. */
 .dock .adds .pair .btn { min-height: 0; aspect-ratio: 1; align-self: center; padding: 0; }
 /* 되돌리기 says under its arrow what it would take back (v26): Norman's feedback at the thumb, on every phone. */
@@ -430,7 +432,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  /* 메뉴 a fourth key as wide as each view's (v27): 3fr to 1fr left it 5px wider, the tabs' own gaps coming out of
+     their three. 100% is the bar's row, less its three 8px gaps. */
+  grid-template-columns: minmax(0, 1fr) calc((100% - 3 * 8px) / 4);
   gap: 8px;
   padding: 8px max(var(--m), env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
   background: var(--lid);
@@ -500,10 +504,11 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .note-text { font-size: var(--t-m); white-space: pre-line; }
 
 /* ---------- A routine (v5): where it stands, on a strip of label tape stuck to the machine (v14) ---------- */
-.routine-now { display: grid; gap: 8px; padding: 10px var(--m) 12px; }
+/* A strip's keys as far from its top as from its right, the panels' 16px, and its foot the same (v27): pulled up 4px
+   into a 10px top they stood 6px under the edge. */
+.routine-now { display: grid; gap: 8px; padding: var(--m); }
 .routine-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--label-soft); }
 .routine-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.routine-head .btn { margin: -4px 0; }
 .routine-step { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; font-size: var(--t-m); line-height: 1.4; }
 .routine-step b { font-weight: var(--w-value); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .routine-step span { color: var(--label-soft); }
@@ -524,7 +529,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .routine-check { font-size: var(--t-s); color: var(--label-soft); }
 #routine-now .routine-check { color: var(--tape-soft); }
 /* 루틴으로 시작 and 실전 9홀 on the start screen, wide keys; the presets in their sheet, each a raised plate. */
-.routine-open { justify-content: flex-start; gap: 10px; padding: 0 20px; }
+/* Their icons and counts on the line the question's words stand on, 16px inside (v27; 20 before). */
+.routine-open { justify-content: flex-start; gap: 10px; padding: 0 var(--m); }
 .routine-open .name { flex: 1; text-align: left; }
 .routine-open .meta { font-size: var(--t-s); font-weight: var(--w-help); }
 .routine-list { display: grid; gap: 8px; }
@@ -572,10 +578,9 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 
 /* ---------- The day's goal and each club's trend (v9) ---------- */
 /* The goal as a strip: what it is and how it stands, then a bar filled to now, the target a hairline across it. */
-.goal-now { display: grid; gap: 8px; padding: 10px var(--m) 14px; }
+.goal-now { display: grid; gap: 8px; padding: var(--m); }   /* 16px round, its key not pulled up into the top (v27), as the tape's */
 .goal-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--label-soft); }
 .goal-head .title { flex: 1; min-width: 0; font-size: var(--t-m); color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-head .btn { margin: -4px 0; }
 .goal-line { display: flex; align-items: baseline; gap: 8px; font-size: var(--t-m); }
 .goal-line b { font-size: var(--t-l); font-weight: var(--w-value); font-variant-numeric: tabular-nums; }
 .goal-line span { color: var(--label-soft); font-variant-numeric: tabular-nums; }
