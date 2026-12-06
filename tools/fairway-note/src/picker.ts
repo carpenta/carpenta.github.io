@@ -89,6 +89,8 @@ export function openPicker(options: PickerOptions): void {
   title.textContent = options.title ?? 'Course';
   if (options.title === undefined) title.lang = 'en';
   else title.removeAttribute('lang');
+  // v56: the name plate's lamp is lit while a round is open behind the picker (Range Note's power lamp); off on a first visit.
+  $('pb-lamp').classList.toggle('on', mode !== 'first');
   // The first visit says what the app is not: no sign-up, records only on this phone.
   $('picker-first').hidden = mode !== 'first';
   $('pk-home').hidden = mode !== 'first' || !options.home;

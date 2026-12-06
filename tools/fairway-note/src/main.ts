@@ -1109,7 +1109,12 @@ function renderEntry(a: Analysis, changed?: string): void {
   const missed = missedHoles();
   // The tick bar in the hole button: every hole, the current one longer, skipped ones in sand.
   const ticks = $('ticks');
-  if (ticks.children.length !== round.holes.length) ticks.replaceChildren(...round.holes.map(() => h('i')));
+  if (ticks.children.length !== round.holes.length) {
+    ticks.replaceChildren(...round.holes.map(() => h('i')));
+    // v56: the ticks stand round the hole number as a dial, each at its hole's place on the round (style.css).
+    ticks.style.setProperty('--n', String(round.holes.length));
+    [...ticks.children].forEach((t, k) => (t as HTMLElement).style.setProperty('--k', String(k)));
+  }
   [...ticks.children].forEach((t, k) => setAttr(t, 'data-t', k === i ? 'cur' : finished(round, k) ? 'done' : missed.includes(k) ? 'miss' : 'later'));
   // The coach mark: once, on hole 1 with nothing recorded, until the first tap (remembered in the prefs key).
   const coached = !coachSeen && i === 0 && !played(cur);

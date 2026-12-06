@@ -610,7 +610,9 @@
       <!-- The first row as every view's (v35): 홈 at the top left, 취소 at the right, the app's name between them on a tall
            screen; the question under it, or in the row's middle on a shorter one -->
       <div class="picker-head">
-        <p class="pk-brand"><img src="./favicon.svg" alt="" width="20" height="20" /><span>Fairway Note</span></p>
+        <!-- v56: the name plate, as Range Note's: the app's name in spaced capitals (decoration, given to screen readers as nothing, as Range Note's: the document's title names the app), the model
+             where the row has room, and the round lamp, lit while a round is open behind the picker (picker.ts) -->
+        <p class="pk-brand" aria-hidden="true"><img src="./favicon.svg" alt="" width="20" height="20" /><span class="pb-name">Fairway Note</span><span class="pb-model" aria-hidden="true">FN-18</span><span class="pb-lamp" id="pb-lamp" aria-hidden="true"></span></p>
         <h2 id="picker-title" lang="en">Course</h2>
         <p class="pk-first" id="picker-first" hidden>가입 없이 바로, 기록은 이 폰에만</p>
         <!-- The picker covers the views' 홈, so it carries its own in the same place. v37: back to 기록 as 취소 is (not to the

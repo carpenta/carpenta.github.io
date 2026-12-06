@@ -2453,3 +2453,138 @@ body.contrast :is(.sc, .picker) { background: rgb(10 22 15); }
 body.contrast dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.contrast .hole-nav .round:active:not(:disabled) { background: var(--deep-press); }
 body.contrast .hole-nav .hole-title { box-shadow: var(--chosen-edge), var(--glass-drop); }
+
+/* ======================================================================================================================
+   v56: Dieter Rams's details (the user's four picks of 시안 C, 2026-12-06: "현재 상태가 제일 나음. 단순히 색이나 테마를
+   바꾸는게 아님 디자인 디테일을 더하는것임"). v54's colours, glass and painted course stay; Range Note's details are added.
+   - Keys: every button, chip and ‹ › a flat key of anodised aluminium in the deep rough's green, a fine brushed grain over
+     it, an even 1px cut edge and the gap it sits in with a 1px foot, 6px corners; pressed, it sinks 1px. What is chosen
+     and the main action keep v39's lime edge, on a face a step lighter. A list row, a table cell, the summary's round
+     buttons, the penalties' drawings, the card's tabs and the switches stay as they were.
+   - Display windows: the hole switcher, the score badge and 스코어카드's figures set into the glass, darker, their shade
+     inside, a 1px rim and a lit lower edge; PAR and HCP in spaced capitals.
+   - The counters: the grain on both halves, the split an engraved groove (a dark cut and its lit lower edge).
+   - The island: a lit top edge and the gap it sits in.
+   - The hole dial: v9's tick bar stands round the hole number, a tick for every hole of the round at its place on it.
+   - The name plate: the first screen's row says the app's name in spaced capitals, the model FN-18 where the row has
+     room, and a lamp lit while a round is open behind the picker (Range Note's engraved name and power lamp).
+   ==================================================================================================================== */
+:root {
+  --key: #213729;        /* a key's face: anodised aluminium in the deep rough's green */
+  --key-on: #2c4836;     /* a chosen key and the main action: a step lighter, with the lime edge */
+  --key-down: #18291e;   /* a key pressed in, */
+  --key-on-down: #23392b; /* and a chosen one */
+  --key-fault: #ff9a8f;  /* a deleting key's words: v39's light red on the glass, 4.5:1 and more on a key, pressed too */
+  --key-grain: repeating-linear-gradient(180deg, rgb(255 255 255 / .045) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(180deg, rgb(0 0 0 / .08) 0 1px, transparent 1px 7px);
+  --key-edge: inset 0 0 0 1px rgb(255 255 255 / .1);                     /* the cut edge, catching the light all round */
+  --key-edge-on: inset 0 0 0 1px var(--lime);
+  --key-seat: 0 0 0 1px rgb(0 0 0 / .55), 0 1px 0 1px rgb(0 0 0 / .3);   /* the gap a key sits in, and its foot */
+  --key-pressed: inset 0 1px 3px rgb(0 0 0 / .55), 0 0 0 1px rgb(0 0 0 / .55);
+  --r-key: 6px;
+  --window: rgb(4 12 8 / .78);
+  --window-shade: inset 0 2px 8px rgb(0 0 0 / .7), 0 0 0 1px rgb(0 0 0 / .55), 0 1px 0 1px rgb(255 255 255 / .07);
+  --groove-cut: 0 -1px 0 rgb(0 0 0 / .5);   /* an engraved line's dark cut, just above its lit lip (the counters' split) */
+  --island-edge: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 0 1px rgb(0 0 0 / .5);   /* the island's lit top edge and its gap */
+  --key-edge-ob: inset 0 0 0 1px var(--sand);                            /* OB among a club's details (v18) */
+  --lamp-off: #2f3d17;   /* the round lamp, unlit, */
+  --lamp-shade: inset 0 1px 1px rgb(0 0 0 / .6);                         /* and set into the plate */
+  --t-mark: .625rem;     /* the name plate's capitals (10px), its one size */
+  --dial-r: -34px;       /* the dial's ticks 32–36px out from the 80px ring's centre */
+}
+/* 대비 높게: the keys lose their grain and the windows take their colour solid, as the glass does. */
+body.contrast { --key-grain: none; --window: rgb(4 12 8); }
+
+/* ---------- keys (but on the sand card of records gone, v52's paper: its buttons keep their sand ink and lines) ---------- */
+html body :is(.btn, .hole-nav .round, .lbl-in, .tchip, .dir, .np-row button, .sp-close, .sp-shots button, .sp-chip,
+  .step-sm, .menu-close, .sum-close, .vc-close, .check-actions button, .edit, .fin-pill, .head-btn, .u-pill, .picker .chip,
+  .pk-len button, .nine-pick button, .sc-switch button):not(.pk-missing *),
+html body .hole-nav .round:disabled, html body .sc-top .edit:not(.on) {
+  background: var(--key-grain), var(--key); box-shadow: var(--key-edge), var(--key-seat); border-radius: var(--r-key);
+  outline: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html body #hole-info :is(.meta, .info-chip) {
+  background: var(--key-grain), var(--key); box-shadow: var(--key-edge), var(--key-seat); border-radius: var(--r-key);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#hole-info .dist { border-radius: var(--r-key); }
+html body :is(.btn.primary, .sum-actions .primary, .check-actions .primary, .sh-go, .vc-go, .next,
+  .tchip[aria-pressed='true'], .dir[aria-pressed='true'], .club-lbl[aria-expanded='true'] .lbl-in, .edit.on,
+  .pk-len button[aria-pressed='true'], .nine-pick button[aria-checked='true'], .np-row button[aria-pressed='true'],
+  .sp-shots button[aria-pressed='true'], .sp-chip[aria-pressed='true'], .hole-nav .round.finish,
+  .picker .chip[aria-pressed='true'], .sc-switch button[aria-checked='true']):not(.pk-missing *) {
+  background: var(--key-grain), var(--key-on); color: var(--on-glass); box-shadow: var(--key-edge-on), var(--key-seat);
+  border-radius: var(--r-key); outline: none;
+}
+/* A plain key's label is printed in the key's one ink, as Range Note's are: the lime marks what is chosen and the main
+   action (the design critique: 라운드 넣기's and 지난 라운드 넣기's lime words vied with 이 코스로 시작's lime edge). A
+   disabled key and a red one keep theirs. */
+html body :is(.btn, .check-actions button):not(.primary, .danger):not(:disabled):not(.pk-missing *) { color: var(--on-glass); }
+/* A deleting key's words in the light red, as Range Note's are; v23's dark red ink sat on its light tint, not on a key. */
+html body .btn.danger:not(:disabled), html body .btn.danger:active:not(:disabled) { color: var(--key-fault); }
+/* OB among a club's details keeps its sand edge (v18), now the key's own. */
+html body .sp-chip.ob:not([aria-pressed='true']) { box-shadow: var(--key-edge-ob), var(--key-seat); }
+/* Pressed, a key sinks 1px into its gap and its face darkens a step (Range Note's gunmetal "and pressed in"), so every
+   control still answers a press with its colour (v23); a chosen one darkens within its own lighter face. */
+html body :is(.btn, .hole-nav .round, .tchip, .dir, .np-row button, .sp-close, .sp-shots button, .sp-chip, .step-sm,
+  .menu-close, .sum-close, .vc-close, .check-actions button, .edit, .head-btn, .picker .chip, .pk-len button,
+  .nine-pick button, .sc-switch button):active:not(:disabled):not(.pk-missing *),
+html body :is(.club-lbl:active .lbl-in, .fin-go:active .fin-pill, .undo-go:active .u-pill),
+html body #hole-info :is(.meta, .info-chip):active {
+  background: var(--key-grain), var(--key-down); box-shadow: var(--key-pressed); translate: 0 1px;
+}
+html body :is(.btn.primary, .sum-actions .primary, .check-actions .primary, .sh-go, .vc-go, .next,
+  .tchip[aria-pressed='true'], .dir[aria-pressed='true'], .club-lbl[aria-expanded='true'] .lbl-in, .edit.on,
+  .pk-len button[aria-pressed='true'], .nine-pick button[aria-checked='true'], .np-row button[aria-pressed='true'],
+  .sp-shots button[aria-pressed='true'], .sp-chip[aria-pressed='true'], .hole-nav .round.finish,
+  .picker .chip[aria-pressed='true'], .sc-switch button[aria-checked='true']):active:not(:disabled):not(.pk-missing *) {
+  background: var(--key-grain), var(--key-on-down);
+}
+/* The segmented choices as keys side by side, the gap between them their seats' room. */
+.pk-len, .sc-row .sc-switch { gap: 6px; padding: 0; background: none; box-shadow: none; }
+.sc-row .sc-switch button { height: 40px; }   /* v52's --tab-pad kept, so the first word stays on the content edge */
+.sc-row .sc-switch button::after { inset: -4px 0; }   /* a 48px touch area, as before */
+.sc-switch button[aria-checked='true']::before { content: none; }
+.fin-pill { height: 40px; color: var(--on-glass); }
+
+/* ---------- display windows ---------- */
+.nav-pill, .badge, .badge[data-tone] { background: var(--window); box-shadow: var(--window-shade); border-radius: var(--r-tile); }
+.sh-stats div { background: var(--window); box-shadow: var(--window-shade); border-radius: var(--r-key); }
+/* Where the switcher has room (340px and wider): on a narrow or zoomed screen (v48) the words keep v55's width, so HCP
+   stays clear of the ring in 큰 글씨. */
+@media (min-width: 340px) { .nav-stat span, .badge-name { text-transform: uppercase; letter-spacing: .08em; } }
+
+/* ---------- the counters: one key bed, the grain on both halves, the split an engraved groove ---------- */
+.pill { border-radius: var(--r-tile); box-shadow: var(--key-seat); }
+.pill::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: var(--key-edge); pointer-events: none; }
+.pill .step:is(.plus, .minus) { background-image: var(--key-grain); }
+/* The lip in the capsule's soft ink, solid (v38's dashes' colour, read where the card sets it), the cut above it. */
+.num-row::before, .num-row::after { border-top: 1px solid var(--on-capsule-soft); box-shadow: var(--groove-cut); }
+
+/* ---------- the island: a lit top edge and the gap it sits in ---------- */
+.tabbar { border-radius: var(--r-tile); box-shadow: var(--island-edge), var(--glass-drop); }
+
+/* ---------- the hole dial: a tick for every hole round the hole number (main.ts sets each one's --k of --n) ---------- */
+.hole-nav .ticks { display: block; position: absolute; inset: 0; height: auto; margin: 0; pointer-events: none; }
+.hole-nav .ticks i {
+  position: absolute; left: 50%; top: 50%; width: 1.5px; min-width: 0; height: 4px; margin: -2px 0 0 -.75px;
+  border-radius: 0; background: rgb(255 255 255 / .24);
+  transform: rotate(calc(var(--k) * 360deg / var(--n))) translateY(var(--dial-r));
+}
+.hole-nav .ticks i[data-t='done'] { background: var(--on-glass); }
+.hole-nav .ticks i[data-t='miss'] { background: var(--sand); }
+.hole-nav .ticks i[data-t='cur'] { width: 2px; height: 5px; margin: -2.5px 0 0 -1px; background: var(--lime); }
+@media (max-height: 699px) { .hole-nav { --dial-r: -27px; } }   /* the 64px ring */
+
+/* ---------- the name plate: the app's name in spaced capitals, the model, the round lamp ---------- */
+.picker-head { container-type: inline-size; }
+.pb-name, .pb-model { font-size: var(--t-mark); font-weight: var(--w-label); letter-spacing: .2em; margin-right: -.2em; text-transform: uppercase; }
+.pb-name { color: var(--on-glass-soft); }
+.pb-model { color: color-mix(in srgb, #f4f7f0 46%, transparent); }
+.pb-lamp { flex: none; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--lamp-off); box-shadow: var(--lamp-shade); }
+.pb-lamp.on { background: var(--lime); box-shadow: 0 0 6px 1px var(--lime-glow); }
+/* Where the row's middle is narrower than the name, the model and the lamp (the row's inside under 349px: a phone under
+   381px), the model steps aside. */
+@container (max-width: 348px) { .pb-model { display: none; } }
+/* The search field a well set into the glass, as the windows are. */
+.pk-search { background: var(--window); box-shadow: var(--window-shade); border-radius: var(--r-tile); }
