@@ -55,7 +55,7 @@ import { VERSION_LABEL } from './version';
 import { $, h, setText } from './dom';
 import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, type Page } from './history-view';
 import { openQuickEntry } from './quick-entry';
-import { kakaoInApp, openKakaoNotice } from './kakao';
+import { inAppBrowser, openInAppNotice, pageAddress } from './in-app';
 import { homePhone, openHomeSteps } from './home-steps';
 import { HISTORY_KEY, courseName, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
 import { openFixHole } from './fix-hole';
@@ -2269,10 +2269,10 @@ const standalone = () => window.matchMedia('(display-mode: standalone)').matches
 
 /**
  * v52 (the user's call): whether the first visit's line about the home screen is due on the course picker. Not once put
- * away (the same `home` as 지난 라운드's card), not in the app opened from the home screen, and not in KakaoTalk's
- * browser, whose own notice says to open the phone's browser and add it there.
+ * away (the same `home` as 지난 라운드's card), not in an app's in-app
+ * browser (KakaoTalk's, and since v55 six more apps'), whose own notice says to open the phone's browser and add it there.
  */
-const homeLineDue = () => !homeSeen && !standalone() && kakaoInApp(navigator.userAgent) === null;
+const homeLineDue = () => !homeSeen && !standalone() && inAppBrowser(navigator.userAgent) === null;
 
 /** The line opens this phone's steps; 알겠어요 there puts it and 지난 라운드's card away for good, the picker keeping focus. */
 function bindHomeLine(): void {
@@ -2564,10 +2564,11 @@ else if (stale) {
     },
   });
 }
-// v47 (U4): in KakaoTalk's in-app browser, say once, over whatever opened first, that rounds kept here stay here and
-// how to open the app in the phone's own browser. Put away, it is remembered beside the other display settings.
-const kakao = kakaoInApp(navigator.userAgent);
-if (kakao && !loadDisplay().kakao) openKakaoNotice($<HTMLDialogElement>('kakao'), kakao, () => saveDisplay({ kakao: true }));
+// v47: in KakaoTalk's in-app browser, and since v55 in six more apps', say once, over whatever opened first, that
+// rounds kept here stay here and how to open the app in the phone's own browser. Put away, it is remembered beside the
+// other display settings (the key kept its v47 name, `kakao`, so a notice put away then stays away in every app).
+const inApp = inAppBrowser(navigator.userAgent);
+if (inApp && !loadDisplay().kakao) openInAppNotice($<HTMLDialogElement>('in-app'), inApp, pageAddress(location.href), () => saveDisplay({ kakao: true }));
 keepScreenOn();
 registerOffline();
 // What the past rounds and backup views borrow from the page; each mounts into its own container.

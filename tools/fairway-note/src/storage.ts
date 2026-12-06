@@ -266,7 +266,7 @@ export interface Display {
   voice: boolean;
   /** 상세's one-time tip on what 세컨 and 어프로치 are (v28) was put away. */
   split: boolean;
-  /** The one-time notice in KakaoTalk's in-app browser (v47) was put away. */
+  /** The one-time notice in an app's in-app browser (KakaoTalk's since v47, six more apps' since v55) was put away. */
   kakao: boolean;
 }
 
