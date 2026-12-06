@@ -56,6 +56,8 @@
   --lid-edge: inset 0 1px 0 rgb(255 255 255 / .14);         /* the lid's lit top edge (v20), */
   --lid-lip: 0 -1px 0 rgb(0 0 0 / .6);                      /* the dark line where it lies over the page, */
   --lid-drop: 0 -12px 28px rgb(0 0 0 / .6);                 /* and its shade up the page */
+  --top-lip: 0 1px 0 rgb(0 0 0 / .6);                        /* the top plate's foot over the page (v24), the lid's lip turned over, */
+  --top-drop: 0 12px 28px rgb(0 0 0 / .6);                   /* and its shade down the page */
   --led-drop: drop-shadow(0 0 4px rgb(255 183 51 / .5));    /* the LED's light, on its lit segments alone (v21: a glow on its words blurred them) */
   --lamp-glow: 0 0 6px 1px rgb(229 55 47 / .6);             /* the power lamp's light, the one light off the display (v21) */
   --engrave-light: 0 1px 0 rgb(255 255 255 / .1);           /* the cut's lit lower edge (v21) */
@@ -129,16 +131,24 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* ---------- The top bar: the session in the middle, 마치기 on the right as a square stop key (v21; the 홈 key that stood
-   on the left went into 메뉴 at the user's word) ---------- */
+   on the left went into 메뉴 at the user's word). Since v24 it is the machine's top plate, the lid's twin: the lid's
+   colour, its foot rounded, the lid's lip and shade turned to fall down the page, lying 20px over the page's head as the
+   lid lies over its foot, so the page scrolls on under it (the user: "첫화면 탑바도 하단 탭처럼 스크롤해도 잘 구분되게"). ---------- */
 .top {
   flex: none;
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(var(--icon-btn), 1fr) minmax(0, auto) minmax(var(--icon-btn), 1fr);
   align-items: center;
   gap: 4px;
   min-height: calc(var(--bar) + env(safe-area-inset-top));
+  margin-bottom: calc(-1 * var(--lid-overlap));
   /* 16px each side, so the title is centred on the screen and 마치기 stands on the panels' 16px edge. */
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: var(--lid);
+  box-shadow: var(--top-lip), var(--top-drop);
   color: var(--label);
 }
 .heading { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; text-align: center; }
@@ -149,8 +159,10 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 #finish-btn { grid-column: 3; justify-self: end; }
 .btn.finish { width: var(--icon-btn); min-height: var(--icon-btn); padding: 0; }
 
-/* The page scrolls on under the lid; the room at its foot lets its last row come out from under it (v20). */
-.views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--lid-overlap); }
+/* The page scrolls on under the lid (v20) and under the top plate (v24): the room at its foot lets its last row come out
+   from under the lid, the room at its head puts the first panel 12px clear of the plate, and what takes the focus stops
+   short of both. */
+.views { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: calc(var(--lid-overlap) + 8px); padding-bottom: var(--lid-overlap); scroll-padding: calc(var(--lid-overlap) + 12px) 0 var(--lid-overlap); }
 .view {
   display: grid;
   gap: var(--gap);
@@ -364,6 +376,33 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .split div { display: grid; gap: 1px; min-width: 0; }
 .split dt { order: 2; font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); white-space: nowrap; }
 .split dd { font-size: var(--t-l); font-weight: var(--w-value); line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* ---------- The tempo on its display (v24): a bar of LEDs, the ball at its left end and the top at its right. A head runs
+   out over the backswing and back three times as fast over the downswing, the cells it passed dim behind it; the
+   seconds to the next swing stand in the display's digits at half size. The cells take the count's classes, so they light
+   and glow as its segments do. The user: "메트로놈을 그래피컬리 표시하는 형태로 개선" ---------- */
+.led .dim { fill: var(--led-soft); }
+.meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'bar count' 'ends next';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 10px 12px 8px;
+  border-radius: var(--r-ctl);
+  background: var(--lcd);
+  box-shadow: var(--window), var(--window-rim);
+}
+/* The sheet's preview has no count. */
+.meter.bare { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'bar' 'ends'; }
+.meter-bar { grid-area: bar; display: flex; }
+.meter-bar svg { width: 100%; height: 14px; }
+.meter-count { grid-area: count; justify-self: end; }
+.meter-count svg { width: 17px; height: 28px; }
+.meter-ends, .meter-next { font-size: var(--t-s); font-weight: var(--w-label); line-height: 1.2; color: var(--led-soft); }
+.meter-ends { grid-area: ends; display: flex; justify-content: space-between; }
+.meter-next { grid-area: next; justify-self: end; }
 .dock .misses .btn { min-height: 44px; padding: 0 6px; font-size: var(--t-m); color: var(--fault); }
 .dock .dirs .btn { padding: 0 6px; gap: 4px; }
 /* 가운데, the shot tapped most and hoped for: a gunmetal key like the rest, its target's centre the one red (v17). */

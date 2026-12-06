@@ -97,7 +97,7 @@ describe('the stylesheet', () => {
   });
 
   it('casts shadows from the machine\'s tokens only: a metal key\'s cut edge, its seat and pressed in, a plate\'s bed and light, the window, the drop, a 1px edge', () => {
-    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge|lid-edge|lid-lip|lid-drop|lamp-glow)\)$/;
+    const layer = /^var\(--(metal-edge|silver-edge|metal-seat|metal-pressed|pressed|bed|plate-light|window|window-rim|drop|led-edge|tape-edge|lid-edge|lid-lip|lid-drop|top-lip|top-drop|lamp-glow)\)$/;
     expect(declared('box-shadow').filter(({ value }) => value !== 'none' && !value.split(/,\s*/).every((part) => layer.test(part))).map(({ selector }) => selector)).toEqual([]);
     // A key's edge is cut evenly all round, not lit along its top (v17).
     for (const edge of ['metal-edge', 'silver-edge']) expect(root, edge).toMatch(new RegExp(`--${edge}: inset 0 0 0 1px rgb\\(255 255 255 / \\.\\d+\\);`));
@@ -121,6 +121,27 @@ describe('the stylesheet', () => {
     expect(body('.dock')).toMatch(/padding: 32px /);
     expect(body('.dock[hidden] + .tabbar')).toContain('padding-top: 32px;');
     expect(read('src/main.ts')).toContain("$('app').toggleAttribute('data-session', session !== null);");
+  });
+
+  it('lays the top bar over the page\'s head as the lid lies over its foot (v24): the lid\'s ground, its foot rounded, the lid\'s lip and shade turned to fall down the page, and the page starting clear of it', () => {
+    const body = (selector: string) => rules(css).find((r) => r.selector === selector)?.body ?? '';
+    expect(body('.top')).toContain('background: var(--lid);');
+    expect(body('.top')).toContain('border-radius: 0 0 var(--r-card) var(--r-card);');
+    expect(body('.top')).toContain('box-shadow: var(--top-lip), var(--top-drop);');
+    expect(body('.top')).toContain('margin-bottom: calc(-1 * var(--lid-overlap));');
+    expect(body('.views')).toContain('padding-top: calc(var(--lid-overlap) + 8px);');
+    expect(root).toMatch(/--lid-lip: 0 -1px 0 rgb\(0 0 0 \/ \.6\);/);
+    expect(root).toMatch(/--top-lip: 0 1px 0 rgb\(0 0 0 \/ \.6\);/);
+    expect(root).toMatch(/--lid-drop: 0 -12px 28px rgb\(0 0 0 \/ \.6\);/);
+    expect(root).toMatch(/--top-drop: 0 12px 28px rgb\(0 0 0 \/ \.6\);/);
+  });
+
+  it('puts the tempo on a display of its own (v24): the LED\'s window, and cells lit as the count\'s segments are, so no new light', () => {
+    const body = (selector: string) => rules(css).find((r) => r.selector === selector)?.body ?? '';
+    expect(body('.meter')).toContain('background: var(--lcd);');
+    expect(body('.meter')).toContain('box-shadow: var(--window), var(--window-rim);');
+    expect(read('src/main.ts')).toContain("class: 'meter-bar led'");
+    expect(read('src/main.ts')).toContain("class: 'meter-count led'");
   });
 
   it('rings what has focus in silver, the keys\' chosen metal, never the LED\'s amber (v21)', () => {
@@ -219,10 +240,12 @@ describe('the page', () => {
     expect(html).not.toMatch(/<select\b/);
   });
 
-  it('draws no picture under the screens: the page is the machine\'s darker ground (v14), under the lid (v20), the browser\'s bar the same', () => {
+  it('draws no picture under the screens: the page is the machine\'s darker ground (v14) under the lid (v20) and the top plate, and the browser\'s bar the top plate\'s colour (v24)', () => {
     expect(html).not.toMatch(/<canvas\b/);
-    expect(html).toMatch(/<meta name="theme-color" content="#222428" \/>/);
-    expect(read('public/manifest.webmanifest')).toMatch(/"theme_color": "#222428"/);
+    expect(html).toMatch(/<meta name="theme-color" content="#33373d" \/>/);
+    expect(read('public/manifest.webmanifest')).toMatch(/"theme_color": "#33373d"/);
+    expect(read('public/manifest.webmanifest')).toMatch(/"background_color": "#222428"/);
+    expect(root).toMatch(/--lid: #33373d;/);
   });
 
   it('shows the count on the display in LED digits, its figure kept in words for screen readers', () => {
