@@ -2647,7 +2647,7 @@ function fixEntered(entry: Entry, index: number, keep: (next: Round) => boolean)
 function addPastRound(): void {
   openPicker({
     mode: 'new',
-    title: '어디서 쳤나요?',
+    title: '지난 라운드 넣기',
     startLabel: '다음',
     initial: loadPrefs(),
     onStart: (choice) => enterRound(choice, () => {

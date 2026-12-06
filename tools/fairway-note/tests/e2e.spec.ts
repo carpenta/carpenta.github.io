@@ -487,6 +487,7 @@ test('moves the round to another course from the menu, keeping its strokes', asy
   await menu(page, '코스 바꾸기');
   await page.getByRole('button', { name: '다른 코스 고르기' }).click();
   await expect(page.locator('#picker-title')).toHaveText('코스 바꾸기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   // Lake first, then Saebyul: hole 3 becomes 레이크 3, a par 4.
   await page.locator('#picker-chosen').getByRole('radio', { name: '레이크' }).first().click();
   await page.locator('#picker-chosen').getByRole('radio', { name: '새별' }).nth(1).click();
@@ -499,7 +500,8 @@ test('moves the round to another course from the menu, keeping its strokes', asy
   // The picker is the plain one again next time.
   await menu(page, '새 라운드');
   await page.locator('#new-round').click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 치세요?');
+  await expect(page.locator('#picker-title')).toHaveText('Course');
+  await expect(page.locator('#picker-title')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('button', { name: '이 코스로 시작' })).toBeVisible();
 });
 
@@ -9209,6 +9211,10 @@ for (const [width, height] of [[360, 640], [375, 553], [375, 667], [390, 844]] a
       await page.goto('/');
       await expect(page.locator('#picker')).toBeVisible();
       await settled(page);
+      // v56 (the user's call: "어디서 치세요?" read as childish): the first screen's title is the English word Course,
+      // marked as English so a screen reader says it as one.
+      await expect(page.locator('#picker-title')).toHaveText('Course');
+      await expect(page.locator('#picker-title')).toHaveAttribute('lang', 'en');
       // v37: on the first visit 홈 hides with 취소 (it opens 기록, and there is no round yet); its slot is the views' 홈's box.
       await expect(page.locator('#picker .picker-home')).toBeHidden();
       const views = await rect(page, '.app > .home-link');
@@ -9713,7 +9719,8 @@ const qeCell = (page: Page, hole: number) => page.locator(`#quick .qe-cell[data-
 async function openQuickEntry(page: Page) {
   await showPast(page);
   await page.locator('#hist-add').click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 쳤나요?');
+  await expect(page.locator('#picker-title')).toHaveText('지난 라운드 넣기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   await page.getByRole('button', { name: '다음' }).click();
   await expect(page.locator('#quick')).toBeVisible();
 }
@@ -11389,7 +11396,8 @@ test('지난 라운드 has 지난 라운드 넣기 as a button as wide as its bo
   expect(box.y + box.height).toBeLessThan(trends.y + 1);
   expect(box.y + box.height).toBeLessThan(list.y + 1);
   await enter.click();
-  await expect(page.locator('#picker-title')).toHaveText('어디서 쳤나요?');
+  await expect(page.locator('#picker-title')).toHaveText('지난 라운드 넣기');
+  await expect(page.locator('#picker-title')).not.toHaveAttribute('lang', /./);
   await page.getByRole('button', { name: '다음' }).click();
   await expect(page.locator('#quick')).toBeVisible();
 });

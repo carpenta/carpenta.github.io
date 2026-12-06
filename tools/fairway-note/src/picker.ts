@@ -26,7 +26,7 @@ export interface PickerOptions {
   cancelLabel?: string;
   /** Called when that button closes the picker. */
   onCancel?: () => void;
-  /** Title and start button for another use of the picker, e.g. changing this round's course (default "어디서 치세요?", "이 코스로 시작"). */
+  /** Title and start button for another use of the picker, e.g. changing this round's course (default "Course", "이 코스로 시작"). */
   title?: string;
   startLabel?: string;
   /** Fixes the number of holes and hides 18홀/9홀, e.g. when a round moves to another course and keeps its holes. */
@@ -83,7 +83,12 @@ export function openPicker(options: PickerOptions): void {
   // 홈 (v37) goes back to 기록 as 취소 does, so it shows only where there is a round to go back to.
   $('picker-home').hidden = mode === 'first';
   $('picker-cancel').textContent = options.cancelLabel ?? '취소';
-  $('picker-title').textContent = options.title ?? '어디서 치세요?';
+  // v56 (the user's call: the question "어디서 치세요?" read as childish): the plain title is the English word Course,
+  // marked as English for a screen reader; the other uses' titles are Korean (코스 바꾸기, 지난 라운드 넣기).
+  const title = $('picker-title');
+  title.textContent = options.title ?? 'Course';
+  if (options.title === undefined) title.lang = 'en';
+  else title.removeAttribute('lang');
   // The first visit says what the app is not: no sign-up, records only on this phone.
   $('picker-first').hidden = mode !== 'first';
   $('pk-home').hidden = mode !== 'first' || !options.home;
