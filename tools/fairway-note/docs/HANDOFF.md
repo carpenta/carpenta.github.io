@@ -58,6 +58,7 @@ CI=1 bunx playwright test -c playwright.webkit.config.ts --workers=1 -x      # W
 
 - 레이크 4·5번 홀: OSM에 4번 그린과 홀 선이 없어 도식으로 그립니다(OSM 편집이 필요).
 - 다른 코스의 OSM 모양(OSM에 홀 선이 있는 곳부터).
+- 앱 안 브라우저(v55): 네이버·밴드·인스타그램·페이스북·라인·다음의 표지(`src/in-app.ts`)와 메뉴 이름은 알려진 모양으로 시험했습니다. 실제 휴대폰에서 각 앱으로 링크를 열어 안내가 나오는지, 메뉴에 "다른 브라우저로 열기"(또는 Chrome·Safari로 열기)가 있는지, 주소 복사가 되는지 확인합니다. 표지가 다르면 `MARKS`와 `tests/in-app.test.ts`의 User-Agent를 함께 고칩니다.
 - 각 라운드의 "남긴 것"은 `IMPROVEMENTS.md`의 각 항목 끝에 있습니다.
 - 워치 앱은 별도 계획 단계이고 이 저장소에서 진행하지 않습니다.
 
