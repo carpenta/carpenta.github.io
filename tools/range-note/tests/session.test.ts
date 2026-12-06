@@ -3,7 +3,7 @@ import { NINE_SHOTS } from '../src/round';
 import { setMyRoutines } from '../src/routines';
 import {
   addBalls, addDirection, addMiss, addNote, cleanNote, current, DEFAULT_PLACE, localDate, MAX_BALLS, minutes, newSession, NOTES_MAX,
-  beginRound, goalResult, inHand, nextLap, nextStep, parseHistory, playShot, roundShot, setShotClub, parseSession, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, type Session,
+  beginRound, goalResult, inHand, nextLap, nextStep, parseHistory, playShot, roundShot, setShotClub, parseSession, played, removeNote, routineStep, setBalls, setGoal, switchClub, totals, stepLights, undoWord, type Session,
 } from '../src/session';
 
 const at = (h: number, m: number) => new Date(2026, 11, 3, h, m);
@@ -354,5 +354,55 @@ describe('the virtual nine holes (v10)', () => {
     expect(parseSession({ ...s, round: { ...s.round, shot: 5 } })?.round).toBeNull();
     expect(parseSession({ ...s, round: { ...s.round, tally: { center: 1 } } })).toBeNull();
     expect(parseSession({ ...s, round: 'nine' })).toBeNull();
+  });
+});
+
+describe('what 되돌리기 would take back, a word on its key (v26)', () => {
+  it('names a ball tapped by where it went or what went wrong, and balls added or typed by their number', () => {
+    const s = start();
+    expect(undoWord(s, addDirection(s, 'center', 1))).toBe('가운데');
+    expect(undoWord(s, addDirection(s, 'left', 1))).toBe('왼쪽');
+    expect(undoWord(s, addDirection(s, 'right', 1))).toBe('오른쪽');
+    expect(undoWord(s, addMiss(s, 'fat', 1))).toBe('뒤땅');
+    expect(undoWord(s, addMiss(s, 'shank', 1))).toBe('생크');
+    expect(undoWord(s, addBalls(s, 10, 1))).toBe('+10');
+    expect(undoWord(s, addBalls(s, 1, 1))).toBe('+1');
+    const thirty = addBalls(addBalls(addBalls(s, 10, 1), 10, 2), 10, 3);
+    expect(undoWord(thirty, setBalls(thirty, 25, 4))).toBe('-5');
+    expect(undoWord(thirty, setBalls(thirty, 40, 4))).toBe('+10');
+  });
+
+  it('names a club changed and a routine\'s step moved on, the step before the club it takes up', () => {
+    const s = addBalls(start(), 10, 1);
+    expect(undoWord(s, switchClub(s, 'dr'))).toBe('클럽');
+    expect(undoWord(start(), switchClub(start(), 'dr'))).toBe('클럽');
+    const routine = addBalls(newSession(at(9, 0), '연습장', 'sw', 'r1', 'short-70'), 20, 1);
+    expect(undoWord(routine, nextStep(routine))).toBe('단계');
+  });
+
+  it('names a shot of the round by how it went, and its club changed for that shot alone', () => {
+    const round = beginRound(newSession(at(9, 0), '연습장', 'dr', 'r1'), [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+    expect(undoWord(round, playShot(round, 'center', 1))).toBe('가운데');
+    expect(undoWord(round, playShot(round, 'top', 1))).toBe('탑볼');
+    expect(undoWord(round, playShot(round, 'plain', 1))).toBe('+1');
+    expect(undoWord(round, setShotClub(round, '3w'))).toBe('클럽');
+  });
+});
+
+describe('a step on the display, its balls in lights (v26)', () => {
+  it('lights a cell a ball up to 25 balls, and shares 25 cells out over a longer step', () => {
+    expect(stepLights(0, 15)).toEqual({ cells: 15, lit: 0 });
+    expect(stepLights(7, 15)).toEqual({ cells: 15, lit: 7 });
+    expect(stepLights(15, 15)).toEqual({ cells: 15, lit: 15 });
+    expect(stepLights(25, 25)).toEqual({ cells: 25, lit: 25 });
+    expect(stepLights(50, 100)).toEqual({ cells: 25, lit: 12 });
+    expect(stepLights(99, 100)).toEqual({ cells: 25, lit: 24 });
+    expect(stepLights(100, 100)).toEqual({ cells: 25, lit: 25 });
+  });
+
+  it('never lights more cells than it has, nor fewer than none', () => {
+    expect(stepLights(20, 15)).toEqual({ cells: 15, lit: 15 });
+    expect(stepLights(-3, 15)).toEqual({ cells: 15, lit: 0 });
+    expect(stepLights(3, 1)).toEqual({ cells: 1, lit: 1 });
   });
 });

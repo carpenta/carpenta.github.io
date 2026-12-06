@@ -25,12 +25,13 @@ import { DEFAULT_TEMPO, EVERY, METER_CELLS, meterFrame, nextSwing, PACES, previe
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
   beginRound, goalResult, inHand, nextLap, nextStep, OUTCOMES, parseHistory, parseSession, PLACE_MAX, played, playShot, removeNote, roundShot, routineStep, setBalls,
-  setGoal, setShotClub, switchClub, totals, type Block, type Note, type Outcome,
+  setGoal, setShotClub, stepLights, switchClub, totals, undoWord, type Block, type Note, type Outcome,
   type GoalKind, type NoteKind, type Session,
 } from './session';
 import { clubTotals, clubTrends, monthOf, monthSummary, type TrendMetric } from './stats';
 import { KEYS, LEGACY_KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
 import { VERSION_LABEL } from './version';
+import { showPresses } from './press';
 import { screenKeeper } from './wake';
 
 type View = 'practice' | 'history' | 'cues';
@@ -349,6 +350,45 @@ function renderDock(): void {
   setText($('add-1'), shot ? '결과 없이' : '+1');
   $('add-1').setAttribute('aria-label', shot ? '어떻게 갔는지 남기지 않고 이 샷 치기' : '공 1개 더하기');
   $<HTMLButtonElement>('undo-btn').disabled = undo.length === 0;
+  // What 되돌리기 would take back (v26), a word under its arrow, so the last tap is seen where the thumb is (Norman's
+  // feedback): the session before the last change against this one.
+  const before = undo[undo.length - 1];
+  const word = before ? undoWord(before, session) : '';
+  setText($('undo-word'), word);
+  $('undo-word').hidden = !word;
+  // A mishit's word in the mishit keys' red, as each key's mark goes with what it changed (Teenage Engineering's law).
+  $('undo-word').classList.toggle('miss', MISSES.some((miss) => MISS_LABEL[miss] === word));
+  $('undo-btn').setAttribute('aria-label', word ? `되돌리기, ${word}` : '되돌리기');
+  // A routine's step on the display (v26), its balls in lights and the balls left, read at a glance from the swing;
+  // only while the club in hand is the step's, as only then does the step count.
+  const step = shot ? null : routineStep(session);
+  const counting = step && step.club === block.club ? step : null;
+  $('step-lights').hidden = counting === null;
+  $('lcd').classList.toggle('stepping', counting !== null);
+  if (counting) drawStepLights(counting.balls, counting.target);
+}
+
+/** The step's cells on the display (v26): built again only when their number changes, each lit or out as the count's segments. */
+function drawStepLights(balls: number, target: number): void {
+  const { cells, lit } = stepLights(balls, target);
+  const host = $('step-bar');
+  let bar = host.querySelector('svg');
+  if (!bar || bar.childElementCount !== cells) {
+    bar = document.createElementNS(SVG_NS, 'svg');
+    bar.setAttribute('viewBox', `0 0 ${cells * 10} 10`);
+    bar.setAttribute('preserveAspectRatio', 'none');
+    for (let i = 0; i < cells; i++) {
+      const cell = document.createElementNS(SVG_NS, 'rect');
+      for (const [name, value] of [['x', i * 10 + 1], ['y', 0], ['width', 8], ['height', 10]] as const) cell.setAttribute(name, String(value));
+      bar.append(cell);
+    }
+    host.replaceChildren(bar);
+  }
+  [...bar.children].forEach((cell, i) => {
+    const state = i < lit ? 'on' : 'off';
+    if (cell.getAttribute('class') !== state) cell.setAttribute('class', state);
+  });
+  setText($('step-left'), String(Math.max(0, target - balls)));
 }
 
 function noticeCards(): HTMLElement[] {
@@ -1757,3 +1797,5 @@ document.addEventListener('visibilitychange', () => {
 readAll();
 render();
 registerOffline();
+// The metal keys sink under a finger on an iPhone too (v26): iOS sets :active only where a touch listener is.
+showPresses(document);

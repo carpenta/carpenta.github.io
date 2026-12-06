@@ -338,8 +338,8 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
    (a tap fixes it); how its balls went. The LED's amber is the one light, and its glow is the only glow. */
 .lcd {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'club day' 'count count' 'split split';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'club club day' 'count steps steps' 'split split split';
   align-items: center;
   column-gap: 10px;
   padding: 2px 12px 10px;
@@ -372,6 +372,12 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .led .on { fill: var(--led); filter: var(--led-drop); }
 .led .off { fill: var(--led-off); }
 .count-btn .unit { margin-bottom: 4px; font-size: var(--t-l); font-weight: var(--w-value); }
+/* A routine's step (v26): a cell a ball and the balls left, beside the count, lit as its segments are (Weiser and Brown's
+   periphery, Nothing's Glyph progress): how far the step has come reads at a glance from the swing. */
+.step-lights { grid-area: steps; align-self: end; display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; }
+.step-bar { flex: 1; min-width: 0; }
+.step-left { font-size: var(--t-s); font-weight: var(--w-label); line-height: 1.2; color: var(--led-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.step-left b { font-size: var(--t-l); font-weight: var(--w-value); color: var(--led); }
 .split { grid-area: split; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--led-off); }
 .split div { display: grid; gap: 1px; min-width: 0; }
 .split dt { order: 2; font-size: var(--t-s); font-weight: var(--w-label); color: var(--led-soft); white-space: nowrap; }
@@ -398,6 +404,7 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .meter.bare { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'bar' 'ends'; }
 .meter-bar { grid-area: bar; display: flex; }
 .meter-bar svg { width: 100%; height: 14px; }
+.step-bar svg { width: 100%; height: 10px; }
 .meter-count { grid-area: count; justify-self: end; }
 .meter-count svg { width: 17px; height: 28px; }
 .meter-ends, .meter-next { font-size: var(--t-s); font-weight: var(--w-label); line-height: 1.2; color: var(--led-soft); }
@@ -410,6 +417,10 @@ svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
 .dock .adds .btn { min-height: 56px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 /* 되돌리기 and +1: square keys, each as wide as its half of the first column. */
 .dock .adds .pair .btn { min-height: 0; aspect-ratio: 1; align-self: center; padding: 0; }
+/* 되돌리기 says under its arrow what it would take back (v26): Norman's feedback at the thumb, on every phone. */
+.dock .adds .pair .btn:has(.undo-word:not([hidden])) { flex-direction: column; gap: 2px; }
+.undo-word { font-size: var(--t-s); font-weight: var(--w-label); line-height: 1.1; white-space: nowrap; }
+.undo-word.miss { color: var(--fault); }
 /* +10, the key tapped most: the largest, its figure lit, findable in the sun without looking (v2's critique). */
 .dock .adds #add-10 { grid-column: span 2; font-size: var(--t-2xl); }
 
@@ -729,7 +740,10 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 @media (max-height: 699px) {
   :root { --island: 48px; --digit-h: 40px; --digit-w: 24px; }
   .tabbar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
-  .lcd { grid-template-areas: 'club count' 'day count'; padding: 0 12px 6px; }
+  .lcd { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'club count' 'day count'; padding: 0 12px 6px; }
+  /* A routine's step (v26) takes the day's place: the step's balls are what a glance wants then. */
+  .lcd.stepping .day { display: none; }
+  .step-lights { grid-area: day; align-self: center; margin-bottom: 0; }
   .count-btn { justify-self: end; }
   .split { display: none; }
   .routine-check { display: none; }   /* v22: the strip stays three lines; the step's sheet says the check at its end */

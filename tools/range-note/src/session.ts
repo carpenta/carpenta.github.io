@@ -222,6 +222,40 @@ export function routineStep(session: Session): StepState | null {
   return { index: session.routine.step, count: routine.steps.length, club: step.club, target: step.balls, balls, focus: step.focus, done: balls >= step.balls };
 }
 
+/**
+ * A step on the display (v26): a cell a ball, so how far the step has come reads at a glance from the swing, up to
+ * 25 cells; a longer step (a routine made on the phone takes up to 100 balls) shares 25 out, a cell lit at each share.
+ */
+export const STEP_CELLS_MAX = 25;
+
+export function stepLights(balls: number, target: number): { cells: number; lit: number } {
+  const cells = Math.max(1, Math.min(target, STEP_CELLS_MAX));
+  const lit = Math.floor((Math.min(Math.max(balls, 0), target) * cells) / Math.max(target, 1));
+  return { cells, lit };
+}
+
+/** How the keys name what went wrong or where a ball went. */
+const TAG_WORDS: Readonly<Record<Direction | Miss, string>> = { left: '왼쪽', center: '가운데', right: '오른쪽', fat: '뒤땅', top: '탑볼', shank: '생크' };
+const TAGS: readonly (Direction | Miss)[] = [...DIRECTIONS, ...MISSES];
+
+/**
+ * What 되돌리기 would take back (v26), a word for its key: `before` is the session as it was before the last change.
+ * A routine's step moved on (its club taken up with it) is 단계; a ball tapped is its direction or its mishit; balls
+ * added, typed or taken away are their number (+10, -5); a change with no ball is a club changed (클럽), in the round
+ * (v10) the club for a shot.
+ */
+export function undoWord(before: Session, after: Session): string {
+  if ((before.routine?.step ?? -1) !== (after.routine?.step ?? -1)) return '단계';
+  const was = totals(before.blocks);
+  const is = totals(after.blocks);
+  const balls = is.balls - was.balls;
+  const tagged = TAGS.filter((tag) => is[tag] !== was[tag]);
+  if (balls === 1 && tagged.length === 1 && is[tagged[0]] - was[tagged[0]] === 1) return TAG_WORDS[tagged[0]];
+  if (balls > 0) return `+${balls}`;
+  if (balls < 0) return `-${-balls}`;
+  return '클럽';
+}
+
 /** Moves on to the routine's next step and takes up its club; past the last step the routine is over. */
 export function nextStep(session: Session): Session {
   const routine = session.routine ? findRoutine(session.routine.id) : null;

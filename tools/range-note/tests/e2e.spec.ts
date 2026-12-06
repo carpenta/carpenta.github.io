@@ -693,7 +693,8 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   // A routine made on the phone (v8): the editor over the picker, two steps.
   ['루틴 만들기', async (page) => { await page.locator('#routine-new').click(); await page.locator('#r-add-step').click(); }],
   // v25: a preset whose first step has its drill's video, so the strip's 영상 key is checked with the rest.
-  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine', { hasText: '방향성 80구' }).click(); await add10(page); }],
+  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine', { hasText: '방향성 80구' }).click(); await add10(page); await page.locator('#miss-fat').click(); }],
+  // (v26: a mishit last, so the step's lights, part lit, and 되돌리기's word in the mishits' red are measured.)
   ['단계 끝', (page) => add10(page)],
   // The virtual nine holes (v10): a fresh page, the round begun and a shot played.
   ['실전 중', async (page) => { await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#round-open').click(); await page.locator('#dir-center').click(); }],
@@ -1888,4 +1889,129 @@ test('runs the draw and fade routine: the start and the bend apart first, then a
   await expect(now).toContainText('2/4');
   await expect(now.locator('.routine-check')).toHaveText('확인 · 오른쪽 출발, 왼쪽으로 휘면 성공');
   await expect(now.getByRole('link', { name: '영상 · SBS Golf 레슨' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=20px5E1JBW0');
+});
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) {
+  test(`lights a step's balls on the display, a cell a ball beside the count with the balls left, at ${width}×${height} (v26)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: '루틴으로 시작' }).click();
+    await page.locator('#routine-sheet').getByRole('button', { name: /방향성 80구/ }).click();
+    const lights = page.locator('#step-lights');
+    await expect(lights).toBeVisible();
+    await expect(lights.locator('rect')).toHaveCount(15);
+    await expect(lights.locator('rect.on')).toHaveCount(0);
+    await expect(page.locator('#step-left')).toHaveText('15');
+    for (let i = 0; i < 3; i++) await check(page, 'center');
+    await expect(lights.locator('rect.on')).toHaveCount(3);
+    await expect(lights.locator('rect.off')).toHaveCount(12);
+    await expect(page.locator('#step-left')).toHaveText('12');
+    // On the display, whole and clear of the count: beside it on a tall phone, in the day's place on a short one.
+    const [box, display, digits] = await Promise.all([lights.boundingBox(), page.locator('#lcd').boundingBox(), page.locator('#count-btn').boundingBox()]);
+    expect(box!.x).toBeGreaterThanOrEqual(display!.x);
+    expect(box!.y).toBeGreaterThanOrEqual(display!.y);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(display!.x + display!.width + 0.5);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(display!.y + display!.height + 0.5);
+    if (height < 700) {
+      await expect(page.locator('.day')).toBeHidden();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(digits!.x + 0.5);
+    } else {
+      await expect(page.locator('.day')).toBeVisible();
+      expect(box!.x).toBeGreaterThanOrEqual(digits!.x + digits!.width - 0.5);
+    }
+    expect(await lights.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Another club than the step's counts for no step, so the lights go out of the display; back on its club they return.
+    await switchTo(page, '7번 아이언');
+    await expect(lights).toBeHidden();
+    await expect(page.locator('.day')).toBeVisible();
+    await page.getByRole('button', { name: '되돌리기' }).click();
+    await expect(lights.locator('rect.on')).toHaveCount(3);
+  });
+}
+
+test('names on 되돌리기 what it would take back: a ball by where it went or its mishit, balls by their number, a club, a step (v26)', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByRole('button', { name: '7번 아이언' }).click();
+    const undo = page.locator('#undo-btn');
+    const word = page.locator('#undo-word');
+    await expect(undo).toBeDisabled();
+    await expect(word).toBeHidden();
+    await expect(page.locator('#step-lights')).toBeHidden();
+    await check(page, 'center');
+    await expect(word).toHaveText('가운데');
+    await expect(undo).toHaveAccessibleName('되돌리기, 가운데');
+    // The word whole inside the square key, under its arrow.
+    const [key, text, arrow] = await Promise.all([undo.boundingBox(), word.boundingBox(), undo.locator('svg').boundingBox()]);
+    expect(text!.x).toBeGreaterThanOrEqual(key!.x);
+    expect(text!.x + text!.width).toBeLessThanOrEqual(key!.x + key!.width + 0.5);
+    expect(text!.y + text!.height).toBeLessThanOrEqual(key!.y + key!.height + 0.5);
+    expect(text!.y).toBeGreaterThanOrEqual(arrow!.y + arrow!.height - 0.5);
+    expect(Math.abs(key!.width - key!.height)).toBeLessThanOrEqual(0.5);
+    expect(await word.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.locator('#miss-fat').click();
+    await expect(word).toHaveText('뒤땅');
+    await add10(page);
+    await expect(word).toHaveText('+10');
+    await switchTo(page, '드라이버');
+    await expect(word).toHaveText('클럽');
+    await undo.click();
+    await expect(word).toHaveText('+10');
+    await undo.click();
+    await expect(word).toHaveText('뒤땅');
+    await undo.click();
+    await expect(word).toHaveText('가운데');
+    await undo.click();
+    await expect(word).toBeHidden();
+    await expect(undo).toBeDisabled();
+    await expect(undo).toHaveAccessibleName('되돌리기');
+    await expect(count(page)).toHaveText('0');
+  }
+  // A routine's step moved on, its club taken up with it, is 단계.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /방향성 80구/ }).click();
+  await check(page, 'left');
+  await expect(page.locator('#undo-word')).toHaveText('왼쪽');
+  await page.locator('#routine-now').getByRole('button', { name: '다음 단계' }).click();
+  await page.locator('#step-sheet').getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(page.locator('#routine-now')).toContainText('2/5');
+  await expect(page.locator('#undo-word')).toHaveText('단계');
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.locator('#routine-now')).toContainText('1/5');
+  await expect(page.locator('#undo-word')).toHaveText('왼쪽');
+});
+
+test('words 되돌리기\'s mishit in the mishit keys\' red and a direction or a number in the keys\' own colour (v26)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '7번 아이언' }).click();
+  const colour = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).color);
+  await page.locator('#miss-top').click();
+  await expect(page.locator('#undo-word')).toHaveText('탑볼');
+  expect(await colour('#undo-word')).toBe(await colour('#miss-top'));
+  await check(page, 'right');
+  await expect(page.locator('#undo-word')).toHaveText('오른쪽');
+  expect(await colour('#undo-word')).toBe(await colour('#dir-right span'));
+  await add1(page);
+  expect(await colour('#undo-word')).toBe(await colour('#add-1'));
+});
+
+test('listens for touches on the page once, passively, so an iPhone shows a metal key pressed under a finger (v26)', async ({ page }) => {
+  // iOS Safari sets :active only where a touch listener is on the element or above it (WebKit bug 138816).
+  await page.addInitScript(() => {
+    const seen: { on: string; options: unknown }[] = [];
+    (window as unknown as { touchListeners: typeof seen }).touchListeners = seen;
+    const add = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) {
+      if (type === 'touchstart') seen.push({ on: this === document ? 'document' : String(this), options });
+      return add.call(this, type, listener, options);
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '루틴으로 시작' })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { touchListeners: unknown[] }).touchListeners)).toEqual([{ on: 'document', options: { passive: true } }]);
 });
