@@ -21,15 +21,24 @@ function tone(at: number, pitch: number): void {
   osc.stop(at + 0.13);
 }
 
+/** The beeps start this long after the call, in seconds, so the first is not cut short. */
+const LEAD = 0.06;
+/** When the latest swing's first beep sounds, on the page's clock (v24). */
+let swung = 0;
+
 /** One swing's beeps, the impact a fifth higher than the two before it. */
 function swing(tempo: Tempo): void {
   if (!context) return;
-  const start = context.currentTime + 0.06;
+  const start = context.currentTime + LEAD;
   const [backswing, top, impact] = beeps(tempo);
   tone(start + backswing, 880);
   tone(start + top, 880);
   tone(start + impact, 1320);
+  swung = performance.now() + LEAD * 1000;
 }
+
+/** When the latest swing's first beep sounds on the page's clock (performance.now()): the tempo's display follows it (v24). */
+export const swungAt = (): number => swung;
 
 /**
  * Sounds a swing now and, when asked, again every few seconds; false where the browser cannot. iPhones mute a page's web

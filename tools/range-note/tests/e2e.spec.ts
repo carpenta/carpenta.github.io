@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const SESSION = 'range-note:session:v2';
 const HISTORY = 'range-note:history:v2';
@@ -724,9 +724,10 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
 
 /**
  * A shadow's layers on the machine: a metal key's cut edge (an even 1px ring, no top-lit bevel), the gap it sits in
- * and its foot, a key or a plate pressed in, the lid's lip and its shade up the page (v20), a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
+ * and its foot, a key or a plate pressed in, the lid's lip and its shade up the page (v20) and the top plate's down it
+ * (v24), a plate's bed and light, the display's window and rim, the drop under what floats, and a 1px edge.
  */
-const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px|0px -1px 0px 0px|0px -12px 28px 0px)$/;
+const SHADOW_LAYER = /^c (0px 1px 0px 0px inset|0px 1px 0px 1px|0px 2px 4px 0px inset|0px 1px 3px 0px inset|0px 2px 10px 0px inset|0px 0px 0px 1px( inset)?|0px 8px 24px 0px|0px -1px 0px 0px|0px -12px 28px 0px|0px 1px 0px 0px|0px 12px 28px 0px)$/;
 
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -1716,4 +1717,126 @@ test('opens 지난 연습 on a display as the start screen does: the month\'s fi
   expect(await colours('#cue-display')).toEqual(['rgb(23, 18, 10)', 'rgb(255, 183, 51)']);
   await tab(page, '연습').click();
   expect(await colours('.hero')).toEqual(['rgb(23, 18, 10)', 'rgb(255, 183, 51)']);
+});
+
+// ---------- v24: the tempo on its display, and the top plate ----------
+
+/** Which cells of a tempo display are lit, or dim, by their place on the bar (0 the ball, 19 the top). */
+const cells = (meter: Locator, state: 'on' | 'dim') => meter.locator(`.meter-bar rect.${state}`).evaluateAll((all) => all.map((c) => Number(c.getAttribute('data-i'))));
+
+test('shows the tempo on a display of its own: a head out to the top and back three times as fast, a dimmer trail behind it, the ball\'s cell flashing at impact and the seconds to the next swing; the sheet runs a silent swing at the tempo chosen first (v24)', async ({ page }) => {
+  // The page's clock stands still but for the test's hand, so each frame is where the test says it is.
+  await page.clock.install({ time: new Date('2026-12-06T09:00:00') });
+  await start(page);
+  await page.clock.pauseAt(new Date('2026-12-06T09:00:05'));
+  const phase = (meter: Locator) => meter.getAttribute('data-phase');
+
+  await page.locator('#tempo-open').click();
+  const sheet = page.locator('#tempo-sheet');
+  const preview = sheet.locator('#tempo-preview');
+  await expect(preview.locator('.meter-bar rect')).toHaveCount(20);
+  await expect(preview.locator('.meter-count')).toHaveCount(0);
+  await page.clock.runFor(400);
+  expect(await phase(preview)).toBe('back');
+  await page.clock.runFor(500);
+  expect(await phase(preview)).toBe('down');
+  await page.clock.runFor(600);
+  expect(await phase(preview)).toBe('rest');
+  // A choice starts the preview over at its own tempo: the short game's backswing is over by 0.6s, the full swing's is not.
+  await sheet.getByRole('button', { name: '숏게임 2:1' }).click();
+  await page.clock.runFor(600);
+  expect(await phase(preview)).toBe('down');
+  await sheet.getByRole('button', { name: '풀스윙 3:1' }).click();
+  await page.clock.runFor(600);
+  expect(await phase(preview)).toBe('back');
+
+  await sheet.getByRole('button', { name: '시작' }).click();
+  await expect(sheet).toBeHidden();
+  const meter = page.locator('#tempo-now #tempo-meter');
+  await expect(meter.locator('.meter-bar rect')).toHaveCount(20);
+  // The beeps begin 60ms after the tap. Halfway up the backswing (0.4s) the head is halfway out, a short trail behind it.
+  await page.clock.runFor(460);
+  expect(await phase(meter)).toBe('back');
+  const [out] = await cells(meter, 'on');
+  expect(out).toBeGreaterThanOrEqual(8);
+  expect(out).toBeLessThanOrEqual(10);
+  const slow = (await cells(meter, 'dim')).length;
+  expect(slow).toBeGreaterThan(0);
+  // Halfway down (0.93s) it is halfway back with a longer trail: it runs three times as fast.
+  await page.clock.runFor(533);
+  expect(await phase(meter)).toBe('down');
+  const [back] = await cells(meter, 'on');
+  expect(back).toBeGreaterThanOrEqual(8);
+  expect(back).toBeLessThanOrEqual(11);
+  expect((await cells(meter, 'dim')).length).toBeGreaterThanOrEqual(2 * slow);
+  // Past impact the ball's cell flashes, then stays dim, and the display counts the seconds to the next swing.
+  await page.clock.runFor(200);
+  expect(await phase(meter)).toBe('rest');
+  expect(await cells(meter, 'on')).toEqual([0]);
+  await page.clock.runFor(700);
+  expect(await cells(meter, 'on')).toEqual([]);
+  expect(await cells(meter, 'dim')).toEqual([0]);
+  await expect(meter.locator('.meter-count')).toHaveAttribute('data-led', ' 9');
+  await page.clock.runFor(7400);
+  await expect(meter.locator('.meter-count')).toHaveAttribute('data-led', ' 1');
+  // Ten seconds on, the next swing: the head runs again and the count starts over.
+  await page.clock.runFor(800);
+  expect(await phase(meter)).toBe('back');
+  await expect(meter.locator('.meter-count')).toHaveAttribute('data-led', '10');
+  // 멈추기 takes the display away with the sound.
+  await page.locator('#tempo-now').getByRole('button', { name: '멈추기' }).click();
+  await expect(page.locator('#tempo-meter')).toHaveCount(0);
+});
+
+test('runs no head on the tempo\'s display when motion is reduced: its two ends stay dim and light with their beeps (v24)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-12-06T09:00:00') });
+  await start(page);
+  await page.clock.pauseAt(new Date('2026-12-06T09:00:05'));
+  await page.locator('#tempo-open').click();
+  await page.locator('#tempo-start').click();
+  const meter = page.locator('#tempo-meter');
+  await page.clock.runFor(460);
+  expect(await cells(meter, 'on')).toEqual([]);
+  expect(await cells(meter, 'dim')).toEqual([0, 19]);
+  // The top's beep (0.8s) lights the top's end.
+  await page.clock.runFor(420);
+  expect(await cells(meter, 'on')).toEqual([19]);
+});
+
+test('lays the top bar over the page\'s head as the lid lies over its foot: the lid\'s colour, its foot rounded, its shade down the page, and the page scrolling on under it (v24)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  const bar = page.locator('header.top');
+  const look = await bar.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { ground: cs.backgroundColor, corners: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius], shadow: cs.boxShadow };
+  });
+  expect(look.ground).toBe(await page.locator('nav.tabbar').evaluate((el) => getComputedStyle(el).backgroundColor));
+  expect(look.corners).toEqual(['0px', '0px', '14px', '14px']);
+  expect(look.shadow).toContain('0px 12px 28px');
+  const box = (await bar.boundingBox())!;
+  const foot = box.y + box.height;
+  // The page runs on under the plate as under the lid; at rest its first panel stands 12px clear of the plate's foot.
+  expect((await page.locator('#views').boundingBox())!.y).toBeLessThan(foot - 10);
+  const first = page.locator('#view-practice > :first-child');
+  expect(Math.round((await first.boundingBox())!.y - foot)).toBe(12);
+  // Scrolled, the panel passes under the plate, which is what shows there.
+  await page.locator('#views').evaluate((v) => v.scrollTo(0, 80));
+  const under = (await first.boundingBox())!;
+  expect(under.y).toBeLessThan(foot);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('header.top'), [under.x + 40, foot - 4])).toBe(true);
+});
+
+test('brings the tempo\'s display into view as it starts, whole between the top plate and the lid, though 템포 sat lower down a small phone (v24)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await start(page);
+  // 템포 sits under the start check here: reaching it scrolls the page down, past where the strip will stand.
+  await page.locator('#tempo-open').click();
+  await page.locator('#tempo-start').click();
+  const plate = (await page.locator('header.top').boundingBox())!;
+  const strip = (await page.locator('#tempo-now').boundingBox())!;
+  const lid = (await page.locator('#dock').boundingBox())!;
+  expect(Math.round(strip.y - (plate.y + plate.height))).toBe(12);
+  expect(strip.y + strip.height).toBeLessThanOrEqual(lid.y);
 });

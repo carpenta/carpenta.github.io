@@ -20,8 +20,8 @@ import {
 import { NINE, NINE_SHOTS, shuffle } from './round';
 import { reviewStep, summarizeRoutine } from './review';
 import { HINT_TEXT, missHint, showsAgain } from './hints';
-import { play as playTempo, playing as tempoPlaying, stop as stopTempo } from './metronome';
-import { DEFAULT_TEMPO, EVERY, PACES, tempoLabel, tempoSeconds, type Tempo } from './tempo';
+import { play as playTempo, playing as tempoPlaying, stop as stopTempo, swungAt } from './metronome';
+import { DEFAULT_TEMPO, EVERY, METER_CELLS, meterFrame, nextSwing, PACES, previewTime, tempoLabel, tempoSeconds, type MeterFrame, type Tempo } from './tempo';
 import {
   addBalls, addDirection, addMiss, addNote, clean, cleanNote, current, DEFAULT_PLACE, DIRECTIONS, localDate, MISSES, newSession, NOTES_MAX,
   beginRound, goalResult, inHand, nextLap, nextStep, OUTCOMES, parseHistory, parseSession, PLACE_MAX, played, playShot, removeNote, roundShot, routineStep, setBalls,
@@ -929,6 +929,9 @@ function tempoButton(): HTMLButtonElement {
 }
 
 function renderTempoSheet(): void {
+  // The preview starts its swing over at the tempo as now set (v24).
+  previewFrom = performance.now();
+  runMeters();
   for (const ratio of [3, 2] as const) $(`tempo-${ratio}`).setAttribute('aria-pressed', String(tempoDraft.ratio === ratio));
   for (const pace of PACES) $(`tempo-${pace}`).setAttribute('aria-pressed', String(tempoDraft.pace === pace));
   for (const every of EVERY) $(`tempo-every-${every}`).setAttribute('aria-pressed', String(tempoDraft.every === every));
@@ -971,6 +974,8 @@ $('tempo-start').addEventListener('click', () => {
   }
   closeSheet('tempo-sheet');
   render();
+  // Its display stands above 템포, where a small phone may have scrolled past it (v24): bring it into view, clear of the plate.
+  document.getElementById('tempo-now')?.scrollIntoView({ block: 'nearest' });
 });
 $('tempo-stop').addEventListener('click', () => {
   stopTempo();
@@ -987,10 +992,82 @@ function tempoStrip(): HTMLElement | null {
     stopTempo();
     render();
   });
+  // The swing on a display of its own (v24), in place of its seconds in words.
+  const meter = meterParts(h('div', { class: 'meter', id: 'tempo-meter', 'aria-hidden': 'true' }), true);
+  runMeters();
   return h('section', { class: 'routine-now', id: 'tempo-now', 'aria-label': '템포 소리' },
     h('div', { class: 'routine-head' }, icon('tempo', 'pill'), h('p', { class: 'title' }, `템포 ${tempoLabel(tempo)}`), stop),
-    h('p', { class: 'routine-step' }, h('span', {}, tempoSeconds(tempo))));
+    meter);
 }
+
+// ---------- The tempo on its display (v24) ----------
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** When the sheet's preview began its swing, on the page's clock, and the frame the displays wait for. */
+let previewFrom = 0;
+let meterRequest = 0;
+
+/**
+ * Fills a tempo display: a bar of LED cells, the ball at its left end and the top at its right, and with `count` the
+ * display's digits for the seconds to the next swing. The cells take the count's segment classes (on, off, and dim for
+ * the trail), so they light and glow as the count does.
+ */
+function meterParts(host: HTMLElement, count: boolean): HTMLElement {
+  const bar = document.createElementNS(SVG_NS, 'svg');
+  bar.setAttribute('viewBox', `0 0 ${METER_CELLS * 10} 14`);
+  bar.setAttribute('preserveAspectRatio', 'none');
+  for (let i = 0; i < METER_CELLS; i++) {
+    const cell = document.createElementNS(SVG_NS, 'rect');
+    for (const [name, value] of [['x', i * 10 + 1], ['y', 0], ['width', 8], ['height', 14], ['data-i', i]] as const) cell.setAttribute(name, String(value));
+    cell.setAttribute('class', 'off');
+    bar.append(cell);
+  }
+  host.replaceChildren(
+    h('div', { class: 'meter-bar led' }, bar),
+    ...(count ? [h('div', { class: 'meter-count led' }), h('p', { class: 'meter-next' }, '다음')] : []),
+    h('p', { class: 'meter-ends' }, h('span', {}, '공'), h('span', {}, '탑')));
+  return host;
+}
+
+/** One frame on a display: its phase for the page's checks, each cell lit, dim or out, and the seconds to the next swing. */
+function paintMeter(host: Element, shown: MeterFrame, next: number | null): void {
+  host.setAttribute('data-phase', shown.phase);
+  const cells = host.querySelectorAll('.meter-bar rect');
+  shown.cells.forEach((state, i) => {
+    if (cells[i] && cells[i].getAttribute('class') !== state) cells[i].setAttribute('class', state);
+  });
+  const digits = host.querySelector('.meter-count');
+  if (digits && next !== null) drawLed(digits, ledText(next, 2));
+}
+
+/**
+ * Moves the tempo's displays each frame while one is in view: the strip's with the swings it sounds, the sheet's with a
+ * silent swing and a rest of its own. The time is the page's clock read each frame; with motion reduced the ends blink.
+ */
+function runMeters(): void {
+  if (meterRequest) return;
+  const step = () => {
+    meterRequest = 0;
+    const now = performance.now();
+    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let shown = false;
+    const strip = document.getElementById('tempo-meter');
+    if (strip && strip.getClientRects().length && tempoPlaying()) {
+      const tempo = prefs.tempo ?? DEFAULT_TEMPO;
+      const t = (now - swungAt()) / 1000;
+      paintMeter(strip, meterFrame(tempo, t, motion), nextSwing(tempo, t));
+      shown = true;
+    }
+    if ($<HTMLDialogElement>('tempo-sheet').open) {
+      paintMeter($('tempo-preview'), meterFrame(tempoDraft, previewTime(tempoDraft, (now - previewFrom) / 1000), motion), null);
+      shown = true;
+    }
+    if (shown) meterRequest = requestAnimationFrame(step);
+  };
+  meterRequest = requestAnimationFrame(step);
+}
+
+meterParts($('tempo-preview'), false);
 
 // ---------- A goal for the session (v9) ----------
 
