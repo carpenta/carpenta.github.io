@@ -71,11 +71,13 @@ export const center = '<circle cx="12" cy="12" r="8.25"/><circle class="ic-d" cx
 export const pin = '<path d="M9 3.75h6l-1 5.75 3.5 3.5h-11L10 9.5z"/><path d="M12 13v7.25"/>';
 /** 지우기: a bin, its lid and its ribs. */
 export const trash = '<path d="M4.75 6.75h14.5M9.5 6.75V4.25h5v2.5"/><path d="M6.75 6.75l.95 12.4a1.5 1.5 0 0 0 1.5 1.35h5.6a1.5 1.5 0 0 0 1.5-1.35l.95-12.4"/><path class="ic-d" d="M10.25 10.25v6.5M13.75 10.25v6.5"/>';
+/** 영상 (v25): a screen, a solid play mark in it, for a step's video of its drill. */
+export const video = '<rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.25"/><path class="ic-s" d="M10.25 9.25v5.5l4.75-2.75z"/>';
 
 /** Every drawing by the name index.html's placeholders and the scripts use (`data-icon`). */
 export const SHAPES = {
   home, history, menu, 'chevron-down': chevronDown, close, plus, stop, undo, share, copy, pencil, driver, wood, hybrid, iron, wedge, putter,
-  tee, cue, routine, flag, tempo, left, right, center, pin, trash,
+  tee, cue, routine, flag, tempo, left, right, center, pin, trash, video,
 } as const;
 
 export type ShapeName = keyof typeof SHAPES;

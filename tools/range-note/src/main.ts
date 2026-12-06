@@ -746,6 +746,10 @@ function routineStrip(s: Session): HTMLElement | null {
   const head = h('div', { class: 'routine-head' }, icon('routine', 'pill'), h('p', { class: 'title' }, routine.title),
     h('span', { class: 'tag' }, step ? `${step.index + 1}/${step.count}` : '끝'));
   if (step) {
+    // The step's drill on its coach's or outlet's own video (v25), opened outside the app: nothing loads until it is
+    // tapped, and the link sends no page address with it.
+    const video = routine.steps[at]?.video;
+    if (video) head.append(h('a', { class: 'btn small', id: 'step-video', href: video.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `영상 · ${video.by}` }, icon('video', 'pill'), '영상'));
     const next = h('button', { class: 'btn small', type: 'button', 'aria-haspopup': 'dialog' }, '다음 단계');
     next.addEventListener('click', openStep);
     head.append(next);

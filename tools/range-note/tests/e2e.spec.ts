@@ -692,7 +692,8 @@ const DESIGN_SCREENS: [string, (page: Page) => Promise<unknown>][] = [
   ['루틴 고르기', (page) => page.getByRole('button', { name: '루틴으로 시작' }).click()],
   // A routine made on the phone (v8): the editor over the picker, two steps.
   ['루틴 만들기', async (page) => { await page.locator('#routine-new').click(); await page.locator('#r-add-step').click(); }],
-  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine').first().click(); await add10(page); }],
+  // v25: a preset whose first step has its drill's video, so the strip's 영상 key is checked with the rest.
+  ['루틴 중', async (page) => { await page.keyboard.press('Escape'); await page.locator('#routine-sheet .routine', { hasText: '방향성 80구' }).click(); await add10(page); }],
   ['단계 끝', (page) => add10(page)],
   // The virtual nine holes (v10): a fresh page, the round begun and a shot played.
   ['실전 중', async (page) => { await page.evaluate(() => localStorage.clear()); await page.goto('/'); await page.locator('#round-open').click(); await page.locator('#dir-center').click(); }],
@@ -1096,7 +1097,7 @@ test('runs a preset routine: each club to its number, a note on that club as it 
   await page.goto('/');
   await page.getByRole('button', { name: '루틴으로 시작' }).click();
   const picker = page.locator('#routine-sheet');
-  await expect(picker.locator('.routine')).toHaveCount(8);
+  await expect(picker.locator('.routine')).toHaveCount(12);
   await expect(picker.getByRole('button', { name: /숏게임 70구/ })).toContainText('샌드 20 → 어프로치 20 → 피칭 15 → 7번 아이언 15');
   await picker.getByRole('button', { name: /숏게임 70구/ }).click();
   await expect(picker).toBeHidden();
@@ -1387,7 +1388,7 @@ test('makes a routine of one\'s own: a name and steps, the same club twice, foll
   page.once('dialog', (dialog) => dialog.accept());
   await editor.getByRole('button', { name: '이 루틴 지우기' }).click();
   await expect(picker.locator('#my-routines')).toBeHidden();
-  await expect(picker.locator('.routine')).toHaveCount(8);
+  await expect(picker.locator('.routine')).toHaveCount(12);
   expect(await stored(page, ROUTINES_KEY)).toEqual([]);
 });
 
@@ -1839,4 +1840,52 @@ test('brings the tempo\'s display into view as it starts, whole between the top 
   const lid = (await page.locator('#dock').boundingBox())!;
   expect(Math.round(strip.y - (plate.y + plate.height))).toBe(12);
   expect(strip.y + strip.height).toBeLessThanOrEqual(lid.y);
+});
+
+// ---------- v25: a step's drill on its official video, and four more presets ----------
+
+test('links a step to its drill\'s official video outside the app, a key beside 다음 단계, only where the step has one (v25)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  await page.locator('#routine-sheet').getByRole('button', { name: /로우포인트 80구/ }).click();
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/5');
+  // The punch has no video, so no key.
+  await expect(now.getByRole('link')).toHaveCount(0);
+  await typeCount(page, '15');
+  await page.locator('#step-sheet').getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/5');
+  const video = now.getByRole('link', { name: '영상 · HackMotion' });
+  await expect(video).toBeVisible();
+  await expect(video).toHaveText('영상');
+  await expect(video).toHaveAttribute('href', 'https://www.youtube.com/watch?v=raX0f4iwOWM');
+  await expect(video).toHaveAttribute('target', '_blank');
+  await expect(video).toHaveAttribute('rel', 'noopener noreferrer');
+  // On the head's row before 다음 단계, the row within the strip even on a small phone.
+  const head = now.locator('.routine-head');
+  const [key, next, row] = await Promise.all([video.boundingBox(), now.getByRole('button', { name: '다음 단계' }).boundingBox(), head.boundingBox()]);
+  expect(Math.abs(key!.y + key!.height / 2 - (next!.y + next!.height / 2))).toBeLessThan(2);
+  expect(key!.x + key!.width).toBeLessThanOrEqual(next!.x);
+  expect(next!.x + next!.width).toBeLessThanOrEqual(row!.x + row!.width + 0.5);
+  expect(await head.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('runs the draw and fade routine: the start and the bend apart first, then a draw from a body set right, its video on the strip (v25)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '루틴으로 시작' }).click();
+  const picker = page.locator('#routine-sheet');
+  await expect(picker.getByRole('button', { name: /드로우 · 페이드 60구/ })).toContainText('7번 아이언 10 → 7번 아이언 15 → 7번 아이언 15 → 7번 아이언 20');
+  await picker.getByRole('button', { name: /드로우 · 페이드 60구/ }).click();
+  const now = page.locator('#routine-now');
+  await expect(now).toContainText('1/4');
+  await expect(now).toContainText('출발한 쪽과 휜 쪽을 나눠 보기');
+  await typeCount(page, '10');
+  const step = page.locator('#step-sheet');
+  await expect(step.locator('#step-next')).toContainText('7번 아이언 15구, 드로우: 몸은 목표 오른쪽');
+  await expect(step.locator('#step-why')).toContainText('매킬로이');
+  await step.getByRole('button', { name: '메모 없이 다음' }).click();
+  await expect(now).toContainText('2/4');
+  await expect(now.locator('.routine-check')).toHaveText('확인 · 오른쪽 출발, 왼쪽으로 휘면 성공');
+  await expect(now.getByRole('link', { name: '영상 · SBS Golf 레슨' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=20px5E1JBW0');
 });
