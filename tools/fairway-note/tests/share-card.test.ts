@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyze, newRound, type Hole, type Round } from '../src/round';
-import { SHARE_CARD_SIZE, SHARE_WEIGHTS, markShapes, shareCardContent, shareCardFileName, shareCardLayout, useSharePalette, type DrawOp, type GroupOp, type TextOp } from '../src/share-card';
+import { SHARE_CARD_SIZE, SHARE_TOKENS, SHARE_WEIGHTS, markShapes, shareCardContent, shareCardFileName, shareCardLayout, useSharePalette, type DrawOp, type GroupOp, type TextOp } from '../src/share-card';
 
 // The app reads its palette from style.css when it draws; these tests draw in a fixed set of colours.
 useSharePalette({
   turf: '#2F7D3A', putting: '#8CCB6E', ink: '#17301A', deep: '#16301D', paper: '#F3F7EF', red: '#C0392B', sand: '#D9B45A',
   white: '#FFFFFF', pill: '#DCEBD5', muted: '#4E6450', line: '#D3E2CC', quiet: '#6E856C', sandTint: '#F7EBC9',
-  sandLine: '#E6CF8F', sandBand: '#EFD9A0', tabInk: '#A9C4A3', mark: '#DCE5D8',
+  sandLine: '#E6CF8F', sandBand: '#EFD9A0', tabInk: '#A9C4A3',
 });
 
 const hole = (par: 3 | 4 | 5, driver: number, approach: number, putts: number, ob = 0, mulligan = 0, hazard = 0): Hole => ({ par, driver, approach, putts, ob, hazard, mulligan });
@@ -350,6 +350,13 @@ describe('share card layout', () => {
     const course = text(wide.ops, 'course');
     expect(course.width).toBeLessThanOrEqual(course.maxWidth);
     expect(course.width).toBe(course.text.length * course.size * 2);
+  });
+
+  it('reads from the page only the colours it draws in (v55)', () => {
+    // A token kept after the image stopped using it is read for nothing, and reads as if the image still had it.
+    const source = readFileSync(new URL('../src/share-card.ts', import.meta.url), 'utf8');
+    const unused = Object.keys(SHARE_TOKENS).filter((key) => !new RegExp(`\\bC\\.${key}\\b`).test(source));
+    expect(unused).toEqual([]);
   });
 
   it('draws every word in a face the app bundles, 600 or 800, so no weight is matched to a heavier face (v25)', () => {

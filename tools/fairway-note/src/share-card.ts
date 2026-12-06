@@ -18,12 +18,12 @@ const FONT = "'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR'
 export const SHARE_WEIGHTS = [600, 800] as const;
 
 /** The image's colours: the app's palette (style.css), read from the page when the image is drawn (v19). */
-export type SharePalette = Record<'turf' | 'putting' | 'ink' | 'deep' | 'paper' | 'red' | 'sand' | 'white' | 'pill' | 'muted' | 'line' | 'quiet' | 'sandTint' | 'sandLine' | 'sandBand' | 'tabInk' | 'mark', string>;
+export type SharePalette = Record<'turf' | 'putting' | 'ink' | 'deep' | 'paper' | 'red' | 'sand' | 'white' | 'pill' | 'muted' | 'line' | 'quiet' | 'sandTint' | 'sandLine' | 'sandBand' | 'tabInk', string>;
 /** The palette token behind each of the image's colours. */
 export const SHARE_TOKENS: Readonly<Record<keyof SharePalette, string>> = {
   turf: '--turf', putting: '--putting', ink: '--ink', deep: '--deep', paper: '--paper', red: '--red', sand: '--sand',
   white: '--white', pill: '--pill', muted: '--muted', line: '--line', quiet: '--quiet', sandTint: '--sand-tint',
-  sandLine: '--sand', sandBand: '--sand-band', tabInk: '--tab-ink', mark: '--on-dark-2',
+  sandLine: '--sand', sandBand: '--sand-band', tabInk: '--tab-ink',
 };
 let C: SharePalette;
 /** Sets the colours the image is drawn in: `readSharePalette()` in the app, a fixed set in tests. */
