@@ -2015,3 +2015,65 @@ test('listens for touches on the page once, passively, so an iPhone shows a meta
   await expect(page.getByRole('button', { name: '루틴으로 시작' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { touchListeners: unknown[] }).touchListeners)).toEqual([{ on: 'document', options: { passive: true } }]);
 });
+
+// ---------- v27: the edges checked once more: keys in a row on one top and bottom, the bar's four keys one width,
+// the start screen's words on the panels' 16px line, the strips' keys as far inside as their words ----------
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) {
+  test(`lines up the keys' edges on a ${width}×${height} phone (v27): 되돌리기, +1 and +10 on one top and bottom, the four bar keys one width, the start keys' words 16px inside, the tape's keys 16px from its top and right`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const box = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height };
+    });
+    const off: string[] = [];
+    const near = (got: number, want: number, what: string) => { if (Math.abs(got - want) > 0.6) off.push(`${what}: ${got.toFixed(1)}, want ${want.toFixed(1)}`); };
+
+    // In a session, the strips over the view as the panels: their words 16px inside top and foot, the goal's key
+    // as far from its top as from its right.
+    await seed(page, DESIGN_SEED());
+    const goal = await box('#goal-now');
+    const change = await box('#goal-now .goal-head .btn');
+    near(change.t - goal.t, 16, 'goal key from the top');
+    near(goal.r - change.r, 16, 'goal key from the right');
+    near(goal.b - (await box('#goal-now .goal-bar')).b, 16, 'goal bar from the foot');
+    const cue = await box('#cue-now');
+    near((await box('#cue-now .cue-head')).t - cue.t, 16, 'cue words from the top');
+    near(cue.b - (await box('#cue-now .steps')).b, 16, 'cue words from the foot');
+
+    // Before a session: the start keys' icons and counts on the line the question's words stand on, 16px inside.
+    await page.evaluate(() => localStorage.removeItem('range-note:session:v2'));
+    await page.reload();
+    near((await box('.place span')).l, 32, '장소 left');
+    for (const id of ['routine-open', 'round-open']) {
+      near((await box(`#${id} svg`)).l, 32, `#${id} icon left`);
+      near((await box(`#${id} .meta`)).r, width - 32, `#${id} count right`);
+    }
+    // The bar's keys: the three views and 메뉴, four keys one width.
+    const practice = await box('#tab-practice');
+    for (const id of ['tab-history', 'tab-cues', 'menu-btn']) near((await box(`#${id}`)).w, practice.w, `#${id} width`);
+
+    // A routine under way: its tape's keys as far from the tape's top as from its right, the panels' 16px; the
+    // program as far from its foot.
+    await page.getByRole('button', { name: '루틴으로 시작' }).click();
+    await page.locator('#routine-sheet').getByRole('button', { name: /방향성 80구/ }).click();
+    const tape = await box('#routine-now');
+    const next = await box('#routine-now .routine-head .btn:last-child');
+    near(next.t - tape.t, 16, 'tape key from the top');
+    near(tape.r - next.r, 16, 'tape key from the right');
+    near((await box('#routine-now .routine-step')).t - next.b, 8, 'tape key to the step');
+    near(tape.b - (await box('#routine-now .routine-bar')).b, 16, 'tape program from the foot');
+
+    // The adds row: the two square keys and +10 on one top and one bottom, +10 still a full tap tall.
+    const undo = await box('#undo-btn');
+    const one = await box('#add-1');
+    const ten = await box('#add-10');
+    near(one.w, one.h, '+1 square');
+    for (const [b, what] of [[one, '+1'], [ten, '+10']] as const) {
+      near(b.t, undo.t, `${what} top`);
+      near(b.b, undo.b, `${what} bottom`);
+    }
+    expect(ten.h).toBeGreaterThanOrEqual(48);
+    expect(off).toEqual([]);
+  });
+}
