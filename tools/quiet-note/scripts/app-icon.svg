@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Quiet Note's icon: a leaf of a Bible on its leather cover, a gilt fore edge, the double rule of its head, lines to
+       write on, and two ribbons. The master for scripts/make-icons.mjs and public/favicon.svg. -->
+  <rect id="ground" width="1024" height="1024" fill="#2b2421"/>
+  <g id="mark" transform="translate(0 0)">
+    <rect x="252" y="196" width="520" height="632" rx="20" fill="#b8963e"/>
+    <rect x="252" y="196" width="500" height="632" rx="16" fill="#fcfbf8"/>
+    <path d="M304 290h396M304 310h396" stroke="#1e2329" stroke-width="8"/>
+    <path d="M304 410h416M304 474h416M304 538h416M304 602h416M304 666h256" stroke="#d9d2c5" stroke-width="10" stroke-linecap="round"/>
+    <path d="M588 196h36v200l-18-24-18 24z" fill="#b8963e"/>
+    <path d="M640 196h44v272l-22-30-22 30z" fill="#8c2f39"/>
+  </g>
+</svg>
