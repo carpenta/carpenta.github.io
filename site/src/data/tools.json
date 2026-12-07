@@ -38,5 +38,15 @@
       "en": "Count balls and where they went club by club at the driving range, note how it felt, what got stuck and what to practise next, keep swing cues, and copy the session as one line for a golf journal."
     },
     "tags": ["Golf", "Practice"]
+  },
+  {
+    "slug": "quiet-note",
+    "kind": "built",
+    "title": { "ko": "Quiet Note — 묵상 노트", "en": "Quiet Note — devotional notes" },
+    "description": {
+      "ko": "아침 묵상의 본문과 붙잡은 구절, 보인 것·오늘 할 일·기도를 가죽 성경의 한 장처럼 적고, [[링크]]로 주제·기도·본문 페이지를 이어 옵시디언 보관함으로 내보냅니다.",
+      "en": "Write the morning's passage, the verse you hold on to, what you saw, one thing to do and a prayer on a page like a leather Bible's, link topics, prayers and chapters with [[links]], and export them as an Obsidian vault."
+    },
+    "tags": ["Bible", "Notes", "Obsidian"]
   }
 ]

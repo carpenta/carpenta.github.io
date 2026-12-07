@@ -150,10 +150,36 @@ jobs:
           path: tools/range-note/dist
           if-no-files-found: error
 
+  # Range Note's set-up, in one job. Keep bun-version in step with packageManager in tools/quiet-note/package.json.
+  quiet-note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/quiet-note
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quiet-note-dist
+          path: tools/quiet-note/dist
+          if-no-files-found: error
+
   assemble:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [site, folio, tabula, fairway-note, range-note]
+    needs: [site, folio, tabula, fairway-note, range-note, quiet-note]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -179,6 +205,10 @@ jobs:
         with:
           name: range-note-dist
           path: tools/range-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: quiet-note-dist
+          path: tools/quiet-note/dist
       - run: node --test scripts/assemble.test.mjs
       - run: node scripts/assemble.mjs
       - uses: actions/upload-pages-artifact@v5
