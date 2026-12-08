@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { VERSION_LABEL } from '../src/version';
 
 const ENTRIES = 'quiet-note:entries:v1';
 const PAGES = 'quiet-note:pages:v1';
@@ -543,7 +544,7 @@ test('opens a sheet with the sheet itself in focus, and closes it with ✕, Esca
   await expect(page.locator('#menu-sheet')).toBeHidden();
   await page.locator('#menu-btn').click();
   await page.locator('#about-open').click();
-  await expect(page.locator('#version')).toContainText('v1');
+  await expect(page.locator('#version')).toHaveText(VERSION_LABEL);
   await expect(page.locator('#about-sheet a[href="./assets/NotoSerifKR-LICENSE.txt"]')).toBeVisible();
   // 정보 opens over 메뉴, and closing it goes back to 메뉴.
   await page.keyboard.press('Escape');
