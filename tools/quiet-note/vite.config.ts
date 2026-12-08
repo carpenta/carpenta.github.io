@@ -73,7 +73,7 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
-    // assetsInlineLimit 0: the 2 KB digits font would otherwise become a data: URL, which the CSP's default-src 'self' blocks.
+    // assetsInlineLimit 0: a small font or file would otherwise become a data: URL, which the CSP's default-src 'self' blocks.
     assetsInlineLimit: 0,
     // Each Bible book a module of its own under assets/bible/<text>/, so the worker can tell 개역한글 (precached) from the
     // English texts (kept once read). A module, not a fetched file: the CSP's connect-src 'none' stays.

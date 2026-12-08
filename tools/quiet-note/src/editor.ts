@@ -37,7 +37,7 @@ interface Live {
   read: HTMLElement;
 }
 
-const LINE = 26;
+const LINE = 28;
 const fields = new Map<HTMLTextAreaElement, Live>();
 let host: EditorHost;
 let active: Live | null = null;
@@ -79,7 +79,7 @@ export function edit(ta: HTMLTextAreaElement, caret = ta.value.length): void {
 
 export function field(spec: FieldSpec): HTMLElement {
   const ta = h('textarea', {
-    class: 'write ruled',
+    class: 'write textbox',
     id: `f-${spec.key}`,
     maxlength: String(spec.max),
     rows: String(spec.lines),
@@ -91,7 +91,7 @@ export function field(spec: FieldSpec): HTMLElement {
   });
   ta.value = spec.value;
   const read = h('div', {
-    class: 'read ruled',
+    class: 'read textbox',
     id: `read-${spec.key}`,
     role: 'textbox',
     tabindex: '0',

@@ -125,11 +125,12 @@ test('chooses a passage, shows its verses at the head of the leaf, writes 묵상
   await expect(page.locator('#passage-sheet')).toBeHidden();
   await expect(page.locator('#passage-btn')).toHaveAccessibleName('본문 로마서 5장 8절, 바꾸기');
 
-  // The verse itself, word for word, under the chapter's number; nothing to copy out by hand.
+  // The verse itself, word for word, under the chapter's name; nothing to copy out by hand.
   const words = page.locator('#passage-text');
   await expect(words).toHaveAttribute('lang', 'ko');
   await expect(words).not.toHaveAttribute('aria-busy');
-  await expect(words.locator('.dropcap')).toHaveText('5');
+  await expect(page.locator('.ph-title')).toHaveText('로마서 5장');
+  await expect(words.locator('.verse')).toHaveCount(1);
   await expect(words.locator('.verse-no')).toHaveText('8');
   await expect(words.locator('.verse-run')).toContainText('우리가 아직 죄인 되었을 때에 그리스도께서 우리를 위하여 죽으심으로 하나님께서 우리에게 대한 자기의 사랑을 확증하셨느니라');
   await expect(page.locator('#text-name')).toHaveText('개역한글');
@@ -140,8 +141,8 @@ test('chooses a passage, shows its verses at the head of the leaf, writes 묵상
   await expect(page.locator('#read-link')).toHaveAttribute('rel', 'noreferrer noopener');
   expect(await page.evaluate(async () => {
     await document.fonts.ready;
-    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/["']/g, '')} ${f.weight}`);
-  })).toEqual(expect.arrayContaining(['Noto Serif KR 400', 'Quiet Note Figures 600']));
+    return [...document.fonts].map((f) => `${f.family.replace(/["']/g, '')} ${f.weight} ${f.status}`).sort();
+  })).toEqual(['Noto Serif KR 400 loaded', 'Pretendard 400 loaded', 'Pretendard 600 loaded']);
 
   // One field to write whatever was seen, a to-do or anything else, then 기도.
   await expect(page.locator('#lbl-meditation')).toHaveText('묵상');
@@ -572,7 +573,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     expect(await sideways()).toBe(0);
   });
 
-  test(`lines up the cover's title, the leaf's words and the sheets on one column at ${size.width}px`, async ({ page }) => {
+  test(`lines up the top bar, the page's words, the verses and the sheets on one column at ${size.width}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await seed(page, { [ENTRIES]: [note(daysAgo(1), { meditation: '어제 본 것' }), note(TODAY(), { meditation: '[[목자]]', passage: { book: 'psa', chapter: 23, from: 1, to: 6, version: 'krv' } })] });
     /** Where an element's words begin and end on their first line. */
@@ -588,26 +589,38 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
       return { left: box.left, right: box.right };
     });
 
-    // 오늘: the date on the cover starts where the leaf's words start, and the saved time ends where they end.
-    near((await glyphs('#top-title')).left, column.left, 'the date on the cover');
+    // 오늘: the date on the top bar starts where the page's words start, and the saved time ends where they end.
+    near((await glyphs('#top-title')).left, column.left, 'the date on the top bar');
     near((await glyphs('.ph-title')).left, column.left, 'the passage');
     near((await glyphs('#top-status')).right, column.right, 'the saved time');
     // The verses follow the passage's name on its line, not out in the middle of it.
     expect((await glyphs('.ph-verses')).left - (await glyphs('.ph-title')).right).toBeLessThanOrEqual(12);
+    // Each verse's words keep the column; its number hangs in the margin before them, on the screen.
+    await expect(page.locator('#passage-text .verse')).toHaveCount(6);
+    const verses = await page.locator('#passage-text .verse').evaluateAll((els) => els.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.lastChild!);
+      const no = el.querySelector('.verse-no')!.getBoundingClientRect();
+      return { words: range.getClientRects()[0].left, noLeft: no.left, noRight: no.right };
+    }));
+    for (const verse of verses) {
+      near(verse.words, column.left, 'a verse\'s words');
+      expect(verse.noRight, 'a verse\'s number before its words').toBeLessThanOrEqual(column.left - 4);
+      expect(verse.noLeft, 'a verse\'s number on the screen').toBeGreaterThanOrEqual(0);
+    }
 
-    // A page with a way back: the title keeps the column, and the arrow stands just before it, on the leaf's edge.
+    // A page with a way back: the title keeps the column, and the arrow stands just before it, in the margin.
     await page.goto('/#/page/%EB%AA%A9%EC%9E%90');
     const name = await glyphs('.page-name');
-    near((await glyphs('#top-title')).left, name.left, 'the page kind on the cover');
+    near((await glyphs('#top-title')).left, name.left, 'the page kind on the top bar');
     near(name.left, column.left, 'the page name');
     const arrow = await page.locator('#back-btn path').evaluate((el) => {
       const box = el.getBoundingClientRect();
       return { left: box.left, right: box.right };
     });
-    const leafLeft = await page.locator('.leaf').evaluate((el) => el.getBoundingClientRect().left);
     expect(name.left - arrow.right, 'the arrow just before the title').toBeGreaterThanOrEqual(6);
     expect(name.left - arrow.right, 'the arrow just before the title').toBeLessThanOrEqual(12);
-    expect(Math.abs(arrow.left - leafLeft), 'the arrow on the leaf\'s edge').toBeLessThanOrEqual(4);
+    expect(arrow.left, 'the arrow on the screen').toBeGreaterThanOrEqual(0);
 
     // 이번 주: every day's date stands at the same place, whether the day holds a note or not.
     await page.goto('/#/week');
@@ -619,7 +632,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     expect(dates).toHaveLength(7);
     for (const left of dates) near(left, dates[0], 'a day\'s date');
 
-    // A sheet's words keep the leaf's column too.
+    // A sheet's words keep the page's column too.
     await page.locator('#menu-btn').click();
     near((await glyphs('#menu-title')).left, column.left, 'the sheet\'s title');
     near((await glyphs('#m-backup')).left, column.left, 'the sheet\'s words');

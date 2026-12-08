@@ -20,25 +20,27 @@
 | `graph.ts` | What links to what: linked and mentioning entries, counts (once per note, chapters as one), link candidates, the week. |
 | `storage.ts`, `backup.ts`, `backup-nudge.ts` | Versioned keys, copying unreadable values aside, the backup file and merging it, when to ask for one. |
 | `zip.ts`, `export.ts` | A stored zip writer and the Obsidian vault (daily, passages, prayers, topics). |
-| `editor.ts` | The fields: a reading view with links, swapped for a ruled textarea while writing; the toolbar over the keyboard; `[[` suggestions. |
+| `editor.ts` | The fields: a reading view with links, swapped for a textarea on the same 28px lines while writing; the toolbar over the keyboard; `[[` suggestions. |
 | `main.ts` | Routes (`#/`, `#/day/…`, `#/week`, `#/prayers`, `#/page/…`, `#/passage/…`), views, the passage sheet, the menu. |
 
 The build (`vite.config.ts`) puts each book under `assets/bible/<text>/` and generates `sw.js`: every emitted file precached but the BSB and KJV books, which it fetches the first time one is read and keeps in a cache of its own (`quiet-note-texts`) across versions; a new version copies the 개역한글 books it already holds instead of downloading them again. It also emits both font licences next to the fonts, draws the icon placeholders from `icon-set.ts`, and keeps every asset a file (`assetsInlineLimit: 0`) so the CSP holds.
 
 ## UI
 
-- **A leaf of a leather Bible.** The ground is the cover's leather, grained by `leather.svg` (fractal noise lit from the upper left, a seamless 240px tile, kept low in contrast so words on it stay clear); one rule gives the top bar, tab bar, toolbar and bare ground the same grain. The leaf is paper with two ribbons (gold, red) and, at its fore edge, a gilt page block: three gilt sheets drawn as stacked `box-shadow`s, each 3px further out and 1px shorter, light and dark gold in turn. The leaf's head carries the passage over a double rule, as a Bible's running head does.
-- **One column.** The top bar's title, the leaf's words and the sheets' words share one left line (the 12px gutter plus 20px inside the leaf); the right side adds the 6px of the page block. Sheets, the link suggestions and the toolbar follow the leaf's two edges. The back arrow stands in the cover's margin with its point on the leaf's edge, so a page's title keeps the column; its target stays 44px.
-- **Two typefaces, two roles.** Pretendard for the app's words and what the reader writes; Noto Serif KR for what is read (the passage's verses, page names); the chapter number dropped in at the verses' head in Noto Serif KR SemiBold digits. The serif subset has every character of the three texts but KJV's one `Æ` (요 3:23 "Ænon"), which falls to the system serif.
-- **Writing on ruled lines.** Fields are 17px (iOS zooms into anything under 16px) on 26px lines; the verses run on unruled in the serif at 27px, each number small before it. The box holds the drop's height while the book loads, so the fields below do not move.
-- **Tokens only.** Colours, sizes (six), weights (two), families (three), radii (three) and icon sizes (three) come from `:root`; `tests/ui-rules.test.ts` fails on anything else, on a token defined twice in a block, and on a shown character outside KS X 1001 (the Pretendard subset).
+- **A plain white page (흰 종이 · 쪽빛).** White (#ffffff) and ink (#1b1c1f), hairlines (#e6e7ea) where one thing ends, and one colour, 쪽빛 (#2b4a9e), for a verse's number, a link, the key that matters, the tab you are on and a written day. Nothing is drawn that is not information: no cover, no texture, no gilt, no ribbons, no ruled lines. Shade only under what lies over the page (a sheet, the link suggestions). Chosen on 2026-12-08 from three mockups (white page, dawn indigo, green band) after the reader found the leather Bible's decoration and colours dated; it replaces v1–v2's leather cover, gilt page block and ribbons.
+- **The verses lead.** The passage's name is the page's title at 28px; each verse is its own paragraph in the serif, 17px on 30px lines, its number in 쪽빛 hanging 27px into the margin so the words keep the column (three digits fit: 시편 119편). The box holds a line while the book loads.
+- **One column.** The top bar's title, the page's words and the sheets' words share one left line, 28px in from the screen's edge, and the column is never wider than 560px (centred beyond it, the bars and sheets with it). The back arrow stands in the margin just before a page's title; its target stays 44px.
+- **Two typefaces, two roles.** Pretendard for the app's words, titles and what the reader writes; Noto Serif KR for the verses alone. The serif subset has every character of the three texts but KJV's one `Æ` (요 3:23 "Ænon"), which falls to the system serif.
+- **Writing on plain lines.** Fields are 17px (iOS zooms into anything under 16px) on 28px lines over one hairline, which turns 쪽빛 while the field is written in. 묵상 opens four lines tall, 기도 two.
+- **Tokens only.** Colours, sizes (five), weights (two), families (two), radii (three: a control, a sheet, the dot under a written day) and icon sizes (three) come from `:root`; `tests/ui-rules.test.ts` fails on anything else, on a token defined twice in a block, and on a shown character outside KS X 1001 (the Pretendard subset).
+- **The icon** is the page itself: a bold line for the passage's name, three verse lines, a 쪽빛 dot before each (`scripts/app-icon.svg`, rendered by `scripts/make-icons.mjs`).
 - **Sheets, not selects.** Choosing a book, chapter or text is a sheet of buttons. A sheet takes focus itself as it opens, and closes on ✕, Escape, a tap outside, or a change of route.
 - **Light only for now.** `color-scheme: only light`; `prefers-contrast: more` turns the soft ink to full ink.
 
 ## Verification
 
 - Unit (Vitest, 93 tests): references, the texts (every book's chapters in all three, 요 3:16 word for word), links, models and reading v1's notes, graph, storage, backup, export and zip, the built output and the worker, the UI rules.
-- End-to-end (Playwright, 21 tests) in Chromium 390×844 on port 4177 and WebKit iPhone 13 on port 4187: every flow in the contract, carrying v1's notes over, offline (개역한글 and the books read; a book never read says so), no outside requests, no console errors, 360×640 and 390×844 fit with 44px targets and one column within 0.6px.
+- End-to-end (Playwright, 21 tests) in Chromium 390×844 on port 4177 and WebKit iPhone 13 on port 4187: every flow in the contract, carrying v1's notes over, offline (개역한글 and the books read; a book never read says so), no outside requests, no console errors, 360×640 and 390×844 fit with 44px targets and one column within 0.6px, each verse's words on it and its number in the margin, on the screen.
 - Real-device checks are listed in `WEBKIT-QA.md`.
 
 ## Where the build differs from the plan

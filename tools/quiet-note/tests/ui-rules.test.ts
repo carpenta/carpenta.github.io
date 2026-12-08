@@ -1,9 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHAPES, SIZES } from '../src/icon-set';
 
-// The design system's rules, read from the source as text: a leaf of a Bible on its leather cover. Paper, ink, a gilt
-// fore edge and two ribbons; the reader writes on ruled lines; what is read is set in a serif.
+// The design system's rules, read from the source as text: a plain white page. Ink for the words, one colour (쪽빛) for
+// what is pressed and where you are, nothing drawn that is not information; what is read is set in a serif, a verse a
+// paragraph with its number hanging in the margin.
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const raw = read('src/style.css');
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -21,8 +22,8 @@ describe('the stylesheet', () => {
     expect(literal).toEqual([]);
   });
 
-  it('names the leather Bible\'s colours once, in the palette block', () => {
-    for (const [name, value] of [['leather', '#2b2421'], ['paper', '#fcfbf8'], ['ink', '#1e2329'], ['ink-soft', '#5b636b'], ['rule', '#e6e2da'], ['rule-strong', '#868e96'], ['link', '#1f5a96'], ['gold', '#b8963e'], ['red', '#8c2f39']]) {
+  it('names the page\'s colours once, in the palette block: white, ink, and 쪽빛 the one colour', () => {
+    for (const [name, value] of [['paper', '#ffffff'], ['ink', '#1b1c1f'], ['ink-soft', '#6f7278'], ['rule', '#e6e7ea'], ['rule-strong', '#8a8e95'], ['accent', '#2b4a9e'], ['warn', '#b3261e']]) {
       expect(root, name).toMatch(new RegExp(`--${name}: ${value};`));
     }
   });
@@ -37,36 +38,44 @@ describe('the stylesheet', () => {
     expect(declared('font-weight').filter(({ value }) => !/^var\(--w-(text|head)\)$/.test(value))).toEqual([]);
   });
 
-  it('takes every size from the six type tokens', () => {
-    expect(css).toMatch(/--t-xs: \.6875rem; --t-s: \.8125rem; --t-m: \.9375rem; --t-l: 1\.0625rem; --t-xl: 1\.5rem; --t-cap: 3\.25rem;/);
-    expect(declared('font-size').filter(({ value }) => !/^var\(--t-(xs|s|m|l|xl|cap)\)$/.test(value))).toEqual([]);
+  it('takes every size from the five type tokens', () => {
+    expect(css).toMatch(/--t-xs: \.6875rem; --t-s: \.8125rem; --t-m: \.9375rem; --t-l: 1\.0625rem; --t-xl: 1\.75rem;/);
+    expect(declared('font-size').filter(({ value }) => !/^var\(--t-(xs|s|m|l|xl)\)$/.test(value))).toEqual([]);
   });
 
-  it('takes every family from the three tokens: the sans to write in, the serif to read, the figures for the chapter number', () => {
-    expect(declared('font-family').filter(({ value }) => !/^var\(--f-(sans|serif|figures)\)$/.test(value))).toEqual([]);
-    expect(root).toMatch(/--f-figures: 'Quiet Note Figures', /);
-    expect(declared('font-family').filter(({ value }) => value === 'var(--f-figures)').map(({ selector }) => selector)).toEqual(['.dropcap']);
+  it('takes every family from the two tokens: the sans for the app and what is written, the serif for the verses alone', () => {
+    expect(declared('font-family').filter(({ value }) => !/^var\(--f-(sans|serif)\)$/.test(value))).toEqual([]);
+    expect(declared('font-family').filter(({ value }) => value === 'var(--f-serif)').map(({ selector }) => selector)).toEqual(['.verse-text']);
+    expect(read('src/fonts.css')).not.toMatch(/Figures|digits/);
   });
 
-  it('rounds with three radii: the leaf, a control and a sheet', () => {
-    expect(css).toMatch(/--r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-sheet: 10px;/);
-    const corner = /^(var\(--r-(leaf|ctl|sheet)\)|0)$/;
+  it('rounds with three radii: a control, a sheet, and the dot under a written day', () => {
+    expect(css).toMatch(/--r-ctl: 8px; --r-sheet: 14px; --r-dot: 50%;/);
+    const corner = /^(var\(--r-(ctl|sheet|dot)\)|0)$/;
     expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
   });
 
-  it('grains the leather wherever the cover shows, and shows the gilt page block at the leaf\'s fore edge', () => {
-    expect(body('html, body, .top, .tabbar, .toolbar, .update-prompt')).toMatch(/background-color: var\(--leather\);\s*background-image: url\('\.\/leather\.svg'\);/);
-    // No bar of the cover takes the bare colour without the grain.
-    expect([...declared('background'), ...declared('background-color')].filter(({ selector, value }) => value.includes('var(--leather)') && !selector.startsWith('html, body'))).toEqual([]);
-    expect(body('.leaf')).toMatch(/box-shadow: var\(--fore-edge\), var\(--leaf-shadow\);/);
-    expect(css).not.toMatch(/\.leaf::after/);
+  it('is a plain white page: no cover, no gilt, no ribbons, no drop cap, the bars and sheets white as the page', () => {
+    expect(css).not.toMatch(/leather|gilt|fore-edge|ribbon|dropcap|--gold|--red\b/);
+    expect(existsSync(new URL('../src/leather.svg', import.meta.url))).toBe(false);
+    expect(read('src/main.ts')).not.toMatch(/ribbon|dropcap/);
+    expect(body('html, body')).toMatch(/background: var\(--paper\);/);
+    for (const bar of ['.top', '.tabbar', '.toolbar', 'dialog.sheet', '.update-prompt']) expect(body(bar), bar).toMatch(/background: var\(--paper\);/);
+    // Shade only under what lies over the page.
+    expect(declared('box-shadow').map(({ selector }) => selector).sort()).toEqual(['.suggest', '.write:focus', 'dialog.sheet']);
   });
 
-  it('rules the lines to write on every 26px, and keeps the verse unruled in the serif', () => {
-    expect(root).toMatch(/--line: 26px;/);
+  it('writes on plain lines 28px apart over one hairline, and sets the verses in the serif, each number in the margin', () => {
+    expect(root).toMatch(/--line: 28px;/);
+    expect(read('src/editor.ts')).toContain('const LINE = 28;');
+    expect(body('.textbox')).toMatch(/border-bottom: 1px solid var\(--rule\);/);
+    expect(body('.textbox')).not.toMatch(/gradient|--f-serif/);
     expect(body('.verse-text')).toMatch(/font-family: var\(--f-serif\);/);
-    expect(body('.verse-text')).not.toMatch(/--ruling|border/);
-    expect(body('.ruled')).not.toMatch(/--f-serif/);
+    expect(body('.verse-text')).not.toMatch(/border/);
+    // The number hangs left of the column by its own width and gap; the column is 28px in, room for three digits.
+    expect(body('.verse-no')).toMatch(/width: 20px;\s*margin: 0 7px 0 -27px;/);
+    expect(body('.verse-no')).toMatch(/color: var\(--accent\);/);
+    expect(root).toMatch(/--edge: 28px;/);
   });
 
   it('defines each custom property once in a block, and reads only custom properties it defines', () => {
@@ -92,7 +101,7 @@ describe('the stylesheet', () => {
 
   it('keeps Korean words whole, and fields at 17px so iOS does not zoom in', () => {
     expect(css).toMatch(/html:lang\(ko\) body \{ word-break: keep-all;/);
-    expect(body('.ruled')).toMatch(/font-size: var\(--t-l\);/);
+    expect(body('.textbox')).toMatch(/font-size: var\(--t-l\);/);
     expect(body('.text-input')).toMatch(/font-size: var\(--t-l\);/);
     expect(css).toMatch(/--t-l: 1\.0625rem;/);
   });
@@ -137,11 +146,12 @@ describe('the page', () => {
     expect(html).not.toMatch(/<select\b/);
   });
 
-  it('puts the leather under the page and in the browser\'s bar', () => {
-    expect(html).toMatch(/<meta name="theme-color" content="#2b2421" \/>/);
+  it('puts the white page in the browser\'s bar and under the iPhone\'s status bar, whose words stay dark', () => {
+    expect(html).toMatch(/<meta name="theme-color" content="#ffffff" \/>/);
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="default" \/>/);
     const manifest = JSON.parse(read('public/manifest.webmanifest'));
-    expect(manifest.theme_color).toBe('#2b2421');
-    expect(manifest.background_color).toBe('#2b2421');
+    expect(manifest.theme_color).toBe('#ffffff');
+    expect(manifest.background_color).toBe('#ffffff');
     expect(manifest.lang).toBe('ko');
   });
 

@@ -237,10 +237,7 @@ function showStatus(): void {
 function dayView(date: string): HTMLElement {
   const entry = entryOn(entries, date) ?? emptyEntry(date);
   const isToday = date === today;
-  const view = h('section', { class: 'view view-day', id: 'view-day', 'aria-label': `${dayTitle(date)}의 글` },
-    h('span', { class: 'ribbon ribbon-gold', 'aria-hidden': 'true' }),
-    h('span', { class: 'ribbon ribbon-red', 'aria-hidden': 'true' }),
-  );
+  const view = h('section', { class: 'view view-day', id: 'view-day', 'aria-label': `${dayTitle(date)}의 글` });
 
   for (const text of notices) {
     const ok = h('button', { class: 'btn', type: 'button' }, '확인');
@@ -267,8 +264,7 @@ function dayView(date: string): HTMLElement {
   head.addEventListener('click', () => openPassage({ kind: 'entry', date }, entryOn(entries, date)?.passage ?? null));
   view.append(h('h1', { class: 'sr' }, `${dayTitle(date)}의 글`), head);
 
-  // The passage's verses in the open text it was chosen in, the chapter's number dropped in at their head, and where
-  // else to read it.
+  // The passage's verses in the open text it was chosen in, and where else to read it.
   if (p) {
     const text = textOf(p.version);
     const words = h('div', { class: 'verse-text', id: 'passage-text', lang: text.lang, 'aria-busy': 'true' });
@@ -289,13 +285,13 @@ function dayView(date: string): HTMLElement {
       h('p', { class: 'part-head' }, h('span', { class: 'part-label', id: `lbl-${key}` }, label), hint ? h('span', { class: 'part-hint', id: `hint-${key}` }, hint) : null),
       field({ key, value: entry[key], max: LIMITS[key], lines, labelledBy: `lbl-${key}`, describedBy: hint ? `hint-${key}` : undefined, onChange: (value) => changed(date, { [key]: value }) }),
     );
-  view.append(part('meditation', '묵상', '보인 것, 할 일, 무엇이든', 6), part('prayer', '기도', null, 2));
+  view.append(part('meditation', '묵상', '보인 것, 할 일, 무엇이든', 4), part('prayer', '기도', null, 2));
 
   if (isToday) view.append(sevenStrip(date));
   return view;
 }
 
-/** Sets the passage's verses into the leaf once its book is loaded: running text, each verse's number small before it. */
+/** Sets the passage's verses into the page once its book is loaded: a paragraph a verse, its number hanging before it. */
 async function showVerses(into: HTMLElement, p: Passage): Promise<void> {
   const text = textOf(p.version);
   const say = (words: string) => {
@@ -314,10 +310,9 @@ async function showVerses(into: HTMLElement, p: Passage): Promise<void> {
     say(`이 ${chapterWord(bookByCode(p.book)!)}은 ${text.name}에서 ${chapter.length}절까지예요.`);
     return;
   }
-  into.replaceChildren(h('p', { class: 'verse-run' },
-    h('span', { class: 'dropcap', 'aria-hidden': 'true' }, String(p.chapter)),
+  into.replaceChildren(h('div', { class: 'verse-run' },
     // A verse the text leaves out (BSB's Mat 17:21 and the like) says so in place of its words.
-    ...verses.flatMap((v) => [h('sup', { class: 'verse-no' }, String(v.n)), v.words ? `${v.words} ` : h('span', { class: 'verse-gap', lang: 'ko' }, '(이 번역에는 없는 절) ')]),
+    ...verses.map((v) => h('p', { class: 'verse' }, h('span', { class: 'verse-no' }, String(v.n)), v.words || h('span', { class: 'verse-gap', lang: 'ko' }, '(이 번역에는 없는 절)'))),
   ));
   into.removeAttribute('aria-busy');
 }
