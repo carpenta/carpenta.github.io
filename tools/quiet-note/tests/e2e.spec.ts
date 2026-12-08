@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { VERSION_LABEL } from '../src/version';
 
 const ENTRIES = 'quiet-note:entries:v1';
 const PAGES = 'quiet-note:pages:v1';
@@ -173,7 +174,7 @@ test('links a word with [[ and with 링크, and the page it makes lists the note
   await page.keyboard.type('오늘은 [[동생과 화해');
   const list = page.locator('#suggest-list');
   await expect(page.locator('#suggest')).toBeVisible();
-  await expect(page.locator('#suggest-head')).toHaveText('‘동생과 화해’과 맞는 곳');
+  await expect(page.locator('#suggest-head')).toHaveText('‘동생과 화해’와 맞는 곳');
   await list.getByRole('option', { name: /‘동생과 화해’ 새 주제로 만들기/ }).click();
   await expect(page.locator('#f-seen')).toHaveValue('오늘은 [[동생과 화해]]');
   await expect(page.locator('#f-seen')).toBeFocused();
@@ -397,22 +398,19 @@ test('asks for a backup file once three notes are kept, and 나중에 puts it aw
   await expect(page.locator('#nudge')).toHaveCount(0);
 });
 
-test('says once that the home screen keeps notes longer, with the phone\'s steps in a sheet', async ({ page }) => {
+test('keeps the home-screen steps in 메뉴, with no line about them on 오늘', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#home-ok').click();
   await expect(page.locator('#home-line')).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('#home-line')).toHaveCount(0);
-  expect(await stored(page, PREFS)).toMatchObject({ homeSeen: true });
-  // The steps read to their 확인 count as seen too.
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.locator('#home-how').click();
+  await expect(page.locator('#view-day')).not.toContainText('홈 화면');
+  await page.locator('#menu-btn').click();
+  await page.locator('#home-open').click();
   await expect(page.locator('#home-sheet')).toBeVisible();
   await expect(page.locator('#home-sheet')).toBeFocused();
   await page.locator('#hs-ok').click();
   await expect(page.locator('#home-sheet')).toBeHidden();
-  await expect(page.locator('#home-line')).toHaveCount(0);
+  await expect(page.locator('#menu-sheet')).toBeVisible();
+  // Nothing is kept for having read them.
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
 
 test('follows a note saved in another tab', async ({ page, context }) => {
@@ -480,6 +478,59 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     expect(await page.locator('#prayer-name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
     expect(await sideways()).toBe(0);
   });
+
+  test(`lines up the cover's title, the leaf's words and the sheets on one column at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await seed(page, { [ENTRIES]: [note(daysAgo(1), { seen: '어제 본 것' }), note(TODAY(), { seen: '[[목자]]', passage: { book: 'psa', chapter: 23, from: 1, to: 6, version: 'GAE' } })] });
+    /** Where an element's words begin and end on their first line. */
+    const glyphs = (selector: string) => page.locator(selector).first().evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const line = range.getClientRects()[0];
+      return { left: line.left, right: line.right };
+    });
+    const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), `${what}: ${a} against ${b}`).toBeLessThan(0.6);
+    const column = await page.locator('.view').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { left: box.left, right: box.right };
+    });
+
+    // 오늘: the date on the cover starts where the leaf's words start, and the saved time ends where they end.
+    near((await glyphs('#top-title')).left, column.left, 'the date on the cover');
+    near((await glyphs('.ph-title')).left, column.left, 'the passage');
+    near((await glyphs('#top-status')).right, column.right, 'the saved time');
+    // The verses follow the passage's name on its line, not out in the middle of it.
+    expect((await glyphs('.ph-verses')).left - (await glyphs('.ph-title')).right).toBeLessThanOrEqual(12);
+
+    // A page with a way back: the title keeps the column, and the arrow stands just before it, on the leaf's edge.
+    await page.goto('/#/page/%EB%AA%A9%EC%9E%90');
+    const name = await glyphs('.page-name');
+    near((await glyphs('#top-title')).left, name.left, 'the page kind on the cover');
+    near(name.left, column.left, 'the page name');
+    const arrow = await page.locator('#back-btn path').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { left: box.left, right: box.right };
+    });
+    const leafLeft = await page.locator('.leaf').evaluate((el) => el.getBoundingClientRect().left);
+    expect(name.left - arrow.right, 'the arrow just before the title').toBeGreaterThanOrEqual(6);
+    expect(name.left - arrow.right, 'the arrow just before the title').toBeLessThanOrEqual(12);
+    expect(Math.abs(arrow.left - leafLeft), 'the arrow on the leaf\'s edge').toBeLessThanOrEqual(4);
+
+    // 이번 주: every day's date stands at the same place, whether the day holds a note or not.
+    await page.goto('/#/week');
+    const dates = await page.locator('.toc .day > span').evaluateAll((els) => els.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects()[0].left;
+    }));
+    expect(dates).toHaveLength(7);
+    for (const left of dates) near(left, dates[0], 'a day\'s date');
+
+    // A sheet's words keep the leaf's column too.
+    await page.locator('#menu-btn').click();
+    near((await glyphs('#menu-title')).left, column.left, 'the sheet\'s title');
+    near((await glyphs('#m-backup')).left, column.left, 'the sheet\'s words');
+  });
 }
 
 test('opens a sheet with the sheet itself in focus, and closes it with ✕, Escape or a tap outside', async ({ page }) => {
@@ -493,7 +544,7 @@ test('opens a sheet with the sheet itself in focus, and closes it with ✕, Esca
   await expect(page.locator('#menu-sheet')).toBeHidden();
   await page.locator('#menu-btn').click();
   await page.locator('#about-open').click();
-  await expect(page.locator('#version')).toContainText('v1');
+  await expect(page.locator('#version')).toHaveText(VERSION_LABEL);
   await expect(page.locator('#about-sheet a[href="./assets/NotoSerifKR-LICENSE.txt"]')).toBeVisible();
   // 정보 opens over 메뉴, and closing it goes back to 메뉴.
   await page.keyboard.press('Escape');

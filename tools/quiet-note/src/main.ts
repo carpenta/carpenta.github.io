@@ -18,6 +18,7 @@ import {
   putEntry, putPage, STATUS_LABEL, STATUSES, TODO_DONE, type Entry, type Page, type PageKind, type TodoDone,
 } from './notes';
 import { registerOffline } from './offline';
+import { particle } from './particles';
 import { chapterKey, chapterTitle, passageTitle, readUrl, refLabel, verseLabel, type Ref } from './refs';
 import { linkHref, renderText } from './render';
 import { DEFAULT_PREFS, KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
@@ -31,9 +32,8 @@ let pages: Page[] = [];
 let prefs: Prefs = { ...DEFAULT_PREFS };
 let notices: string[] = [];
 let today = localDate();
-/** The backup ask and the home-screen line, put away for this visit. */
+/** The backup ask, put away for this visit. */
 let nudgeAway = false;
-let homeAway = false;
 let persistAsked = false;
 
 function load(): void {
@@ -113,14 +113,6 @@ function openSheet(id: string): HTMLDialogElement {
   return dialog;
 }
 
-/** 이/가 after a word: 용서가, 동생과 화해가, 사랑이. */
-function subject(word: string): string {
-  const code = word.charCodeAt(word.length - 1);
-  if (code < 0xac00 || code > 0xd7a3) return `${word}이(가)`;
-  return (code - 0xac00) % 28 ? `${word}이` : `${word}가`;
-}
-
-const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /** A target's words in a list of pages: the chapter's title for a passage. */
 const countLabel = (target: Target): string => (target.kind === 'passage' ? chapterTitle(target.ref) : target.kind === 'date' ? monthDay(target.date) : target.name);
@@ -322,14 +314,6 @@ function dayView(date: string): HTMLElement {
   view.append(part('seen', '보인 것', '하나님은 어떤 분이신가', 5), part('todo', '오늘 할 일', '누구에게 · 무엇을 · 언제', 1), part('prayer', '기도', null, 2));
 
   if (isToday) view.append(sevenStrip(date));
-
-  if (isToday && !homeAway && !prefs.homeSeen && !standalone()) {
-    const how = h('button', { class: 'btn', id: 'home-how', type: 'button', 'aria-haspopup': 'dialog' }, '방법 보기');
-    const ok = h('button', { class: 'btn', id: 'home-ok', type: 'button' }, '알겠어요');
-    how.addEventListener('click', openHome);
-    ok.addEventListener('click', () => { homeSeen(); render(); });
-    view.append(h('aside', { class: 'notice', id: 'home-line', 'aria-label': '홈 화면' }, h('p', {}, '홈 화면에 추가해 두면 글이 더 오래 남아요.'), h('div', { class: 'row' }, how, ok)));
-  }
   return view;
 }
 
@@ -466,14 +450,14 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
       ? h('ul', { class: 'list' }, ...linked.map((entry) => h('li', {}, h('a', { class: 'item', href: entry.date === today ? '#/' : `#/day/${entry.date}` },
           h('span', { class: 'meta' }, entryMeta(entry)),
           ref ? h('span', { class: 'snip' }, firstLine(entry)) : snipEntry(entry, name)))))
-      : h('p', { class: 'hint' }, ref ? '이 장을 본문으로 정하거나 글에 장절을 적으면 여기 이어져요.' : `글에 [[${name}]]을 적으면 여기 이어져요.`),
+      : h('p', { class: 'hint' }, ref ? '이 장을 본문으로 정하거나 글에 장절을 적으면 여기 이어져요.' : `글에 [[${name}]]${particle(name, '을')} 적으면 여기 이어져요.`),
   ));
 
   if (!ref) {
     const mentions = mentionEntries(name, entries);
     if (mentions.length) {
       view.append(h('section', { class: 'section', 'aria-labelledby': 'page-mentions' },
-        h('h2', { class: 'h2', id: 'page-mentions' }, `링크 없이 ‘${name}’${subject(name).slice(name.length)} 나온 글 ${mentions.length}`),
+        h('h2', { class: 'h2', id: 'page-mentions' }, `링크 없이 ‘${name}’${particle(name, '이')} 나온 글 ${mentions.length}`),
         h('ul', { class: 'list' }, ...mentions.map((entry) => {
           const button = h('button', { class: 'btn line', type: 'button' }, '링크로 바꾸기');
           button.addEventListener('click', () => {
@@ -486,7 +470,7 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
               }
             }
             flushEntries();
-            toast(`${monthDay(entry.date)} 글의 ‘${name}’을 링크로 바꿨어요.`);
+            toast(`${monthDay(entry.date)} 글의 ‘${name}’${particle(name, '을')} 링크로 바꿨어요.`);
             render();
           });
           return h('li', { class: 'mention' }, h('a', { class: 'item', href: `#/day/${entry.date}` }, h('span', { class: 'meta' }, entryMeta(entry)), snipEntry(entry, name)), button);
@@ -756,19 +740,8 @@ function openHome(): void {
   openSheet('home-sheet');
 }
 
-function homeSeen(): void {
-  homeAway = true;
-  if (prefs.homeSeen) return;
-  prefs = { ...prefs, homeSeen: true };
-  savePrefs();
-}
-
 $('home-open').addEventListener('click', openHome);
-$('hs-ok').addEventListener('click', () => {
-  $<HTMLDialogElement>('home-sheet').close();
-  homeSeen();
-  render();
-});
+$('hs-ok').addEventListener('click', () => $<HTMLDialogElement>('home-sheet').close());
 $('about-open').addEventListener('click', () => {
   setText($('version'), VERSION_LABEL);
   openSheet('about-sheet');

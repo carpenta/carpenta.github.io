@@ -28,8 +28,6 @@ export interface Prefs {
   backedUpAt: string | null;
   /** How many notes were kept at that backup, to ask again a week of notes on. */
   backedUpCount?: number;
-  /** The line about the home screen, put away with 알겠어요. */
-  homeSeen?: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = { version: DEFAULT_VERSION, backedUpAt: null };
@@ -44,7 +42,6 @@ export function parsePrefs(value: unknown): Prefs | null {
     version: p.version,
     backedUpAt: p.backedUpAt as string | null,
     ...(count !== null ? { backedUpCount: count } : {}),
-    ...(p.homeSeen === true ? { homeSeen: true } : {}),
   };
 }
 

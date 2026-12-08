@@ -1,6 +1,7 @@
-/* Quiet Note: a Bible in a leather cover. The cover is the page's ground and its bars; the note is a white leaf on it
-   with a gilt edge, two ribbons on the day's leaf, ruled lines to write on, the verse set in a serif with the chapter's
-   number large in red. Every colour, size and corner comes from this block (tests/ui-rules.test.ts). */
+/* Quiet Note: a Bible in a leather cover. The cover, grained, is the page's ground and its bars; the note is a white
+   leaf on it with the gilt page block showing at its fore edge, two ribbons on the day's leaf, ruled lines to write on,
+   the verse set in a serif with the chapter's number large in red. The cover's title, the leaf's words and the sheets
+   keep one column. Every colour, size and corner comes from this block (tests/ui-rules.test.ts). */
 
 :root {
   color-scheme: only light;
@@ -20,10 +21,17 @@
   /* Gilt and ribbons */
   --gold: #b8963e;
   --red: #8c2f39;
-  --gilt: linear-gradient(to bottom, #c9a84f, #a8873a 40%, #c9a84f 70%, #a8873a);
+  --gilt-light: #d0b05a;
+  --gilt-dark: #9c7c34;
   --ruling: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, var(--rule) 25px, var(--rule) 26px);
+  /* The page block under the leaf, seen at its fore edge: three gilt sheets, each a light edge and a dark one, each
+     3px further out and 1px shorter at head and foot, 6px in all (the fore token below). The leaf's shade follows. */
+  --fore-edge:
+    1px 0 0 0 var(--gilt-light), 2px 0 0 0 var(--gilt-dark),
+    4px 0 0 -1px var(--gilt-light), 5px 0 0 -1px var(--gilt-dark),
+    7px 0 0 -2px var(--gilt-light), 8px 0 0 -2px var(--gilt-dark);
   /* Shade */
-  --leaf-shadow: 0 1px 3px rgb(0 0 0 / .4);
+  --leaf-shadow: 3px 2px 6px rgb(0 0 0 / .45);
   --sheet-shadow: 0 -6px 16px rgb(0 0 0 / .32);
   --backdrop: rgb(30 35 41 / .5);
 
@@ -35,8 +43,14 @@
   --f-figures: 'Quiet Note Figures', 'Noto Serif KR', serif;
   --line: 26px;
 
-  /* Corners: the leaf's bound edge tighter than its fore edge, controls, sheets */
-  --r-leaf: 6px 10px 10px 6px; --r-edge: 0 10px 10px 0; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;
+  /* Corners: the leaf's bound edge tighter than its fore edge, controls, check boxes, sheets */
+  --r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;
+
+  /* The column: the cover shows 12px beside the leaf, the page block 6px more at its fore edge, and the leaf's words
+     stand 20px in. The cover's title, the sheets and the bar over the keyboard keep to the same edges. */
+  --gutter: 12px;
+  --fore: 6px;
+  --pad: 20px;
 
   /* Sizes */
   --top-h: 44px;
@@ -47,14 +61,19 @@
 }
 
 html {
-  background: var(--leather);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
+/* The cover, wherever it shows: its colour with the grain over it. */
+html, body, .top, .tabbar, .toolbar, .update-prompt {
+  background-color: var(--leather);
+  background-image: url('./leather.svg');
+  background-size: 240px 240px;
+}
+
 body {
   margin: 0;
-  background: var(--leather);
   color: var(--ink);
   font-family: var(--f-sans);
   font-size: var(--t-m);
@@ -109,29 +128,30 @@ body[data-writing] .tabbar { display: none; }
   align-items: center;
   gap: 12px;
   min-height: var(--top-h);
-  padding: env(safe-area-inset-top) 8px 0 24px;
-  background: var(--leather);
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) calc(var(--gutter) + var(--fore) + var(--pad)) 0 calc(var(--gutter) + var(--pad));
   color: var(--leather-ink);
   font-size: var(--t-s);
   line-height: 20px;
 }
 
+/* The way back stands in the cover's margin, its arrow on the leaf's edge, so the title keeps the leaf's column. */
 .top-back {
-  flex: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   width: 44px;
-  height: 44px;
-  margin-left: -16px;
-  padding: 0;
+  height: var(--top-h);
+  padding: 0 0 0 8px;
   border: 0;
   background: none;
   color: var(--leather-bright);
 }
 
 .top-title { flex: 1; min-width: 0; }
-.top-status { flex: none; padding-right: 16px; }
+.top-status { flex: none; }
 
 .tabbar {
   position: fixed;
@@ -142,7 +162,6 @@ body[data-writing] .tabbar { display: none; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
-  background: var(--leather);
 }
 
 .tab {
@@ -178,23 +197,11 @@ body[data-writing] .tabbar { display: none; }
 .leaf {
   position: relative;
   flex: 1;
-  margin: 0 12px 12px;
-  padding: 20px 26px 24px 20px;
+  margin: 0 calc(var(--gutter) + var(--fore)) var(--gutter) var(--gutter);
+  padding: 20px var(--pad) 24px;
   background: var(--paper);
   border-radius: var(--r-leaf);
-  box-shadow: var(--leaf-shadow);
-}
-
-/* The gilt fore edge. */
-.leaf::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--gilt);
-  border-radius: var(--r-edge);
+  box-shadow: var(--fore-edge), var(--leaf-shadow);
 }
 
 .view { display: flex; flex-direction: column; gap: 16px; }
@@ -250,9 +257,9 @@ body[data-writing] .tabbar { display: none; }
 
 .passage-btn {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: baseline;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   min-height: 44px;
   margin: -11px 0 0;
@@ -473,7 +480,7 @@ body[data-writing] .tabbar { display: none; }
 /* The week's days, a row each. */
 .toc li a {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
   column-gap: 12px;
   min-height: 44px;
   box-sizing: border-box;
@@ -483,9 +490,9 @@ body[data-writing] .tabbar { display: none; }
   text-decoration: none;
 }
 
-.day { display: flex; flex-direction: column; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
-.day b { font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); color: var(--ink); }
-.toc li:not(.on) .day { flex-direction: row; gap: 6px; }
+/* The weekday and its date side by side on every row, so the dates stand in one column with a note or without. */
+.day { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.day b { flex: none; width: var(--t-m); font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); color: var(--ink); }
 .toc li:not(.on) .day b { font-size: var(--t-s); line-height: 20px; font-weight: var(--w-text); color: var(--ink-soft); }
 .day .now { color: var(--red); font-weight: var(--w-head); }
 .entry-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -525,8 +532,7 @@ body[data-writing] .tabbar { display: none; }
   gap: 8px;
   height: var(--bar-h);
   box-sizing: border-box;
-  padding: 0 8px;
-  background: var(--leather);
+  padding: 0 calc(var(--gutter) + var(--fore)) 0 var(--gutter);
 }
 
 .tb {
@@ -547,8 +553,8 @@ body[data-writing] .tabbar { display: none; }
 
 .suggest {
   position: fixed;
-  left: 0;
-  right: 0;
+  left: var(--gutter);
+  right: calc(var(--gutter) + var(--fore));
   bottom: calc(var(--kb, 0px) + var(--bar-h));
   z-index: 4;
   max-height: 40dvh;
@@ -583,10 +589,11 @@ body[data-writing] .tabbar { display: none; }
 
 /* ---------- Sheets ---------- */
 
+/* A sheet rises over the leaf at the leaf's width, so its words keep the leaf's column. */
 dialog.sheet {
   position: fixed;
-  inset: auto 0 0 0;
-  width: 100%;
+  inset: auto calc(var(--gutter) + var(--fore)) 0 var(--gutter);
+  width: auto;
   max-width: 560px;
   max-height: 88dvh;
   box-sizing: border-box;
@@ -698,7 +705,6 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   padding: 0 16px;
   border: 1px solid var(--gold);
   border-radius: var(--r-ctl);
-  background: var(--leather);
   color: var(--leather-bright);
   font-size: var(--t-m);
 }
