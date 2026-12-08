@@ -18,6 +18,7 @@ import {
   putEntry, putPage, STATUS_LABEL, STATUSES, TODO_DONE, type Entry, type Page, type PageKind, type TodoDone,
 } from './notes';
 import { registerOffline } from './offline';
+import { particle } from './particles';
 import { chapterKey, chapterTitle, passageTitle, readUrl, refLabel, verseLabel, type Ref } from './refs';
 import { linkHref, renderText } from './render';
 import { DEFAULT_PREFS, KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
@@ -111,13 +112,6 @@ function openSheet(id: string): HTMLDialogElement {
     dialog.focus();
   }
   return dialog;
-}
-
-/** 이/가 after a word: 용서가, 동생과 화해가, 사랑이. */
-function subject(word: string): string {
-  const code = word.charCodeAt(word.length - 1);
-  if (code < 0xac00 || code > 0xd7a3) return `${word}이(가)`;
-  return (code - 0xac00) % 28 ? `${word}이` : `${word}가`;
 }
 
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -466,14 +460,14 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
       ? h('ul', { class: 'list' }, ...linked.map((entry) => h('li', {}, h('a', { class: 'item', href: entry.date === today ? '#/' : `#/day/${entry.date}` },
           h('span', { class: 'meta' }, entryMeta(entry)),
           ref ? h('span', { class: 'snip' }, firstLine(entry)) : snipEntry(entry, name)))))
-      : h('p', { class: 'hint' }, ref ? '이 장을 본문으로 정하거나 글에 장절을 적으면 여기 이어져요.' : `글에 [[${name}]]을 적으면 여기 이어져요.`),
+      : h('p', { class: 'hint' }, ref ? '이 장을 본문으로 정하거나 글에 장절을 적으면 여기 이어져요.' : `글에 [[${name}]]${particle(name, '을')} 적으면 여기 이어져요.`),
   ));
 
   if (!ref) {
     const mentions = mentionEntries(name, entries);
     if (mentions.length) {
       view.append(h('section', { class: 'section', 'aria-labelledby': 'page-mentions' },
-        h('h2', { class: 'h2', id: 'page-mentions' }, `링크 없이 ‘${name}’${subject(name).slice(name.length)} 나온 글 ${mentions.length}`),
+        h('h2', { class: 'h2', id: 'page-mentions' }, `링크 없이 ‘${name}’${particle(name, '이')} 나온 글 ${mentions.length}`),
         h('ul', { class: 'list' }, ...mentions.map((entry) => {
           const button = h('button', { class: 'btn line', type: 'button' }, '링크로 바꾸기');
           button.addEventListener('click', () => {
@@ -486,7 +480,7 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
               }
             }
             flushEntries();
-            toast(`${monthDay(entry.date)} 글의 ‘${name}’을 링크로 바꿨어요.`);
+            toast(`${monthDay(entry.date)} 글의 ‘${name}’${particle(name, '을')} 링크로 바꿨어요.`);
             render();
           });
           return h('li', { class: 'mention' }, h('a', { class: 'item', href: `#/day/${entry.date}` }, h('span', { class: 'meta' }, entryMeta(entry)), snipEntry(entry, name)), button);

@@ -5,6 +5,7 @@
 import { h } from './dom';
 import type { Candidate } from './graph';
 import { openLink } from './links';
+import { particle } from './particles';
 import { renderText } from './render';
 
 export interface FieldSpec {
@@ -174,7 +175,7 @@ function suggest(): void {
       return option;
     }),
   );
-  setText('suggest-head', open.query ? `‘${open.query}’과 맞는 곳` : '링크할 곳');
+  setText('suggest-head', open.query ? `‘${open.query}’${particle(open.query, '과')} 맞는 곳` : '링크할 곳');
   $('suggest').hidden = shown.length === 0;
   ta.setAttribute('aria-controls', 'suggest-list');
   ta.setAttribute('aria-expanded', String(shown.length > 0));

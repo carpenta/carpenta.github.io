@@ -173,7 +173,7 @@ test('links a word with [[ and with 링크, and the page it makes lists the note
   await page.keyboard.type('오늘은 [[동생과 화해');
   const list = page.locator('#suggest-list');
   await expect(page.locator('#suggest')).toBeVisible();
-  await expect(page.locator('#suggest-head')).toHaveText('‘동생과 화해’과 맞는 곳');
+  await expect(page.locator('#suggest-head')).toHaveText('‘동생과 화해’와 맞는 곳');
   await list.getByRole('option', { name: /‘동생과 화해’ 새 주제로 만들기/ }).click();
   await expect(page.locator('#f-seen')).toHaveValue('오늘은 [[동생과 화해]]');
   await expect(page.locator('#f-seen')).toBeFocused();
