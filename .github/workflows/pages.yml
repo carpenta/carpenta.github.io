@@ -176,10 +176,36 @@ jobs:
           path: tools/quiet-note/dist
           if-no-files-found: error
 
+  # Quiet Note's set-up, in one job. Keep bun-version in step with packageManager in tools/math-note/package.json.
+  math-note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/math-note
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: math-note-dist
+          path: tools/math-note/dist
+          if-no-files-found: error
+
   assemble:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [site, folio, tabula, fairway-note, range-note, quiet-note]
+    needs: [site, folio, tabula, fairway-note, range-note, quiet-note, math-note]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -209,6 +235,10 @@ jobs:
         with:
           name: quiet-note-dist
           path: tools/quiet-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: math-note-dist
+          path: tools/math-note/dist
       - run: node --test scripts/assemble.test.mjs
       - run: node scripts/assemble.mjs
       - uses: actions/upload-pages-artifact@v5

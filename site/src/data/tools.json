@@ -48,5 +48,15 @@
       "en": "Write the morning's passage, the verse you hold on to, what you saw, one thing to do and a prayer on a page like a leather Bible's, link topics, prayers and chapters with [[links]], and export them as an Obsidian vault."
     },
     "tags": ["Bible", "Notes", "Obsidian"]
+  },
+  {
+    "slug": "math-note",
+    "kind": "built",
+    "title": { "ko": "Math Note — 영어로 읽는 중학 수학", "en": "Math Note — middle-school math in English" },
+    "description": {
+      "ko": "중학교 수학 27챕터를 영어로 읽으며 원리부터 파고들고, 모르는 문장은 길게 눌러 한국어 해석을 보며, 챕터마다 이해한 것을 내 말로 노트에 적습니다.",
+      "en": "Read Korean middle-school math in English, 27 chapters that dig into why each rule holds, long-press a sentence for its Korean reading, and write what you understood in a note for each chapter."
+    },
+    "tags": ["Math", "English", "Notes"]
   }
 ]
