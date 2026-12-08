@@ -48,10 +48,18 @@ describe('the stylesheet', () => {
     expect(declared('font-family').filter(({ value }) => value === 'var(--f-figures)').map(({ selector }) => selector)).toEqual(['.dropcap']);
   });
 
-  it('rounds with five radii: the leaf, its gilt edge, a control, a check box and a sheet', () => {
-    expect(css).toMatch(/--r-leaf: 6px 10px 10px 6px; --r-edge: 0 10px 10px 0; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;/);
-    const corner = /^(var\(--r-(leaf|edge|ctl|box|sheet)\)|0)$/;
+  it('rounds with four radii: the leaf, a control, a check box and a sheet', () => {
+    expect(css).toMatch(/--r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;/);
+    const corner = /^(var\(--r-(leaf|ctl|box|sheet)\)|0)$/;
     expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
+  });
+
+  it('grains the leather wherever the cover shows, and shows the gilt page block at the leaf\'s fore edge', () => {
+    expect(body('html, body, .top, .tabbar, .toolbar, .update-prompt')).toMatch(/background-color: var\(--leather\);\s*background-image: url\('\.\/leather\.svg'\);/);
+    // No bar of the cover takes the bare colour without the grain.
+    expect([...declared('background'), ...declared('background-color')].filter(({ selector, value }) => value.includes('var(--leather)') && !selector.startsWith('html, body'))).toEqual([]);
+    expect(body('.leaf')).toMatch(/box-shadow: var\(--fore-edge\), var\(--leaf-shadow\);/);
+    expect(css).not.toMatch(/\.leaf::after/);
   });
 
   it('rules the lines to write on every 26px, and keeps the verse unruled in the serif', () => {

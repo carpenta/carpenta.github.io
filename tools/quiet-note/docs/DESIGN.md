@@ -26,17 +26,18 @@ The build (`vite.config.ts`) generates `sw.js` with every emitted file precached
 
 ## UI
 
-- **A leaf of a leather Bible.** The ground is the cover's leather; the leaf is paper with a gilt fore edge and two ribbons (gold, red). The leaf's head carries the passage over a double rule, as a Bible's running head does.
+- **A leaf of a leather Bible.** The ground is the cover's leather, grained by `leather.svg` (fractal noise lit from the upper left, a seamless 240px tile, kept low in contrast so words on it stay clear); one rule gives the top bar, tab bar, toolbar and bare ground the same grain. The leaf is paper with two ribbons (gold, red) and, at its fore edge, a gilt page block: three gilt sheets drawn as stacked `box-shadow`s, each 3px further out and 1px shorter, light and dark gold in turn. The leaf's head carries the passage over a double rule, as a Bible's running head does.
+- **One column.** The top bar's title, the leaf's words and the sheets' words share one left line (the 12px gutter plus 20px inside the leaf); the right side adds the 6px of the page block. Sheets, the link suggestions and the toolbar follow the leaf's two edges. The back arrow stands in the cover's margin with its point on the leaf's edge, so a page's title keeps the column; its target stays 44px.
 - **Two typefaces, two roles.** Pretendard for the app's words and what the reader writes; Noto Serif KR for what is read (the copied verse, page names); the chapter number dropped in at the verse's head in Noto Serif KR SemiBold digits.
 - **Writing on ruled lines.** Fields are 17px (iOS zooms into anything under 16px) on 26px lines; the copied verse is unruled serif at 27px.
-- **Tokens only.** Colours, sizes (six), weights (two), families (three), radii (five) and icon sizes (three) come from `:root`; `tests/ui-rules.test.ts` fails on anything else, on a token defined twice in a block, and on a shown character outside KS X 1001 (the Pretendard subset).
+- **Tokens only.** Colours, sizes (six), weights (two), families (three), radii (four) and icon sizes (three) come from `:root`; `tests/ui-rules.test.ts` fails on anything else, on a token defined twice in a block, and on a shown character outside KS X 1001 (the Pretendard subset).
 - **Sheets, not selects.** Choosing a book, chapter or version is a sheet of buttons. A sheet takes focus itself as it opens, and closes on ✕, Escape, a tap outside, or a change of route.
 - **Light only for now.** `color-scheme: only light`; `prefers-contrast: more` turns the soft ink to full ink.
 
 ## Verification
 
-- Unit (Vitest, 80 tests): references, links, models, graph, storage, backup, export and zip, the built output, the UI rules.
-- End-to-end (Playwright, 19 tests) in Chromium 390×844 on port 4177 and WebKit iPhone 13 on port 4187: every flow in the contract, offline, no outside requests, no console errors, 360×640 and 390×844 fit with 44px targets.
+- Unit (Vitest, 84 tests): references, links, models, graph, storage, backup, export and zip, the built output, the UI rules.
+- End-to-end (Playwright, 21 tests) in Chromium 390×844 on port 4177 and WebKit iPhone 13 on port 4187: every flow in the contract, offline, no outside requests, no console errors, 360×640 and 390×844 fit with 44px targets and one column within 0.6px.
 - Real-device checks are listed in `WEBKIT-QA.md`.
 
 ## Where the build differs from the plan
