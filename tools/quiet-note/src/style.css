@@ -43,8 +43,8 @@
   --f-figures: 'Quiet Note Figures', 'Noto Serif KR', serif;
   --line: 26px;
 
-  /* Corners: the leaf's bound edge tighter than its fore edge, controls, check boxes, sheets */
-  --r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;
+  /* Corners: the leaf's bound edge tighter than its fore edge, controls, sheets */
+  --r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-sheet: 10px;
 
   /* The column: the cover shows 12px beside the leaf, the page block 6px more at its fore edge, and the leaf's words
      stand 20px in. The cover's title, the sheets and the bar over the keyboard keep to the same edges. */
@@ -316,12 +316,13 @@ body[data-writing] .tabbar { display: none; }
 .write::placeholder { color: var(--ink-soft); opacity: 1; }
 .read { cursor: text; }
 
-.serif { font-family: var(--f-serif); }
-
-/* The verse: no ruling, set in the serif, the chapter's number dropped in at its head. */
+/* The passage: its verses run on unruled in the serif, the chapter's number dropped in at their head. The box holds
+   the drop's height while the book loads, so the parts below do not move when the words come. */
 .verse-box { display: flex; flex-direction: column; gap: 8px; }
-.verse-box .ruled { background: none; border-bottom: 0; line-height: 27px; }
-.verse-box .write:focus { border-bottom: 2px solid var(--ink); }
+.verse-text { min-height: 54px; font-family: var(--f-serif); font-size: var(--t-l); line-height: 27px; color: var(--ink); }
+.verse-text .hint { font-family: var(--f-sans); }
+.verse-run { display: flow-root; margin: 0; }
+.verse-gap { font-family: var(--f-sans); font-size: var(--t-s); color: var(--ink-soft); }
 
 .dropcap {
   float: left;
@@ -347,36 +348,6 @@ body[data-writing] .tabbar { display: none; }
 }
 
 .verse-meta a { display: inline-flex; align-items: center; min-height: 44px; }
-
-/* ---------- Yesterday's to-do ---------- */
-
-.close-todo { display: flex; flex-direction: column; gap: 2px; }
-.prev-line { margin: 0; font-size: var(--t-m); line-height: 22px; }
-.prev-label { font-size: var(--t-s); color: var(--ink-soft); }
-.close-btns { display: flex; flex-wrap: wrap; gap: 0 20px; }
-
-.chk {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-size: var(--t-m);
-}
-
-.chk .box {
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 1px solid var(--ink-soft);
-  border-radius: var(--r-box);
-}
-
-.chk[aria-pressed='true'] { font-weight: var(--w-head); }
-.chk[aria-pressed='true'] .box { border-color: var(--ink); background: var(--ink); }
 
 /* ---------- The last seven days ---------- */
 
@@ -621,6 +592,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .sheet-head h2 { margin: 0; font-size: var(--t-l); line-height: 24px; font-weight: var(--w-head); }
 .sheet-body { overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
 .sheet-body p { margin: 0; }
+.credits { padding: 0; list-style: none; }
 
 .sheet-foot {
   display: flex;

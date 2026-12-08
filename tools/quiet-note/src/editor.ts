@@ -18,7 +18,6 @@ export interface FieldSpec {
   labelledBy: string;
   describedBy?: string;
   placeholder?: string;
-  serif?: boolean;
   onChange(value: string): void;
   /** Draws the reading view; renderText by default. */
   draw?(read: HTMLElement, value: string): void;
@@ -80,7 +79,7 @@ export function edit(ta: HTMLTextAreaElement, caret = ta.value.length): void {
 
 export function field(spec: FieldSpec): HTMLElement {
   const ta = h('textarea', {
-    class: `write ruled${spec.serif ? ' serif' : ''}`,
+    class: 'write ruled',
     id: `f-${spec.key}`,
     maxlength: String(spec.max),
     rows: String(spec.lines),
@@ -92,7 +91,7 @@ export function field(spec: FieldSpec): HTMLElement {
   });
   ta.value = spec.value;
   const read = h('div', {
-    class: `read ruled${spec.serif ? ' serif' : ''}`,
+    class: 'read ruled',
     id: `read-${spec.key}`,
     role: 'textbox',
     tabindex: '0',

@@ -1,7 +1,7 @@
 // The 66 books of the Protestant canon as the Korean Bible Society (대한성서공회) lists them for 개역개정: the full name,
-// the usual abbreviation, the society's book code (its reading page's `book=`), and the number of chapters. Facts, not
-// text: no verse of any version is kept in the app. Names, codes and chapters were read from the society's own book
-// list (bskorea.or.kr/bible/js/bible.list.js, szGAEBook) on 2026-12-07; the abbreviations are 개역개정's.
+// the usual abbreviation, the society's book code (its reading page's `book=`), and the number of chapters. Names, codes and chapters were read from the society's own book
+// list (bskorea.or.kr/bible/js/bible.list.js, szGAEBook) on 2026-12-07; the abbreviations are 개역개정's. The verses
+// themselves are the open texts in src/bible, one file a book in this list's order.
 
 export interface Book {
   /** The society's code: `gen` … `rev`. Jonah is `jnh`. */
@@ -57,16 +57,3 @@ export const BOOK_WORDS: readonly string[] = [...byName.keys()].sort((a, b) => b
 
 /** 시편 counts 편, every other book 장. */
 export const chapterWord = (book: Book): string => (book.code === 'psa' ? '편' : '장');
-
-/** The versions the society's reading page opens, by its `version=` code; 개역개정 first, the default. */
-export const VERSIONS = [
-  { code: 'GAE', name: '개역개정' },
-  { code: 'HAN', name: '개역한글' },
-  { code: 'SAENEW', name: '새번역' },
-  { code: 'COGNEW', name: '공동번역 개정판' },
-] as const;
-
-export type VersionCode = (typeof VERSIONS)[number]['code'];
-export const DEFAULT_VERSION: VersionCode = 'GAE';
-export const versionName = (code: VersionCode): string => VERSIONS.find((v) => v.code === code)!.name;
-export const isVersion = (value: unknown): value is VersionCode => VERSIONS.some((v) => v.code === value);

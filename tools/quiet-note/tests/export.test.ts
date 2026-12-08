@@ -13,38 +13,28 @@ describe('the Obsidian export', () => {
     expect(toMarkdown('롬 5:8과 같은 말. [[2026-11-30]]에 쓴 [[용서]], [[동생과 화해|동생]].')).toBe('[[로마서 5장#8절|롬 5:8]]과 같은 말. [[2026-11-30]]에 쓴 [[용서]], [[동생과 화해|동생]].');
   });
 
-  it('writes a day as a daily note: properties with quoted links, the passage, the verse quoted, the three parts', () => {
+  it('writes a day as a daily note: properties with quoted links, the passage, 묵상 and 기도', () => {
     const note = dailyNote(entry('2026-12-07', {
-      passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'GAE' },
-      verse: '하나님이 세상을 이처럼 사랑하사',
-      seen: '롬 5:8과 같은 말. [[용서]]와 이어진다.',
-      todo: '연락하기',
-      todoDone: 'done',
+      passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'krv' },
+      meditation: '롬 5:8과 같은 말. [[용서]]와 이어진다.\n\n연락하기',
       prayer: '[[동생과 화해]]: 용기를.',
     }), [newPage('동생과 화해', 'prayer', '2026-10-03', 1)]);
     expect(note).toBe([
       '---',
       'date: 2026-12-07',
       'passage: "[[요한복음 3장]]"',
-      'version: 개역개정',
+      'version: 개역한글',
       'topics:',
       '  - "[[용서]]"',
       'prayers:',
       '  - "[[동생과 화해]]"',
-      'todo: 했음',
       '---',
       '',
       '# 요한복음 3장 16~21절',
       '',
-      '> 하나님이 세상을 이처럼 사랑하사',
-      '>',
-      '> — [[요한복음 3장#16절|요 3:16-21]], 개역개정',
-      '',
-      '## 보인 것',
+      '## 묵상',
       '',
       '[[로마서 5장#8절|롬 5:8]]과 같은 말. [[용서]]와 이어진다.',
-      '',
-      '## 오늘 할 일',
       '',
       '연락하기',
       '',
@@ -57,8 +47,8 @@ describe('the Obsidian export', () => {
 
   it('writes a file a chapter with a heading a verse named, a file a page, and an empty one for a topic only linked', () => {
     const entries = [
-      entry('2026-12-07', { seen: '롬 5:8 [[용서]] [[새 주제]]' }),
-      entry('2026-11-30', { passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'GAE' }, prayer: '[[동생과 화해]]' }),
+      entry('2026-12-07', { meditation: '롬 5:8 [[용서]] [[새 주제]]' }),
+      entry('2026-11-30', { passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'kjv' }, prayer: '[[동생과 화해]]' }),
     ];
     const pages = [
       { ...newPage('동생과 화해', 'prayer', '2026-10-03', 1), status: 'answered' as const, answers: [{ date: '2026-11-02', text: '먼저\n연락이 왔다' }] },
@@ -107,7 +97,7 @@ describe('the zip', () => {
   });
 
   it('zips the whole vault', () => {
-    const zip = vaultZip([entry('2026-12-07', { seen: '[[용서]]' })], [], new Date(2026, 11, 7));
+    const zip = vaultZip([entry('2026-12-07', { meditation: '[[용서]]' })], [], new Date(2026, 11, 7));
     expect(new DataView(zip.buffer).getUint16(zip.length - 22 + 10, true)).toBe(2);
   });
 });

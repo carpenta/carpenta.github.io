@@ -48,9 +48,9 @@ describe('the stylesheet', () => {
     expect(declared('font-family').filter(({ value }) => value === 'var(--f-figures)').map(({ selector }) => selector)).toEqual(['.dropcap']);
   });
 
-  it('rounds with four radii: the leaf, a control, a check box and a sheet', () => {
-    expect(css).toMatch(/--r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;/);
-    const corner = /^(var\(--r-(leaf|ctl|box|sheet)\)|0)$/;
+  it('rounds with three radii: the leaf, a control and a sheet', () => {
+    expect(css).toMatch(/--r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-sheet: 10px;/);
+    const corner = /^(var\(--r-(leaf|ctl|sheet)\)|0)$/;
     expect(declared('border-radius').filter(({ value }) => !value.split(/\s+/).every((part) => corner.test(part)))).toEqual([]);
   });
 
@@ -64,8 +64,9 @@ describe('the stylesheet', () => {
 
   it('rules the lines to write on every 26px, and keeps the verse unruled in the serif', () => {
     expect(root).toMatch(/--line: 26px;/);
-    expect(body('.verse-box .ruled')).toMatch(/background: none;/);
-    expect(read('src/editor.ts')).toMatch(/serif/);
+    expect(body('.verse-text')).toMatch(/font-family: var\(--f-serif\);/);
+    expect(body('.verse-text')).not.toMatch(/--ruling|border/);
+    expect(body('.ruled')).not.toMatch(/--f-serif/);
   });
 
   it('defines each custom property once in a block, and reads only custom properties it defines', () => {

@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { buildId, precacheFiles, serviceWorkerSource } from './scripts/service-worker.ts';
+import { buildId, onReadFiles, precacheFiles, serviceWorkerSource } from './scripts/service-worker.ts';
 import { SHAPES, SIZES } from './src/icon-set.ts';
 
-// After the build (public files included), writes dist/sw.js with every built file and a content hash (Range Note's).
+// After the build (public files included), writes dist/sw.js with the built files, the books kept once read and a
+// content hash (Range Note's).
 function offlineServiceWorker(): Plugin {
   let outDir = '';
   return {
@@ -16,8 +17,9 @@ function offlineServiceWorker(): Plugin {
     closeBundle() {
       const paths = (readdirSync(outDir, { recursive: true }) as string[]).filter((path) => statSync(join(outDir, path)).isFile());
       const files = precacheFiles(paths);
-      const id = buildId(files.map((path) => ({ path, content: readFileSync(join(outDir, path)) })));
-      writeFileSync(join(outDir, 'sw.js'), serviceWorkerSource({ files, buildId: id }));
+      const onRead = onReadFiles(paths);
+      const id = buildId([...files, ...onRead].map((path) => ({ path, content: readFileSync(join(outDir, path)) })));
+      writeFileSync(join(outDir, 'sw.js'), serviceWorkerSource({ files, onRead, buildId: id }));
     },
   };
 }
@@ -69,7 +71,20 @@ function devServerCsp(): Plugin {
 
 export default defineConfig({
   base: './',
-  // assetsInlineLimit 0: the 2 KB digits font would otherwise become a data: URL, which the CSP's default-src 'self' blocks.
-  build: { target: 'es2022', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2022',
+    // assetsInlineLimit 0: the 2 KB digits font would otherwise become a data: URL, which the CSP's default-src 'self' blocks.
+    assetsInlineLimit: 0,
+    // Each Bible book a module of its own under assets/bible/<text>/, so the worker can tell 개역한글 (precached) from the
+    // English texts (kept once read). A module, not a fetched file: the CSP's connect-src 'none' stays.
+    rolldownOptions: {
+      output: {
+        chunkFileNames: (chunk) => {
+          const text = /\/src\/bible\/(\w+)\/[\w-]+\.json$/.exec(chunk.facadeModuleId ?? '')?.[1];
+          return text ? `assets/bible/${text}/[name]-[hash].js` : 'assets/[name]-[hash].js';
+        },
+      },
+    },
+  },
   plugins: [iconSet(), fontLicences(), offlineServiceWorker(), devServerCsp()],
 });

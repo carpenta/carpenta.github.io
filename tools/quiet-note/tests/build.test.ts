@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { buildId, CACHE_PREFIX, precacheFiles, serviceWorkerSource } from '../scripts/service-worker';
+import { buildId, CACHE_PREFIX, onReadFiles, PRECACHED_TEXT, precacheFiles, serviceWorkerSource, TEXTS_CACHE } from '../scripts/service-worker';
+import { DEFAULT_TEXT } from '../src/bible';
 import { devCsp, fillIcons, FONT_LICENCES } from '../vite.config';
 
 describe('the offline worker', () => {
   it('precaches every built file but itself, source maps and dot files, in order', () => {
     expect(precacheFiles(['sw.js', 'index.html', 'assets\\a.js', 'assets/a.js.map', '.DS_Store', 'assets/.hidden/x', 'icon-192.png'])).toEqual(['assets/a.js', 'icon-192.png', 'index.html']);
+  });
+
+  it('precaches 개역한글 and keeps the other texts\' books only once read', () => {
+    const paths = ['index.html', 'assets/bible/krv/gen-a.js', 'assets/bible/bsb/gen-b.js', 'assets/bible/kjv/gen-c.js', 'assets/index-d.js'];
+    expect(PRECACHED_TEXT).toBe(DEFAULT_TEXT);
+    expect(precacheFiles(paths)).toEqual(['assets/bible/krv/gen-a.js', 'assets/index-d.js', 'index.html']);
+    expect(onReadFiles(paths)).toEqual(['assets/bible/bsb/gen-b.js', 'assets/bible/kjv/gen-c.js']);
+  });
+
+  it('keeps the read books across versions, and drops the ones a version no longer lists', () => {
+    const source = serviceWorkerSource({ files: ['index.html'], onRead: ['assets/bible/bsb/gen-b.js'], buildId: 'abc' });
+    expect(TEXTS_CACHE).toBe('quiet-note-texts');
+    expect(source).toContain('const TEXTS = "quiet-note-texts";');
+    expect(source).toContain('key !== CACHE && key !== TEXTS');
+    expect(source).toContain('!KEPT.has(request.url)');
+    expect(source).toContain('"assets/bible/bsb/gen-b.js"');
   });
 
   it('gets a new id when any file changes, whatever the order', () => {
@@ -14,7 +31,7 @@ describe('the offline worker', () => {
   });
 
   it('names its cache after the app and waits for the page to say when to take over', () => {
-    const source = serviceWorkerSource({ files: ['index.html'], buildId: 'abc' });
+    const source = serviceWorkerSource({ files: ['index.html'], onRead: [], buildId: 'abc' });
     expect(CACHE_PREFIX).toBe('quiet-note-');
     expect(source).toContain('const CACHE = "quiet-note-abc";');
     expect(source).toContain("event.data.type === 'SKIP_WAITING'");

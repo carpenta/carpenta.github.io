@@ -3,7 +3,7 @@ import { backupName, backupText, mergeBackup, parseBackup } from '../src/backup'
 import { backupLine, NUDGE_DAYS, NUDGE_NOTES, nudgeText, shouldAskBackup } from '../src/backup-nudge';
 import { emptyEntry, newPage, type Entry } from '../src/notes';
 
-const entry = (date: string, seen: string): Entry => ({ ...emptyEntry(date), seen, updatedAt: 1 });
+const entry = (date: string, meditation: string): Entry => ({ ...emptyEntry(date), meditation, updatedAt: 1 });
 const NOW = new Date(2026, 11, 7, 6, 42);
 
 describe('the backup file', () => {
@@ -11,16 +11,22 @@ describe('the backup file', () => {
     const data = { entries: [entry('2026-12-07', '사랑'), entry('2026-12-06', '빛')], pages: [newPage('동생과 화해', 'prayer', '2026-10-03', 1)] };
     expect(backupName(NOW)).toBe('quiet-note-backup-2026-12-07.json');
     const text = backupText(data, NOW);
-    expect(JSON.parse(text)).toMatchObject({ app: 'quiet-note', version: 1 });
+    expect(JSON.parse(text)).toMatchObject({ app: 'quiet-note', version: 2 });
     expect(parseBackup(text)).toEqual(data);
     expect(parseBackup(`﻿${text}`)).toEqual(data);
   });
 
   it('refuses a file of another app, another version, or one it cannot read whole', () => {
     expect(parseBackup('{"app":"range-note","version":1}')).toBeNull();
-    expect(parseBackup('{"app":"quiet-note","version":2,"entries":[],"pages":[]}')).toBeNull();
+    expect(parseBackup('{"app":"quiet-note","version":3,"entries":[],"pages":[]}')).toBeNull();
     expect(parseBackup('{"app":"quiet-note","version":1,"entries":[{"date":"x"}],"pages":[]}')).toBeNull();
     expect(parseBackup('not json')).toBeNull();
+  });
+
+  it('reads a version 1 file, its notes\' three fields as one 묵상', () => {
+    const v1 = { date: '2026-12-05', passage: null, verse: '', seen: '먼저 사랑하심', todo: '전화하기', prayer: '', todoDone: null, updatedAt: 2 };
+    const read = parseBackup(JSON.stringify({ app: 'quiet-note', version: 1, entries: [v1], pages: [] }));
+    expect(read?.entries).toEqual([{ date: '2026-12-05', passage: null, meditation: '먼저 사랑하심\n\n전화하기', prayer: '', updatedAt: 2 }]);
   });
 
   it('adds the days and pages missing here and never replaces one, saying how many it kept as they were', () => {
@@ -29,7 +35,7 @@ describe('the backup file', () => {
     const merged = mergeBackup(here, file);
     expect(merged.added).toEqual({ entries: 1, pages: 1 });
     expect(merged.kept).toBe(1);
-    expect(merged.data.entries.map((e) => [e.date, e.seen])).toEqual([['2026-12-07', '이 기기'], ['2026-12-06', '새 날'], ['2026-12-05', '같음']]);
+    expect(merged.data.entries.map((e) => [e.date, e.meditation])).toEqual([['2026-12-07', '이 기기'], ['2026-12-06', '새 날'], ['2026-12-05', '같음']]);
     expect(merged.data.pages.map((p) => [p.name, p.kind])).toEqual([['용서', 'topic'], ['동생과 화해', 'prayer']]);
   });
 });

@@ -1,10 +1,10 @@
 // The notes as an Obsidian vault folder: a daily note a day named by its date, a file a topic and a prayer, and a file a
 // chapter with a heading a verse, so [[로마서 5장#8절|롬 5:8]] lands on the verse. Topics and prayers go in the daily
 // note's properties as quoted links. Nothing here leaves the phone until the reader saves the zip.
-import { versionName } from './books';
+import { textOf } from './bible';
 import { localDate } from './dates';
 import { tokenize, type Target } from './links';
-import { STATUS_LABEL, TODO_DONE, type Entry, type Page } from './notes';
+import { STATUS_LABEL, type Entry, type Page } from './notes';
 import { chapterKey, chapterTitle, passageTitle, refLabel, type Ref } from './refs';
 import { entryTargets } from './graph';
 import { zipStore } from './zip';
@@ -48,19 +48,13 @@ export function dailyNote(entry: Entry, pages: Page[]): string {
   const props = [`date: ${entry.date}`];
   if (entry.passage) {
     props.push(`passage: ${quote(`[[${chapterTitle(entry.passage)}]]`)}`);
-    props.push(`version: ${versionName(entry.passage.version)}`);
+    props.push(`version: ${textOf(entry.passage.version).name}`);
   }
   if (topics.length) props.push('topics:', ...topics.map((n) => `  - ${quote(`[[${n}]]`)}`));
   if (prayers.length) props.push('prayers:', ...prayers.map((n) => `  - ${quote(`[[${n}]]`)}`));
-  if (entry.todo.trim() && entry.todoDone) props.push(`todo: ${TODO_DONE[entry.todoDone]}`);
   const body: string[] = [];
   if (entry.passage) body.push(`# ${passageTitle(entry.passage)}`);
-  if (entry.verse.trim()) {
-    const lines = entry.verse.trim().split('\n').map((line) => `> ${toMarkdown(line)}`.trimEnd());
-    if (entry.passage) lines.push('>', `> — ${obsidianLink({ kind: 'passage', ref: entry.passage }, refLabel(entry.passage))}, ${versionName(entry.passage.version)}`);
-    body.push(lines.join('\n'));
-  }
-  for (const [title, field] of [['보인 것', 'seen'], ['오늘 할 일', 'todo'], ['기도', 'prayer']] as const) {
+  for (const [title, field] of [['묵상', 'meditation'], ['기도', 'prayer']] as const) {
     if (entry[field].trim()) body.push(`## ${title}\n\n${toMarkdown(entry[field].trim())}`);
   }
   return `---\n${props.join('\n')}\n---\n${body.length ? `\n${body.join('\n\n')}\n` : ''}`;

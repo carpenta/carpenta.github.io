@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { VERSION_LABEL } from '../src/version';
 
-const ENTRIES = 'quiet-note:entries:v1';
+const ENTRIES = 'quiet-note:entries:v2';
 const PAGES = 'quiet-note:pages:v1';
-const PREFS = 'quiet-note:prefs:v1';
+const PREFS = 'quiet-note:prefs:v2';
+// Where v1 and v2 kept notes and settings, read once by v3 to fill its own keys.
+const OLD_ENTRIES = 'quiet-note:entries:v1';
+const OLD_PREFS = 'quiet-note:prefs:v1';
 
 // Any console error or uncaught exception (CSP violations are reported as console errors) fails the test.
 test.beforeEach(async ({ page }, testInfo) => {
@@ -17,6 +20,13 @@ test.beforeEach(async ({ page }, testInfo) => {
 test.afterEach(async ({}, testInfo) => {
   expect((testInfo as unknown as { pageErrors: string[] }).pageErrors).toEqual([]);
 });
+
+/** Takes the console errors a test means to cause (a book that cannot be fetched offline) out of those that fail it. */
+function expectErrors(testInfo: unknown, pattern: RegExp) {
+  const errors = (testInfo as { pageErrors: string[] }).pageErrors;
+  expect(errors.some((e) => pattern.test(e)), `an error like ${pattern}`).toBe(true);
+  errors.splice(0, errors.length, ...errors.filter((e) => !pattern.test(e)));
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -35,8 +45,8 @@ const title = (date: string) => {
 };
 
 /** A note as the app stores it. */
-function note(date: string, fields: Partial<Record<'verse' | 'seen' | 'todo' | 'prayer', string>> & { passage?: unknown; todoDone?: string | null } = {}) {
-  return { date, passage: null, verse: '', seen: '', todo: '', prayer: '', todoDone: null, updatedAt: 1, ...fields };
+function note(date: string, fields: Partial<Record<'meditation' | 'prayer', string>> & { passage?: unknown } = {}) {
+  return { date, passage: null, meditation: '', prayer: '', updatedAt: 1, ...fields };
 }
 function prayer(name: string, extra: Record<string, unknown> = {}) {
   return { name, kind: 'prayer', memo: '', createdAt: daysAgo(3), status: 'open', answers: [], updatedAt: 1, ...extra };
@@ -61,20 +71,21 @@ async function open(page: Page, key: string) {
   await expect(page.locator(`#f-${key}`)).toBeFocused();
 }
 /** Opens a field of the day's leaf to write in, types, and closes it with 완료. */
-async function write(page: Page, key: 'verse' | 'seen' | 'todo' | 'prayer', text: string) {
+async function write(page: Page, key: 'meditation' | 'prayer', text: string) {
   await open(page, key);
   await page.keyboard.type(text);
   await page.locator('#tb-done').click();
   await expect(page.locator(`#f-${key}`)).toBeHidden();
 }
-/** Picks a book, a chapter and the verses in the passage sheet, and presses its main key. */
-async function choosePassage(page: Page, book: string, chapter: number, from = '', to = '') {
+/** Picks a book, a chapter, the verses and (when named) the text in the passage sheet, and presses its main key. */
+async function choosePassage(page: Page, book: string, chapter: number, from = '', to = '', text?: string) {
   const sheet = page.locator('#passage-sheet');
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: book, exact: true }).click();
   await sheet.locator('#ps-chapters').getByRole('button', { name: `${chapter}${book === '시편' ? '편' : '장'}`, exact: true }).click();
   await page.locator('#ps-from').fill(from);
   await page.locator('#ps-to').fill(to);
+  if (text) await page.locator('#ps-versions').getByRole('radio', { name: text }).click();
   await page.locator('#ps-ok').click();
 }
 
@@ -91,44 +102,61 @@ test('opens on today\'s leaf with nothing saved, writes nothing, links back to t
   await expect(page.locator('#home-link')).toHaveAttribute('href', '../../');
   await expect(page.locator('#backup-status')).toHaveText('마지막 백업: 없음');
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('quiet-note:')))).toEqual([]);
-  // The bundled faces, by their status (document.fonts.check() is true even without the font).
+  // The bundled faces, by their status (document.fonts.check() is true even without the font). The serif loads once a
+  // passage's verses are on the leaf.
   expect(await page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/["']/g, '')} ${f.weight}`).sort();
-  })).toEqual(expect.arrayContaining(['Noto Serif KR 400', 'Pretendard 400', 'Pretendard 600']));
+  })).toEqual(expect.arrayContaining(['Pretendard 400', 'Pretendard 600']));
 });
 
-test('chooses a passage, writes the verse and the day\'s notes, and keeps them over a reload', async ({ page }) => {
+test('chooses a passage, shows its verses at the head of the leaf, writes 묵상 and 기도, and keeps them over a reload', async ({ page }) => {
   await page.goto('/');
   await page.locator('#passage-btn').click();
   await expect(page.locator('#ps-title')).toHaveText('본문 정하기');
-  // 개역개정 is the version unless another is chosen; the sheet asks for the verses, the chapter whole when empty.
-  await choosePassage(page, '로마서', 5, '8');
+  // 개역한글 is the text unless another is chosen; the sheet asks for the verses, the chapter whole when empty.
+  const sheet = page.locator('#passage-sheet');
+  await sheet.getByRole('button', { name: '로마서', exact: true }).click();
+  await sheet.locator('#ps-chapters').getByRole('button', { name: '5장', exact: true }).click();
+  await expect(page.locator('#ps-versions').getByRole('radio')).toHaveText(['개역한글', 'BSB', 'KJV']);
+  await expect(page.locator('#ps-versions').getByRole('radio', { name: '개역한글' })).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#ps-from').fill('8');
+  await page.locator('#ps-ok').click();
   await expect(page.locator('#passage-sheet')).toBeHidden();
   await expect(page.locator('#passage-btn')).toHaveAccessibleName('본문 로마서 5장 8절, 바꾸기');
+
+  // The verse itself, word for word, under the chapter's number; nothing to copy out by hand.
+  const words = page.locator('#passage-text');
+  await expect(words).toHaveAttribute('lang', 'ko');
+  await expect(words).not.toHaveAttribute('aria-busy');
+  await expect(words.locator('.dropcap')).toHaveText('5');
+  await expect(words.locator('.verse-no')).toHaveText('8');
+  await expect(words.locator('.verse-run')).toContainText('우리가 아직 죄인 되었을 때에 그리스도께서 우리를 위하여 죽으심으로 하나님께서 우리에게 대한 자기의 사랑을 확증하셨느니라');
+  await expect(page.locator('#text-name')).toHaveText('개역한글');
+  // 개역개정 is the society's, so it is read on their page.
+  await expect(page.locator('#read-link')).toHaveText('개역개정으로 읽기');
   await expect(page.locator('#read-link')).toHaveAttribute('href', 'https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=rom&chap=5&sec=8');
   await expect(page.locator('#read-link')).toHaveAttribute('target', '_blank');
   await expect(page.locator('#read-link')).toHaveAttribute('rel', 'noreferrer noopener');
-
-  await write(page, 'verse', '우리가 아직 죄인 되었을 때에 그리스도께서 우리를 위하여 죽으심으로');
-  await expect(page.locator('#read-verse .dropcap')).toHaveText('5');
-  await expect(page.locator('#read-verse .verse-no')).toHaveText('8');
   expect(await page.evaluate(async () => {
     await document.fonts.ready;
-    return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Quiet Note Figures' && f.status === 'loaded');
-  })).toBe(true);
-  await write(page, 'seen', '먼저 사랑하시는 분');
-  await write(page, 'todo', '저녁에 동생에게 먼저 전화하기');
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/["']/g, '')} ${f.weight}`);
+  })).toEqual(expect.arrayContaining(['Noto Serif KR 400', 'Quiet Note Figures 600']));
+
+  // One field to write whatever was seen, a to-do or anything else, then 기도.
+  await expect(page.locator('#lbl-meditation')).toHaveText('묵상');
+  await expect(page.locator('#f-seen, #f-todo, #f-verse, #close-todo')).toHaveCount(0);
+  await write(page, 'meditation', '먼저 사랑하시는 분\n저녁에 동생에게 먼저 전화하기');
   await write(page, 'prayer', '말이 앞서지 않게');
   await expect(page.locator('#top-status')).toContainText('이 기기에 저장됨');
 
   await page.reload();
-  await expect(page.locator('#read-seen')).toHaveText('먼저 사랑하시는 분');
-  await expect(page.locator('#read-todo')).toHaveText('저녁에 동생에게 먼저 전화하기');
-  await expect(page.locator('#read-verse')).toContainText('우리가 아직 죄인 되었을 때에');
-  expect(await stored(page, ENTRIES)).toMatchObject([{
-    date: TODAY(), passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'GAE' },
-    seen: '먼저 사랑하시는 분', todo: '저녁에 동생에게 먼저 전화하기', prayer: '말이 앞서지 않게', todoDone: null,
+  await expect(page.locator('#read-meditation')).toContainText('먼저 사랑하시는 분');
+  await expect(page.locator('#read-meditation')).toContainText('저녁에 동생에게 먼저 전화하기');
+  await expect(page.locator('#passage-text .verse-run')).toContainText('우리가 아직 죄인 되었을 때에');
+  expect(await stored(page, ENTRIES)).toEqual([{
+    date: TODAY(), passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'krv' },
+    meditation: '먼저 사랑하시는 분\n저녁에 동생에게 먼저 전화하기', prayer: '말이 앞서지 않게', updatedAt: expect.any(Number),
   }]);
   // The sheet opens again on what was chosen, and asks nothing new of a range that is one verse.
   await page.locator('#passage-btn').click();
@@ -149,14 +177,41 @@ test('checks the verses it is given, and takes the passage off with 본문 지�
   await page.locator('#ps-from').fill('0');
   await page.locator('#ps-ok').click();
   await expect(page.locator('#ps-error')).toHaveText('절은 1부터 200까지의 숫자로 적어 주세요.');
+  // A verse past the chapter's end, by the text it would be shown in.
   await page.locator('#ps-from').fill('16');
+  await page.locator('#ps-to').fill('37');
+  await page.locator('#ps-ok').click();
+  await expect(page.locator('#ps-error')).toHaveText('이 장은 36절까지예요.');
   await page.locator('#ps-to').fill('21');
-  // Another version, kept for the next passage chosen.
-  await page.locator('#ps-versions').getByRole('radio', { name: '새번역' }).click();
+  // An English text, kept for the next passage chosen; the society's page still opens on 개역개정.
+  await page.locator('#ps-versions').getByRole('radio', { name: 'BSB' }).click();
   await page.locator('#ps-ok').click();
   await expect(page.locator('#passage-btn')).toHaveAccessibleName('본문 요한복음 3장 16~21절, 바꾸기');
-  await expect(page.locator('#read-link')).toHaveAttribute('href', /version=SAENEW&book=jhn&chap=3&sec=16$/);
-  expect(await stored(page, PREFS)).toMatchObject({ version: 'SAENEW' });
+  const words = page.locator('#passage-text');
+  await expect(words).toHaveAttribute('lang', 'en');
+  await expect(words.locator('.verse-no')).toHaveText(['16', '17', '18', '19', '20', '21']);
+  await expect(words.locator('.verse-run')).toContainText('For God so loved the world that He gave His one and only Son');
+  await expect(page.locator('#text-name')).toHaveText('BSB');
+  await expect(page.locator('#read-link')).toHaveAttribute('href', /version=GAE&book=jhn&chap=3&sec=16$/);
+  expect(await stored(page, PREFS)).toMatchObject({ version: 'bsb' });
+  expect((await stored(page, ENTRIES))[0].passage).toEqual({ book: 'jhn', chapter: 3, from: 16, to: 21, version: 'bsb' });
+  // KJV, and a verse BSB leaves out says so in its place.
+  await page.locator('#passage-btn').click();
+  await expect(page.locator('#ps-versions').getByRole('radio', { name: 'BSB' })).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#ps-versions').getByRole('radio', { name: 'KJV' }).click();
+  await page.locator('#ps-ok').click();
+  await expect(words.locator('.verse-run')).toContainText('For God so loved the world, that he gave his only begotten Son');
+  await page.locator('#passage-btn').click();
+  await page.locator('#ps-chapter-again').click();
+  await page.locator('#ps-book-again').click();
+  await choosePassage(page, '마태복음', 17, '20', '21');
+  await expect(words.locator('.verse-run')).toContainText('mustard seed');
+  await expect(words.locator('.verse-gap')).toHaveCount(0);
+  await page.locator('#passage-btn').click();
+  await page.locator('#ps-versions').getByRole('radio', { name: 'BSB' }).click();
+  await page.locator('#ps-ok').click();
+  await expect(words.locator('.verse-no')).toHaveText(['20', '21']);
+  await expect(words.locator('.verse-gap')).toHaveText('(이 번역에는 없는 절)');
   // A book of one chapter goes straight to its verses.
   await page.locator('#passage-btn').click();
   await page.locator('#ps-chapter-again').click();
@@ -170,14 +225,14 @@ test('checks the verses it is given, and takes the passage off with 본문 지�
 
 test('links a word with [[ and with 링크, and the page it makes lists the notes that link to it', async ({ page }) => {
   await page.goto('/');
-  await open(page, 'seen');
+  await open(page, 'meditation');
   await page.keyboard.type('오늘은 [[동생과 화해');
   const list = page.locator('#suggest-list');
   await expect(page.locator('#suggest')).toBeVisible();
   await expect(page.locator('#suggest-head')).toHaveText('‘동생과 화해’와 맞는 곳');
   await list.getByRole('option', { name: /‘동생과 화해’ 새 주제로 만들기/ }).click();
-  await expect(page.locator('#f-seen')).toHaveValue('오늘은 [[동생과 화해]]');
-  await expect(page.locator('#f-seen')).toBeFocused();
+  await expect(page.locator('#f-meditation')).toHaveValue('오늘은 [[동생과 화해]]');
+  await expect(page.locator('#f-meditation')).toBeFocused();
   await page.keyboard.type(' 생각');
   await page.locator('#tb-done').click();
 
@@ -189,14 +244,14 @@ test('links a word with [[ and with 링크, and the page it makes lists the note
   await expect(page.locator('#f-prayer')).toHaveValue('[[용서]]');
   await page.locator('#tb-done').click();
 
-  const link = page.locator('#read-seen a.wl');
+  const link = page.locator('#read-meditation a.wl');
   await expect(link).toHaveText('동생과 화해');
   await link.click();
   await expect(page.locator('#page-name')).toHaveText('동생과 화해');
   await expect(page.locator('#top-title')).toHaveText('주제 페이지');
   await expect(page.locator('#page-linked')).toHaveText('이어진 글 1');
   await expect(page.locator('.view-page .list .item')).toContainText(title(TODAY()).replace(/ \S+요일$/, ''));
-  // The excerpt is the field that holds the link, not 보인 것 run into 기도.
+  // The excerpt is the field that holds the link, not 묵상 run into 기도.
   await expect(page.locator('.view-page .list .item .snip')).toHaveText('오늘은 동생과 화해 생각');
   // Nothing is stored for a topic until a memo is written on its page.
   expect(await stored(page, PAGES)).toBeNull();
@@ -208,31 +263,36 @@ test('links a word with [[ and with 링크, and the page it makes lists the note
   await page.locator('#back-btn').click();
   await expect(page.locator('#read-prayer a.wl')).toHaveText('용서');
 
-  // A topic already made comes first as [[ is typed again.
-  await open(page, 'todo');
+  // A topic already made comes first as [[ is typed again, here over all of 묵상.
+  await open(page, 'meditation');
+  await page.locator('#f-meditation').evaluate((el: HTMLTextAreaElement) => el.select());
   await page.keyboard.type('[[동생');
   await expect(page.locator('#opt-0')).toContainText('동생과 화해');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#f-todo')).toHaveValue('[[동생과 화해]]');
+  await expect(page.locator('#f-meditation')).toHaveValue('[[동생과 화해]]');
   await page.locator('#tb-done').click();
 });
 
 test('turns a bare reference into a link to its chapter, and 장절 puts one in from the sheet', async ({ page }) => {
   await page.goto('/');
-  await write(page, 'seen', '롬 5:8 을 다시 읽었다');
-  const link = page.locator('#read-seen a.wl');
+  await write(page, 'meditation', '롬 5:8 을 다시 읽었다');
+  const link = page.locator('#read-meditation a.wl');
   await expect(link).toHaveText('롬 5:8');
   await expect(link).toHaveAttribute('href', '#/passage/rom/5');
 
-  await open(page, 'todo');
+  await open(page, 'prayer');
   await page.locator('#tb-ref').click();
   await expect(page.locator('#ps-title')).toHaveText('장절 넣기');
   await expect(page.locator('#ps-versions-wrap')).toBeHidden();
-  await choosePassage(page, '요한복음', 3, '16');
-  await expect(page.locator('#f-todo')).toBeFocused();
-  await expect(page.locator('#f-todo')).toHaveValue('요 3:16');
+  // A reference put in is checked against 개역한글.
+  await choosePassage(page, '요한복음', 3, '40');
+  await expect(page.locator('#ps-error')).toHaveText('이 장은 36절까지예요.');
+  await page.locator('#ps-from').fill('16');
+  await page.locator('#ps-ok').click();
+  await expect(page.locator('#f-prayer')).toBeFocused();
+  await expect(page.locator('#f-prayer')).toHaveValue('요 3:16');
   await page.locator('#tb-done').click();
-  await expect(page.locator('#read-todo a.wl')).toHaveText('요 3:16');
+  await expect(page.locator('#read-prayer a.wl')).toHaveText('요 3:16');
 
   await link.click();
   await expect(page.locator('#page-name')).toHaveText('로마서 5장');
@@ -240,44 +300,57 @@ test('turns a bare reference into a link to its chapter, and 장절 puts one in 
   await expect(page.locator('.view-page a.out')).toHaveAttribute('href', /version=GAE&book=rom&chap=5&sec=1$/);
 });
 
-test('closes yesterday\'s to-do this morning, and changes or takes back the answer', async ({ page }) => {
-  await seed(page, { [ENTRIES]: [note(daysAgo(1), { todo: '아침에 [[어머니께 전화]]' })] });
-  const close = page.locator('#close-todo');
-  await expect(close).toHaveAccessibleName('어제 할 일');
-  await expect(close.locator('.prev-line')).toContainText('아침에 어머니께 전화');
-  await close.getByRole('button', { name: '했음' }).click();
-  await expect(close.getByRole('button', { name: '했음' })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await stored(page, ENTRIES))[0].todoDone).toBe('done');
-  await close.getByRole('button', { name: '바꿈' }).click();
-  await expect(close.getByRole('button', { name: '했음' })).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await stored(page, ENTRIES))[0].todoDone).toBe('changed');
-  await close.getByRole('button', { name: '바꿈' }).click();
-  await expect.poll(async () => (await stored(page, ENTRIES))[0].todoDone).toBeNull();
-  // A to-do older than a week is let go.
-  await seed(page, { [ENTRIES]: [note(daysAgo(9), { todo: '오래된 할 일' })] });
-  await expect(page.locator('#close-todo')).toHaveCount(0);
+test('carries v1\'s notes over: its three fields as one 묵상, its society code as 개역한글, the v1 keys as they were', async ({ page }) => {
+  const v1 = {
+    date: TODAY(), passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'SAENEW' },
+    verse: '우리가 아직 죄인 되었을 때에', seen: '먼저 사랑하심', todo: '[[어머니께 전화]]', prayer: '감사', todoDone: 'done', updatedAt: 1,
+  };
+  const oldPrefs = { version: 'SAENEW', backedUpAt: daysAgo(2), backedUpCount: 1 };
+  await seed(page, { [OLD_ENTRIES]: [v1], [OLD_PREFS]: oldPrefs });
+  await expect(page.locator('#read-meditation')).toContainText('우리가 아직 죄인 되었을 때에');
+  await expect(page.locator('#read-meditation')).toContainText('먼저 사랑하심');
+  await expect(page.locator('#read-meditation a.wl')).toHaveText('어머니께 전화');
+  await expect(page.locator('#text-name')).toHaveText('개역한글');
+  await expect(page.locator('#passage-text .verse-no')).toHaveText('8');
+  expect(await stored(page, ENTRIES)).toEqual([{
+    date: TODAY(), passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'krv' },
+    meditation: '우리가 아직 죄인 되었을 때에\n\n먼저 사랑하심\n\n[[어머니께 전화]]', prayer: '감사', updatedAt: 1,
+  }]);
+  expect(await stored(page, PREFS)).toEqual({ version: 'krv', backedUpAt: daysAgo(2), backedUpCount: 1 });
+  // Writing on goes to the new keys only; a tab still on v2 finds its own as it left them.
+  await open(page, 'prayer');
+  await page.locator('#f-prayer').evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
+  await page.keyboard.type(' 또 감사');
+  await page.locator('#tb-done').click();
+  await expect.poll(async () => (await stored(page, ENTRIES))[0].prayer).toBe('감사 또 감사');
+  expect(await stored(page, OLD_ENTRIES)).toEqual([v1]);
+  expect(await stored(page, OLD_PREFS)).toEqual(oldPrefs);
+  // Once carried, the new keys are read; the old ones are not read again.
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [OLD_ENTRIES, '[]']);
+  await page.reload();
+  await expect(page.locator('#read-prayer')).toHaveText('감사 또 감사');
 });
 
-test('shows the week: the days written, what they linked, and how the to-dos went, and the 7 days before', async ({ page }) => {
+test('shows the week: the days written and what they linked, and the 7 days before', async ({ page }) => {
   await seed(page, { [ENTRIES]: [
-    note(daysAgo(0), { seen: '[[용서]]는 어렵다', passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'GAE' } }),
-    note(daysAgo(1), { todo: '[[용서]] 구하기', todoDone: 'done' }),
-    note(daysAgo(3), { todo: '산책', todoDone: 'changed', seen: '롬 5:1 평화' }),
-    note(daysAgo(10), { seen: '지난주 글' }),
+    note(daysAgo(0), { meditation: '[[용서]]는 어렵다', passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'krv' } }),
+    note(daysAgo(1), { meditation: '[[용서]] 구하기' }),
+    note(daysAgo(3), { meditation: '롬 5:1 평화\n\n산책' }),
+    note(daysAgo(10), { meditation: '지난주 글' }),
   ] });
   await page.locator('#tab-week').click();
   await expect(page.locator('#week-title')).toHaveText('이번 주');
   await expect(page.locator('#tab-week')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.toc li')).toHaveCount(7);
   await expect(page.locator('.view-week .meta').first()).toContainText('3일 씀');
-  await expect(page.locator('#week-todo-line')).toHaveText('할 일 2개 중 했음 1, 바꿈 1');
+  await expect(page.locator('.view-week')).not.toContainText('할 일');
   const tags = page.locator('.view-week .tags a');
   // Two notes each: the tie is broken by the label, and the chapter counts once however many of its verses were met.
   await expect(tags).toHaveText(['로마서 5장', '용서']);
   // The day's row opens that day's leaf.
   await page.locator('.toc a').filter({ hasText: '롬 5:1 평화' }).click();
   await expect(page.locator('#top-title')).toHaveText(title(daysAgo(3)));
-  await expect(page.locator('#read-todo')).toHaveText('산책');
+  await expect(page.locator('#read-meditation')).toContainText('산책');
   await page.locator('#tab-week').click();
   await page.locator('.week-nav a').first().click();
   await expect(page.locator('#week-title')).toHaveText('지난 7일');
@@ -317,13 +390,13 @@ test('keeps a prayer list: adds a prayer, writes its answer, and closes it', asy
 
 test('finds notes that name a page without linking it, and makes the link', async ({ page }) => {
   await seed(page, { [ENTRIES]: [
-    note(daysAgo(0), { seen: '[[용서]]를 생각했다' }),
+    note(daysAgo(0), { meditation: '[[용서]]를 생각했다' }),
     note(daysAgo(2), { prayer: '오늘도 용서가 어렵습니다' }),
-    note(daysAgo(4), { verse: '용서하라 그리하면 용서를 받을 것이요' }),
+    // The passage's own words are the Bible's, not the reader's: a passage alone is no mention.
+    note(daysAgo(4), { passage: { book: 'luk', chapter: 6, from: 37, to: null, version: 'krv' } }),
   ] }, '/#/page/%EC%9A%A9%EC%84%9C');
   await expect(page.locator('#page-name')).toHaveText('용서');
   await expect(page.locator('#page-linked')).toHaveText('이어진 글 1');
-  // Only the reader's own words are searched; the verse copied from the Bible is not.
   await expect(page.locator('#page-mentions')).toHaveText('링크 없이 ‘용서’가 나온 글 1');
   await page.getByRole('button', { name: '링크로 바꾸기' }).click();
   await expect(page.locator('#page-linked')).toHaveText('이어진 글 2');
@@ -332,14 +405,14 @@ test('finds notes that name a page without linking it, and makes the link', asyn
 });
 
 test('backs up to a file and adds it on another device without replacing anything', async ({ page, browser }) => {
-  await seed(page, { [ENTRIES]: [note(TODAY(), { seen: '[[이사할 집]] 감사' })], [PAGES]: [prayer('이사할 집')] });
+  await seed(page, { [ENTRIES]: [note(TODAY(), { meditation: '[[이사할 집]] 감사' })], [PAGES]: [prayer('이사할 집')] });
   await page.locator('#menu-btn').click();
   await expect(page.locator('#backup-status')).toHaveText('마지막 백업: 없음 · 글 1개가 이 기기에만 있어요');
   await expect(page.locator('#backup-status')).toHaveClass(/warn/);
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#backup-save').click()]);
   expect(download.suggestedFilename()).toBe(`quiet-note-backup-${TODAY()}.json`);
   const file = readFileSync((await download.path())!, 'utf8');
-  expect(JSON.parse(file)).toMatchObject({ app: 'quiet-note', version: 1, entries: [{ date: TODAY() }], pages: [{ name: '이사할 집' }] });
+  expect(JSON.parse(file)).toMatchObject({ app: 'quiet-note', version: 2, entries: [{ date: TODAY() }], pages: [{ name: '이사할 집' }] });
   await expect(page.locator('#backup-status')).toHaveText(`마지막 백업: ${TODAY()} (오늘)`);
   await expect(page.locator('#backup-status')).not.toHaveClass(/warn/);
   expect(await stored(page, PREFS)).toMatchObject({ backedUpAt: TODAY(), backedUpCount: 1 });
@@ -355,7 +428,7 @@ test('backs up to a file and adds it on another device without replacing anythin
   await phone.locator('#backup-file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"other"}') });
   await expect(phone.locator('#toast')).toHaveText('묵상 노트 백업 파일이 아니에요.');
   await phone.locator('#menu-sheet').getByRole('button', { name: '닫기' }).click();
-  await expect(phone.locator('#read-seen a.wl')).toHaveText('이사할 집');
+  await expect(phone.locator('#read-meditation a.wl')).toHaveText('이사할 집');
   await other.close();
 });
 
@@ -364,7 +437,7 @@ test('exports the notes as an Obsidian vault in a zip', async ({ page }) => {
   await page.locator('#menu-btn').click();
   await page.locator('#export-zip').click();
   await expect(page.locator('#toast')).toHaveText('내보낼 글이 아직 없어요.');
-  await seed(page, { [ENTRIES]: [note(TODAY(), { seen: '[[용서]] 롬 5:8', passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'GAE' }, verse: '우리가 아직 죄인 되었을 때에' })], [PAGES]: [prayer('이사할 집')] });
+  await seed(page, { [ENTRIES]: [note(TODAY(), { meditation: '[[용서]] 롬 5:8', passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'krv' } })], [PAGES]: [prayer('이사할 집')] });
   await page.locator('#menu-btn').click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export-zip').click()]);
   expect(download.suggestedFilename()).toBe(`quiet-note-obsidian-${TODAY()}.zip`);
@@ -386,7 +459,7 @@ test('copies an unreadable stored value aside and starts clean', async ({ page }
 });
 
 test('asks for a backup file once three notes are kept, and 나중에 puts it away for the visit', async ({ page }) => {
-  await seed(page, { [ENTRIES]: [note(daysAgo(0), { seen: '하나' }), note(daysAgo(1), { seen: '둘' }), note(daysAgo(2), { seen: '셋' })] });
+  await seed(page, { [ENTRIES]: [note(daysAgo(0), { meditation: '하나' }), note(daysAgo(1), { meditation: '둘' }), note(daysAgo(2), { meditation: '셋' })] });
   await expect(page.locator('#nudge')).toContainText('글은 이 기기에만 있어요.');
   await page.locator('#nudge-later').click();
   await expect(page.locator('#nudge')).toHaveCount(0);
@@ -417,36 +490,56 @@ test('follows a note saved in another tab', async ({ page, context }) => {
   await page.goto('/');
   const second = await context.newPage();
   await second.goto('/');
-  await write(second, 'seen', '다른 탭에서 쓴 글');
-  await expect.poll(() => stored(page, ENTRIES)).toMatchObject([{ seen: '다른 탭에서 쓴 글' }]);
-  await expect(page.locator('#read-seen')).toHaveText('다른 탭에서 쓴 글');
+  await write(second, 'meditation', '다른 탭에서 쓴 글');
+  await expect.poll(() => stored(page, ENTRIES)).toMatchObject([{ meditation: '다른 탭에서 쓴 글' }]);
+  await expect(page.locator('#read-meditation')).toHaveText('다른 탭에서 쓴 글');
   await second.close();
 });
 
-test('makes no request outside the page, keeps its CSP, and opens offline after the first visit', async ({ page, context, baseURL }) => {
+test('makes no request outside the page, keeps its CSP, and opens offline after the first visit, 개역한글 and the books read', async ({ page, context, baseURL }, testInfo) => {
   const outside: string[] = [];
   page.on('request', (request) => { if (!request.url().startsWith(baseURL!)) outside.push(request.url()); });
   await page.goto('/');
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /connect-src 'none'/);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  // Read once in BSB while online, under the worker, so it keeps the book.
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.locator('#passage-btn').click();
+  await choosePassage(page, '요한복음', 3, '16', '', 'BSB');
+  await expect(page.locator('#passage-text .verse-run')).toContainText('For God so loved the world');
+
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('#passage-btn')).toHaveText('본문 정하기');
+  await expect(page.locator('#passage-text .verse-run')).toContainText('For God so loved the world');
+  // 개역한글 came with the app, every book of it.
   await page.locator('#passage-btn').click();
-  await choosePassage(page, '시편', 23);
+  await page.locator('#ps-chapter-again').click();
+  await page.locator('#ps-book-again').click();
+  await choosePassage(page, '시편', 23, '', '', '개역한글');
   await expect(page.locator('#passage-btn')).toHaveAccessibleName('본문 시편 23편, 바꾸기');
-  await write(page, 'seen', '여호와는 나의 목자시니');
+  await expect(page.locator('#passage-text .verse-no')).toHaveCount(6);
+  await expect(page.locator('#passage-text .verse-run')).toContainText('여호와는 나의 목자시니 내가 부족함이 없으리로다');
+  await write(page, 'meditation', '부족함이 없으리로다');
+  // KJV's Psalms were never read here: the leaf says how to have them.
+  await page.locator('#passage-btn').click();
+  await page.locator('#ps-versions').getByRole('radio', { name: 'KJV' }).click();
+  await page.locator('#ps-ok').click();
+  await expect(page.locator('#passage-text')).toHaveText('KJV 본문을 받지 못했어요. 인터넷에 연결된 채 한 번 열면 그다음부터는 이 기기에서 바로 보여요.');
   await context.setOffline(false);
+  // Chromium names the book's file; WebKit says only that the load failed.
+  expectErrors(testInfo, /psa-[\w-]+\.js|Failed to (load|fetch)|Load failed/);
   expect(outside).toEqual([]);
 });
 
 for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
   test(`fits a ${size.width}×${size.height} phone: no sideways scroll, 44px keys on screen, fields at 16px or more`, async ({ page }) => {
     await page.setViewportSize(size);
-    await seed(page, { [ENTRIES]: [note(daysAgo(1), { todo: '어제 할 일' }), note(TODAY(), { seen: '[[아주 긴 주제의 이름이 줄을 넘길 때에도 깨지지 않게]] 롬 5:8', passage: { book: 'psa', chapter: 119, from: 105, to: 112, version: 'COGNEW' } })] });
+    await seed(page, { [ENTRIES]: [note(daysAgo(1), { meditation: '어제 할 일' }), note(TODAY(), { meditation: '[[아주 긴 주제의 이름이 줄을 넘길 때에도 깨지지 않게]] 롬 5:8', passage: { book: 'psa', chapter: 119, from: 105, to: 112, version: 'krv' } })] });
+    await expect(page.locator('#passage-text .verse-no')).toHaveCount(8);
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await sideways()).toBe(0);
-    const keys = await page.locator('.tabbar a, .tabbar button, #passage-btn, #close-todo button').evaluateAll((els) => els.map((el) => {
+    const keys = await page.locator('.tabbar a, .tabbar button, #passage-btn, #read-link').evaluateAll((els) => els.map((el) => {
       const r = el.getBoundingClientRect();
       return { id: el.id || el.textContent, height: r.height, width: r.width, left: r.left, right: r.right, overflow: el.scrollWidth > el.clientWidth };
     }));
@@ -467,8 +560,8 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     expect(books.filter((b) => b.height < 44 || b.overflow)).toEqual([]);
     await page.locator('#passage-sheet').getByRole('button', { name: '닫기' }).click();
     // Fields are 16px or more, so iOS does not zoom into them.
-    await open(page, 'seen');
-    expect(await page.locator('#f-seen').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    await open(page, 'meditation');
+    expect(await page.locator('#f-meditation').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
     // While writing, the toolbar takes the tab bar's place.
     await expect(page.locator('#toolbar')).toBeVisible();
     await expect(page.locator('.tabbar')).toBeHidden();
@@ -481,7 +574,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
 
   test(`lines up the cover's title, the leaf's words and the sheets on one column at ${size.width}px`, async ({ page }) => {
     await page.setViewportSize(size);
-    await seed(page, { [ENTRIES]: [note(daysAgo(1), { seen: '어제 본 것' }), note(TODAY(), { seen: '[[목자]]', passage: { book: 'psa', chapter: 23, from: 1, to: 6, version: 'GAE' } })] });
+    await seed(page, { [ENTRIES]: [note(daysAgo(1), { meditation: '어제 본 것' }), note(TODAY(), { meditation: '[[목자]]', passage: { book: 'psa', chapter: 23, from: 1, to: 6, version: 'krv' } })] });
     /** Where an element's words begin and end on their first line. */
     const glyphs = (selector: string) => page.locator(selector).first().evaluate((el) => {
       const range = document.createRange();
