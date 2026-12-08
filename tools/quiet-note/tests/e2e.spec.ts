@@ -397,22 +397,19 @@ test('asks for a backup file once three notes are kept, and 나중에 puts it aw
   await expect(page.locator('#nudge')).toHaveCount(0);
 });
 
-test('says once that the home screen keeps notes longer, with the phone\'s steps in a sheet', async ({ page }) => {
+test('keeps the home-screen steps in 메뉴, with no line about them on 오늘', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#home-ok').click();
   await expect(page.locator('#home-line')).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('#home-line')).toHaveCount(0);
-  expect(await stored(page, PREFS)).toMatchObject({ homeSeen: true });
-  // The steps read to their 확인 count as seen too.
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.locator('#home-how').click();
+  await expect(page.locator('#view-day')).not.toContainText('홈 화면');
+  await page.locator('#menu-btn').click();
+  await page.locator('#home-open').click();
   await expect(page.locator('#home-sheet')).toBeVisible();
   await expect(page.locator('#home-sheet')).toBeFocused();
   await page.locator('#hs-ok').click();
   await expect(page.locator('#home-sheet')).toBeHidden();
-  await expect(page.locator('#home-line')).toHaveCount(0);
+  await expect(page.locator('#menu-sheet')).toBeVisible();
+  // Nothing is kept for having read them.
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
 
 test('follows a note saved in another tab', async ({ page, context }) => {

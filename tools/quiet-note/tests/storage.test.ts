@@ -51,7 +51,8 @@ describe('the store', () => {
 
 describe('the settings', () => {
   it('reads the version and the last backup, and leaves out what it cannot read', () => {
-    expect(parsePrefs({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4, homeSeen: true })).toEqual({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4, homeSeen: true });
+    // homeSeen belonged to the home-screen line on 오늘, since taken away; a value saved by v1 is dropped.
+    expect(parsePrefs({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4, homeSeen: true })).toEqual({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4 });
     expect(parsePrefs({ version: 'GAE', backedUpAt: null, backedUpCount: 4 })).toEqual({ version: 'GAE', backedUpAt: null });
     expect(parsePrefs({ version: 'KJV', backedUpAt: null })).toBeNull();
     expect(parsePrefs({ version: 'GAE', backedUpAt: '어제' })).toBeNull();

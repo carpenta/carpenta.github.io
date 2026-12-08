@@ -32,9 +32,8 @@ let pages: Page[] = [];
 let prefs: Prefs = { ...DEFAULT_PREFS };
 let notices: string[] = [];
 let today = localDate();
-/** The backup ask and the home-screen line, put away for this visit. */
+/** The backup ask, put away for this visit. */
 let nudgeAway = false;
-let homeAway = false;
 let persistAsked = false;
 
 function load(): void {
@@ -114,7 +113,6 @@ function openSheet(id: string): HTMLDialogElement {
   return dialog;
 }
 
-const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /** A target's words in a list of pages: the chapter's title for a passage. */
 const countLabel = (target: Target): string => (target.kind === 'passage' ? chapterTitle(target.ref) : target.kind === 'date' ? monthDay(target.date) : target.name);
@@ -316,14 +314,6 @@ function dayView(date: string): HTMLElement {
   view.append(part('seen', '보인 것', '하나님은 어떤 분이신가', 5), part('todo', '오늘 할 일', '누구에게 · 무엇을 · 언제', 1), part('prayer', '기도', null, 2));
 
   if (isToday) view.append(sevenStrip(date));
-
-  if (isToday && !homeAway && !prefs.homeSeen && !standalone()) {
-    const how = h('button', { class: 'btn', id: 'home-how', type: 'button', 'aria-haspopup': 'dialog' }, '방법 보기');
-    const ok = h('button', { class: 'btn', id: 'home-ok', type: 'button' }, '알겠어요');
-    how.addEventListener('click', openHome);
-    ok.addEventListener('click', () => { homeSeen(); render(); });
-    view.append(h('aside', { class: 'notice', id: 'home-line', 'aria-label': '홈 화면' }, h('p', {}, '홈 화면에 추가해 두면 글이 더 오래 남아요.'), h('div', { class: 'row' }, how, ok)));
-  }
   return view;
 }
 
@@ -750,19 +740,8 @@ function openHome(): void {
   openSheet('home-sheet');
 }
 
-function homeSeen(): void {
-  homeAway = true;
-  if (prefs.homeSeen) return;
-  prefs = { ...prefs, homeSeen: true };
-  savePrefs();
-}
-
 $('home-open').addEventListener('click', openHome);
-$('hs-ok').addEventListener('click', () => {
-  $<HTMLDialogElement>('home-sheet').close();
-  homeSeen();
-  render();
-});
+$('hs-ok').addEventListener('click', () => $<HTMLDialogElement>('home-sheet').close());
 $('about-open').addEventListener('click', () => {
   setText($('version'), VERSION_LABEL);
   openSheet('about-sheet');
