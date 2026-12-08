@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Math Note's icon: a leaf of graph paper on navy cloth, lines of a lesson on it, one of them run over with the
+       highlighter. The master for scripts/make-icons.mjs and public/favicon.svg. -->
+  <rect id="ground" width="1024" height="1024" fill="#1d2b4c"/>
+  <g id="mark" transform="translate(0 0)">
+    <rect x="252" y="196" width="520" height="632" rx="18" fill="#fbfcfe"/>
+    <path d="M304 196v632M356 196v632M408 196v632M460 196v632M512 196v632M564 196v632M616 196v632M668 196v632M720 196v632M252 248h520M252 300h520M252 352h520M252 404h520M252 456h520M252 508h520M252 560h520M252 612h520M252 664h520M252 716h520M252 768h520" stroke="#dfe5f0" stroke-width="4"/>
+    <rect x="296" y="420" width="420" height="72" rx="6" fill="#ffe25a"/>
+    <path d="M320 352h340M320 456h372M320 560h372M320 664h220" stroke="#1d2b4c" stroke-width="22" stroke-linecap="round"/>
+  </g>
+</svg>
