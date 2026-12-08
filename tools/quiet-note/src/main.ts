@@ -2,26 +2,27 @@
 // Everything is kept in this browser's localStorage; nothing is sent anywhere (CSP connect-src 'none').
 import './fonts.css';
 import './style.css';
-import { BOOKS, bookByCode, VERSIONS, versionName, type Book, type VersionCode } from './books';
+import { BOOKS, bookByCode, chapterWord, type Book } from './books';
+import { chapterIn, DEFAULT_TEXT, pickVerses, TEXTS, textOf, type TextCode } from './bible';
 import { BACKUP_TYPE, backupName, backupText, mergeBackup, parseBackup, type BackupData } from './backup';
 import { backupLine, nudgeText, shouldAskBackup, type BackupMark } from './backup-nudge';
 import { addDays, clock, dayTitle, localDate, monthDay, rangeLabel, sevenDays, shortDate, validDate, weekday } from './dates';
 import { $, h, setText } from './dom';
 import { cancelPick, dropFields, field, setupEditor, writing } from './editor';
 import { exportName, vaultZip } from './export';
-import { candidates, firstLine, linkedEntries, mentionEntries, nearby, todoLine, weekOf, type Candidate, type Count } from './graph';
+import { candidates, firstLine, linkedEntries, mentionEntries, nearby, weekOf, type Candidate, type Count } from './graph';
 import { homeParts, homePhone } from './home-steps';
 import { icon } from './icons';
 import { linkFirst, snip, targetKey, type Target } from './links';
 import {
-  emptyEntry, entryOn, KIND_LABEL, LIMITS, nameError, newPage, OWN_FIELDS, pageNamed, parseEntries, parsePages, previousTodo,
-  putEntry, putPage, STATUS_LABEL, STATUSES, TODO_DONE, type Entry, type Page, type PageKind, type TodoDone,
+  emptyEntry, entryOn, KIND_LABEL, LIMITS, nameError, newPage, pageNamed, parseEntries, parsePages,
+  putEntry, putPage, STATUS_LABEL, STATUSES, TEXT_FIELDS, type Entry, type Page, type PageKind, type Passage,
 } from './notes';
 import { registerOffline } from './offline';
 import { particle } from './particles';
 import { chapterKey, chapterTitle, passageTitle, readUrl, refLabel, verseLabel, type Ref } from './refs';
 import { linkHref, renderText } from './render';
-import { DEFAULT_PREFS, KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
+import { DEFAULT_PREFS, KEYS, OLD_KEYS, pageStorage, parsePrefs, Store, type Prefs } from './storage';
 import { VERSION_LABEL } from './version';
 
 // ---------- State and storage ----------
@@ -38,15 +39,23 @@ let persistAsked = false;
 
 function load(): void {
   const found: string[] = [];
-  const read = <T>(key: string, parse: (value: unknown) => T | null, what: string): T | null => {
+  const read = <T>(key: string, parse: (value: unknown) => T | null, what: string): T | null | undefined => {
     const r = store.read(key, parse);
     if (r.state === 'ok') return r.value;
     if (r.state === 'unreadable') found.push(r.copied ? `저장된 ${what} 읽을 수 없어 따로 옮겨 두었어요.` : `저장된 ${what} 읽을 수 없어요. 이 기기에서는 더 저장하지 않아요.`);
-    return null;
+    return r.state === 'missing' ? undefined : null;
   };
-  entries = read(KEYS.entries, parseEntries, '글을') ?? [];
+  // A key this version has never written is filled once from v2's, read into this version's shape; v2's is left as it was.
+  const carried = <T>(key: string, old: string, parse: (value: unknown) => T | null, what: string): T | null => {
+    const now = read(key, parse, what);
+    if (now !== undefined) return now;
+    const before = read(old, parse, what) ?? null;
+    if (before !== null) store.write(key, before);
+    return before;
+  };
+  entries = carried(KEYS.entries, OLD_KEYS.entries, parseEntries, '글을') ?? [];
   pages = read(KEYS.pages, parsePages, '페이지를') ?? [];
-  prefs = read(KEYS.prefs, parsePrefs, '설정을') ?? { ...DEFAULT_PREFS };
+  prefs = carried(KEYS.prefs, OLD_KEYS.prefs, parsePrefs, '설정을') ?? { ...DEFAULT_PREFS };
   notices = found;
 }
 
@@ -127,12 +136,12 @@ function snipLine(text: string, needle: string): HTMLElement {
   return h('span', { class: 'snip' }, s.before, s.match ? h('b', {}, s.match) : null, s.after);
 }
 
-const ownText = (entry: Entry) => OWN_FIELDS.map((f) => entry[f]).filter((t) => t.trim()).join('\n');
+const ownText = (entry: Entry) => TEXT_FIELDS.map((f) => entry[f]).filter((t) => t.trim()).join('\n');
 
-/** The words around `needle` in the one field of the note that holds it, so an excerpt never runs 할 일 into 기도. */
+/** The words around `needle` in the one field of the note that holds it, so an excerpt never runs 묵상 into 기도. */
 function snipEntry(entry: Entry, needle: string): HTMLElement {
-  const field = [...OWN_FIELDS, 'verse' as const].find((f) => snip(entry[f], needle).match);
-  return snipLine(field ? entry[field] : ownText(entry) || entry.verse, needle);
+  const field = TEXT_FIELDS.find((f) => snip(entry[f], needle).match);
+  return snipLine(field ? entry[field] : ownText(entry), needle);
 }
 
 function tagList(counts: Count[], empty: string): HTMLElement {
@@ -228,10 +237,7 @@ function showStatus(): void {
 function dayView(date: string): HTMLElement {
   const entry = entryOn(entries, date) ?? emptyEntry(date);
   const isToday = date === today;
-  const view = h('section', { class: 'view view-day', id: 'view-day', 'aria-label': `${dayTitle(date)}의 글` },
-    h('span', { class: 'ribbon ribbon-gold', 'aria-hidden': 'true' }),
-    h('span', { class: 'ribbon ribbon-red', 'aria-hidden': 'true' }),
-  );
+  const view = h('section', { class: 'view view-day', id: 'view-day', 'aria-label': `${dayTitle(date)}의 글` });
 
   for (const text of notices) {
     const ok = h('button', { class: 'btn', type: 'button' }, '확인');
@@ -258,63 +264,57 @@ function dayView(date: string): HTMLElement {
   head.addEventListener('click', () => openPassage({ kind: 'entry', date }, entryOn(entries, date)?.passage ?? null));
   view.append(h('h1', { class: 'sr' }, `${dayTitle(date)}의 글`), head);
 
-  // The verse held on to, the chapter's number dropped in, and where to read the passage.
-  const verse = h('section', { class: 'verse-box', 'aria-labelledby': 'lbl-verse' },
-    h('h2', { class: 'sr', id: 'lbl-verse' }, '붙잡은 구절'),
-    field({
-      key: 'verse', value: entry.verse, max: LIMITS.verse, lines: 2, labelledBy: 'lbl-verse', serif: true,
-      placeholder: '붙잡은 구절을 옮겨 적어 두세요',
-      onChange: (value) => changed(date, { verse: value }),
-      draw: (read, value) => {
-        const passage = entryOn(entries, date)?.passage;
-        if (passage) {
-          read.append(h('span', { class: 'dropcap', 'aria-hidden': 'true' }, String(passage.chapter)));
-          if (passage.from !== null) read.append(h('span', { class: 'verse-no', 'aria-hidden': 'true' }, String(passage.from)));
-        }
-        read.append(renderText(value));
-      },
-    }),
-  );
+  // The passage's verses in the open text it was chosen in, and where else to read it.
   if (p) {
+    const text = textOf(p.version);
+    const words = h('div', { class: 'verse-text', id: 'passage-text', lang: text.lang, 'aria-busy': 'true' });
     const count = linkedEntries(`passage:${chapterKey(p)}`, entries).length;
-    verse.append(h('div', { class: 'verse-meta' },
-      h('span', { class: 'meta' }, versionName(p.version)),
-      h('a', { class: 'out', id: 'read-link', href: readUrl(p, p.version), target: '_blank', rel: 'noreferrer noopener' }, '공회 성경에서 읽기'),
-      h('a', { class: 'wl', href: linkHref({ kind: 'passage', ref: p }) }, `이 본문에 쓴 글 ${count}`),
+    view.append(h('section', { class: 'verse-box', 'aria-label': `${passageTitle(p)}, ${text.name}` },
+      words,
+      h('div', { class: 'verse-meta' },
+        h('span', { class: 'meta', id: 'text-name' }, text.name),
+        h('a', { class: 'out', id: 'read-link', href: readUrl(p), target: '_blank', rel: 'noreferrer noopener' }, '개역개정으로 읽기'),
+        h('a', { class: 'wl', href: linkHref({ kind: 'passage', ref: p }) }, `이 본문에 쓴 글 ${count}`),
+      ),
     ));
-  }
-  view.append(verse);
-
-  // The to-do of the last morning before, closed this morning.
-  const prev = previousTodo(entries, date);
-  if (prev) {
-    const label = prev.date === addDays(date, -1) ? '어제 할 일' : `${monthDay(prev.date)} 할 일`;
-    const group = h('div', { class: 'close-btns', role: 'group', 'aria-label': `${label}을 어떻게 했나요` });
-    for (const value of ['done', 'missed', 'changed'] as TodoDone[]) {
-      const button = h('button', { class: 'chk', type: 'button', 'aria-pressed': String(prev.todoDone === value) }, h('span', { class: 'box', 'aria-hidden': 'true' }), TODO_DONE[value]);
-      button.addEventListener('click', () => {
-        const now = entryOn(entries, prev.date)!;
-        const next = now.todoDone === value ? null : value;
-        updateEntry(prev.date, { todoDone: next });
-        for (const [i, b] of [...group.children].entries()) b.setAttribute('aria-pressed', String((['done', 'missed', 'changed'] as const)[i] === next));
-      });
-      group.append(button);
-    }
-    view.append(h('section', { class: 'close-todo', id: 'close-todo', 'aria-label': label },
-      h('p', { class: 'prev-line' }, h('span', { class: 'prev-label' }, `${label} · `), renderText(prev.todo.trim())),
-      group,
-    ));
+    void showVerses(words, p);
   }
 
-  const part = (key: 'seen' | 'todo' | 'prayer', label: string, hint: string | null, lines: number) =>
+  const part = (key: 'meditation' | 'prayer', label: string, hint: string | null, lines: number) =>
     h('section', { class: 'part', 'aria-labelledby': `lbl-${key}` },
       h('p', { class: 'part-head' }, h('span', { class: 'part-label', id: `lbl-${key}` }, label), hint ? h('span', { class: 'part-hint', id: `hint-${key}` }, hint) : null),
       field({ key, value: entry[key], max: LIMITS[key], lines, labelledBy: `lbl-${key}`, describedBy: hint ? `hint-${key}` : undefined, onChange: (value) => changed(date, { [key]: value }) }),
     );
-  view.append(part('seen', '보인 것', '하나님은 어떤 분이신가', 5), part('todo', '오늘 할 일', '누구에게 · 무엇을 · 언제', 1), part('prayer', '기도', null, 2));
+  view.append(part('meditation', '묵상', '보인 것, 할 일, 무엇이든', 4), part('prayer', '기도', null, 2));
 
   if (isToday) view.append(sevenStrip(date));
   return view;
+}
+
+/** Sets the passage's verses into the page once its book is loaded: a paragraph a verse, its number hanging before it. */
+async function showVerses(into: HTMLElement, p: Passage): Promise<void> {
+  const text = textOf(p.version);
+  const say = (words: string) => {
+    into.replaceChildren(h('p', { class: 'hint' }, words));
+    into.removeAttribute('aria-busy');
+  };
+  let chapter: string[];
+  try {
+    chapter = await chapterIn(p.version, p);
+  } catch {
+    say(`${text.name} 본문을 받지 못했어요. 인터넷에 연결된 채 한 번 열면 그다음부터는 이 기기에서 바로 보여요.`);
+    return;
+  }
+  const verses = pickVerses(chapter, p);
+  if (!verses.length) {
+    say(`이 ${chapterWord(bookByCode(p.book)!)}은 ${text.name}에서 ${chapter.length}절까지예요.`);
+    return;
+  }
+  into.replaceChildren(h('div', { class: 'verse-run' },
+    // A verse the text leaves out (BSB's Mat 17:21 and the like) says so in place of its words.
+    ...verses.map((v) => h('p', { class: 'verse' }, h('span', { class: 'verse-no' }, String(v.n)), v.words || h('span', { class: 'verse-gap', lang: 'ko' }, '(이 번역에는 없는 절)'))),
+  ));
+  into.removeAttribute('aria-busy');
 }
 
 function changed(date: string, patch: Partial<Entry>): void {
@@ -354,7 +354,6 @@ function weekView(end: string): HTMLElement {
         h('a', { href: date === today ? '#/' : `#/day/${date}`, 'aria-label': `${monthDay(date)} ${weekday(date)}요일${entry ? '' : ', 쓴 글 없음'}` }, dayLabel, body));
     })),
     h('section', { class: 'section', 'aria-labelledby': 'week-links' }, h('h2', { class: 'h2', id: 'week-links' }, current ? '이번 주에 이어진 것' : '이 7일에 이어진 것'), tagList(week.links, '아직 이어진 것이 없어요.')),
-    h('section', { class: 'section', 'aria-labelledby': 'week-todo' }, h('h2', { class: 'h2', id: 'week-todo' }, '할 일'), h('p', { class: 'snip', id: 'week-todo-line' }, todoLine(week.todo))),
     h('nav', { class: 'week-nav', 'aria-label': '다른 주' }, prev, next),
   );
 }
@@ -421,7 +420,7 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
   );
 
   if (ref) {
-    view.append(h('p', { class: 'hint' }, h('a', { class: 'out', href: readUrl(ref, prefs.version), target: '_blank', rel: 'noreferrer noopener' }, `공회 성경에서 읽기 (${versionName(prefs.version)})`)));
+    view.append(h('p', { class: 'hint' }, h('a', { class: 'out', href: readUrl(ref), target: '_blank', rel: 'noreferrer noopener' }, '공회 성경에서 개역개정으로 읽기')));
   }
 
   if (kind === 'prayer' && stored) {
@@ -462,7 +461,7 @@ function pageView(name: string, ref: Ref | null): HTMLElement {
           const button = h('button', { class: 'btn line', type: 'button' }, '링크로 바꾸기');
           button.addEventListener('click', () => {
             const now = entryOn(entries, entry.date)!;
-            for (const f of OWN_FIELDS) {
+            for (const f of TEXT_FIELDS) {
               const next = linkFirst(now[f], name);
               if (next !== null) {
                 updateEntry(entry.date, { [f]: next });
@@ -513,7 +512,7 @@ type PassageMode = { kind: 'entry'; date: string } | { kind: 'insert'; done: (te
 let psMode: PassageMode | null = null;
 let psBook: Book | null = null;
 let psChapter: number | null = null;
-let psVersion: VersionCode = DEFAULT_PREFS.version;
+let psVersion: TextCode = DEFAULT_PREFS.version;
 let psHad = false;
 let psDone = false;
 
@@ -562,8 +561,8 @@ function renderPassageSheet(): void {
     }));
   } else {
     setText($('ps-picked'), `${chapterTitle({ book: psBook!.code, chapter: psChapter!, from: null, to: null })} · ${psBook!.chapters === 1 ? '다른 책' : '다른 장'}`);
-    $('ps-versions').replaceChildren(...VERSIONS.map((v) => {
-      const button = h('button', { class: 'pick', type: 'button', role: 'radio', 'aria-checked': String(v.code === psVersion) }, v.name);
+    $('ps-versions').replaceChildren(...TEXTS.map((v) => {
+      const button = h('button', { class: 'pick', type: 'button', role: 'radio', 'aria-checked': String(v.code === psVersion), lang: v.lang }, v.name);
       button.addEventListener('click', () => { psVersion = v.code; renderPassageSheet(); });
       return button;
     }));
@@ -584,7 +583,16 @@ function verseNumber(id: string): number | null | 'bad' {
   return Number.isInteger(n) && n >= 1 && n <= 200 ? n : 'bad';
 }
 
-$('ps-ok').addEventListener('click', () => {
+/** How many verses the chapter has in a text, or null when its book cannot be had (an English text never read, offline). */
+async function lastVerse(text: TextCode, ref: Pick<Ref, 'book' | 'chapter'>): Promise<number | null> {
+  try {
+    return (await chapterIn(text, ref)).length;
+  } catch {
+    return null;
+  }
+}
+
+$('ps-ok').addEventListener('click', async () => {
   if (!psBook || !psChapter || !psMode) return;
   const from = verseNumber('ps-from');
   const to = verseNumber('ps-to');
@@ -593,6 +601,13 @@ $('ps-ok').addEventListener('click', () => {
   if (from === 'bad' || to === 'bad') problem = '절은 1부터 200까지의 숫자로 적어 주세요.';
   else if (to !== null && from === null) problem = '끝 절을 적으려면 첫 절도 적어 주세요.';
   else if (to !== null && from !== null && to < from) problem = '끝 절은 첫 절과 같거나 뒤여야 해요.';
+  else if (from !== null) {
+    // A reference put into the text is checked against 개역한글, always here; a passage against the text it is shown in.
+    const mode = psMode;
+    const last = await lastVerse(mode.kind === 'entry' ? psVersion : DEFAULT_TEXT, { book: psBook.code, chapter: psChapter });
+    if (psMode !== mode) return;
+    if (last !== null && Math.max(from, to ?? from) > last) problem = `이 ${chapterWord(psBook)}은 ${last}절까지예요.`;
+  }
   if (problem) {
     error.textContent = problem;
     error.hidden = false;
@@ -746,6 +761,8 @@ $('about-open').addEventListener('click', () => {
   setText($('version'), VERSION_LABEL);
   openSheet('about-sheet');
 });
+// Each text as it asks to be named (개역한글: 성경전서 개역한글판, 대한성서공회).
+$('text-credits').replaceChildren(...TEXTS.map((t) => h('li', { lang: t.lang }, t.credit)));
 
 for (const dialog of document.querySelectorAll('dialog')) {
   for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close());

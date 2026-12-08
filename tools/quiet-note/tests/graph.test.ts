@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { candidates, countLinks, entryTargets, firstLine, knownPages, linkedEntries, mentionEntries, nearby, todoLine, weekOf } from '../src/graph';
+import { candidates, countLinks, entryTargets, firstLine, knownPages, linkedEntries, mentionEntries, nearby, weekOf } from '../src/graph';
 import { targetKey } from '../src/links';
 import { emptyEntry, newPage, type Entry } from '../src/notes';
 
 const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({ ...emptyEntry(date), updatedAt: 1, ...extra });
 
 const ENTRIES = [
-  entry('2026-12-07', { passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'GAE' }, seen: '사랑이 먼저다. 롬 5:8과 같은 말. [[2026-11-30]]에 쓴 [[용서]]와 이어진다.', prayer: '[[동생과 화해]]: 먼저 말 꺼낼 용기를.', todo: '동생에게 연락하기' }),
-  entry('2026-12-04', { seen: '성전을 깨끗하게.', todo: '아침 첫 10분', todoDone: 'done' }),
-  entry('2026-11-30', { passage: { book: 'mat', chapter: 18, from: 21, to: 35, version: 'GAE' }, seen: '세는 것을 그만두는 것이 [[용서]]다. 오늘은 셌다.', prayer: '[[동생과 화해]]', todo: '세지 않기', todoDone: 'changed' }),
-  entry('2026-10-21', { seen: '아버지는 용서를 묻지도 않고 먼저 달려갔다.' }),
+  entry('2026-12-07', { passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'krv' }, meditation: '사랑이 먼저다. 롬 5:8과 같은 말. [[2026-11-30]]에 쓴 [[용서]]와 이어진다.\n\n동생에게 연락하기', prayer: '[[동생과 화해]]: 먼저 말 꺼낼 용기를.' }),
+  entry('2026-12-04', { meditation: '성전을 깨끗하게. 아침 첫 10분' }),
+  entry('2026-11-30', { passage: { book: 'mat', chapter: 18, from: 21, to: 35, version: 'bsb' }, meditation: '세는 것을 그만두는 것이 [[용서]]다. 오늘은 셌다.', prayer: '[[동생과 화해]]' }),
+  entry('2026-10-21', { meditation: '아버지는 용서를 묻지도 않고 먼저 달려갔다.' }),
 ];
 
 describe('links between notes', () => {
@@ -22,8 +22,8 @@ describe('links between notes', () => {
     expect(mentionEntries('용서', ENTRIES).map((e) => e.date)).toEqual(['2026-10-21']);
     // One letter matches too much to be looked for.
     expect(mentionEntries('용', ENTRIES)).toEqual([]);
-    // Only the reader's own words: a verse copied from the Bible is not a mention.
-    expect(mentionEntries('사랑', [entry('2026-12-01', { verse: '사랑은 오래 참고' })])).toEqual([]);
+    // 기도 is the reader's words too.
+    expect(mentionEntries('사랑', [entry('2026-12-01', { prayer: '사랑을 배우게' })]).map((e) => e.date)).toEqual(['2026-12-01']);
   });
 
   it('counts what stands in the same notes, a link once a note, most first', () => {
@@ -32,7 +32,7 @@ describe('links between notes', () => {
     ]);
     // A chapter counts as the chapter, not the verse named first.
     expect(nearby('page:용서', ENTRIES).find((c) => c.key === 'passage:rom 5')?.target).toEqual({ kind: 'passage', ref: { book: 'rom', chapter: 5, from: null, to: null } });
-    expect(countLinks([entry('2026-12-01', { seen: '[[용서]] [[용서]] 롬 5:8 롬 5:1' })]).map((c) => c.count)).toEqual([1, 1]);
+    expect(countLinks([entry('2026-12-01', { meditation: '[[용서]] [[용서]] 롬 5:8 롬 5:1' })]).map((c) => c.count)).toEqual([1, 1]);
   });
 
   it('knows the pages kept and the topics only linked to', () => {
@@ -65,15 +65,10 @@ describe('the week', () => {
     expect(week.written).toBe(2);
     // Each once this week, so by their words: 동생과 화해, 롬 5, 요 3, 용서.
     expect(week.links.map((c) => c.key)).toEqual(['page:동생과 화해', 'passage:rom 5', 'passage:jhn 3', 'page:용서']);
-    expect(week.todo).toEqual({ written: 2, done: 1, missed: 0, changed: 0, open: 1 });
+    expect(week).not.toHaveProperty('todo');
   });
 
-  it('says how the to-dos went in a line', () => {
-    expect(todoLine({ written: 3, done: 2, missed: 0, changed: 1, open: 0 })).toBe('할 일 3개 중 했음 2, 바꿈 1');
-    expect(todoLine({ written: 0, done: 0, missed: 0, changed: 0, open: 0 })).toBe('적은 할 일이 없어요.');
-  });
-
-  it('shows a note by its first words: what was seen, else the to-do, the prayer, the verse', () => {
+  it('shows a note by its first words: its 묵상, else its 기도', () => {
     expect(firstLine(ENTRIES[2])).toBe('세는 것을 그만두는 것이 용서다. 오늘은 셌다.');
     expect(firstLine(entry('2026-12-01', { prayer: '\n  [[동생과 화해]]: 용기' }))).toBe('동생과 화해: 용기');
     expect(firstLine(entry('2026-12-01'))).toBe('');

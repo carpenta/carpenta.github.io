@@ -1,46 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { emptyEntry, isBlank, nameError, newPage, parseEntries, parsePages, previousTodo, putEntry, putPage, type Entry } from '../src/notes';
+import { emptyEntry, isBlank, nameError, newPage, parseEntries, parsePages, putEntry, putPage, readTextCode, type Entry } from '../src/notes';
 
 const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({ ...emptyEntry(date), updatedAt: 1, ...extra });
 
 describe('notes', () => {
   it('keeps a day\'s note only once something is written or a passage chosen', () => {
     expect(isBlank(entry('2026-12-07'))).toBe(true);
-    expect(isBlank(entry('2026-12-07', { seen: '  \n' }))).toBe(true);
-    expect(isBlank(entry('2026-12-07', { seen: '사랑' }))).toBe(false);
-    expect(isBlank(entry('2026-12-07', { passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'GAE' } }))).toBe(false);
+    expect(isBlank(entry('2026-12-07', { meditation: '  \n' }))).toBe(true);
+    expect(isBlank(entry('2026-12-07', { meditation: '사랑' }))).toBe(false);
+    expect(isBlank(entry('2026-12-07', { prayer: '감사' }))).toBe(false);
+    expect(isBlank(entry('2026-12-07', { passage: { book: 'jhn', chapter: 3, from: 16, to: 21, version: 'krv' } }))).toBe(false);
   });
 
   it('puts a note in its day\'s place, newest first, and takes it out once blank', () => {
-    let entries = putEntry([], entry('2026-12-05', { seen: 'a' }));
-    entries = putEntry(entries, entry('2026-12-07', { seen: 'b' }));
-    entries = putEntry(entries, entry('2026-12-06', { seen: 'c' }));
+    let entries = putEntry([], entry('2026-12-05', { meditation: 'a' }));
+    entries = putEntry(entries, entry('2026-12-07', { meditation: 'b' }));
+    entries = putEntry(entries, entry('2026-12-06', { meditation: 'c' }));
     expect(entries.map((e) => e.date)).toEqual(['2026-12-07', '2026-12-06', '2026-12-05']);
-    entries = putEntry(entries, entry('2026-12-06', { seen: 'd' }));
-    expect(entries.find((e) => e.date === '2026-12-06')?.seen).toBe('d');
+    entries = putEntry(entries, entry('2026-12-06', { meditation: 'd' }));
+    expect(entries.find((e) => e.date === '2026-12-06')?.meditation).toBe('d');
     entries = putEntry(entries, entry('2026-12-06'));
     expect(entries.map((e) => e.date)).toEqual(['2026-12-07', '2026-12-05']);
   });
 
   it('reads kept notes and refuses the whole value if any one is not a note', () => {
-    const good = [entry('2026-12-05', { seen: 'a' }), entry('2026-12-07', { passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'HAN' } })];
+    const good = [entry('2026-12-05', { meditation: 'a' }), entry('2026-12-07', { passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'bsb' } })];
     expect(parseEntries(good)?.map((e) => e.date)).toEqual(['2026-12-07', '2026-12-05']);
     expect(parseEntries([...good, { date: '2026-12-08' }])).toBeNull();
     expect(parseEntries([entry('2026-02-30')])).toBeNull();
-    expect(parseEntries([entry('2026-12-07', { passage: { book: 'rom', chapter: 17, from: null, to: null, version: 'GAE' } })])).toBeNull();
-    expect(parseEntries([entry('2026-12-07', { passage: { book: 'rom', chapter: 5, from: 8, to: 8, version: 'GAE' } })])).toBeNull();
-    expect(parseEntries([entry('2026-12-07', { todoDone: 'maybe' as never })])).toBeNull();
+    expect(parseEntries([entry('2026-12-07', { passage: { book: 'rom', chapter: 17, from: null, to: null, version: 'krv' } })])).toBeNull();
+    expect(parseEntries([entry('2026-12-07', { passage: { book: 'rom', chapter: 5, from: 8, to: 8, version: 'krv' } })])).toBeNull();
+    expect(parseEntries([entry('2026-12-07', { passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'niv' as never } })])).toBeNull();
     expect(parseEntries('[]')).toBeNull();
     // A day twice keeps the first.
-    expect(parseEntries([entry('2026-12-07', { seen: '1' }), entry('2026-12-07', { seen: '2' })])?.map((e) => e.seen)).toEqual(['1']);
+    expect(parseEntries([entry('2026-12-07', { meditation: '1' }), entry('2026-12-07', { meditation: '2' })])?.map((e) => e.meditation)).toEqual(['1']);
   });
 
-  it('finds the to-do the morning closes: the latest in the week before, with words in it', () => {
-    const entries = [entry('2026-12-06', { seen: 'no todo' }), entry('2026-12-05', { todo: '연락하기' }), entry('2026-11-20', { todo: '오래전' })];
-    expect(previousTodo(entries, '2026-12-07')?.date).toBe('2026-12-05');
-    expect(previousTodo(entries, '2026-12-05')).toBeNull();
-    expect(previousTodo([entry('2026-11-29', { todo: '여드레 전' })], '2026-12-07')).toBeNull();
-    expect(previousTodo([entry('2026-11-30', { todo: '이레 전' })], '2026-12-07')?.date).toBe('2026-11-30');
+  it('reads a v1 note: its verse, what was seen and the to-do as one 묵상, its society code as 개역한글', () => {
+    const v1 = {
+      date: '2026-12-05',
+      passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'SAENEW' },
+      verse: ' 우리가 아직 죄인 되었을 때에 ',
+      seen: '먼저 사랑하심',
+      todo: '',
+      prayer: '감사',
+      todoDone: 'done',
+      updatedAt: 3,
+    };
+    expect(parseEntries([v1])).toEqual([{
+      date: '2026-12-05',
+      passage: { book: 'rom', chapter: 5, from: 8, to: null, version: 'krv' },
+      meditation: '우리가 아직 죄인 되었을 때에\n\n먼저 사랑하심',
+      prayer: '감사',
+      updatedAt: 3,
+    }]);
+    for (const code of ['GAE', 'HAN', 'COGNEW']) expect(readTextCode(code)).toBe('krv');
+    expect(readTextCode('kjv')).toBe('kjv');
+    expect(readTextCode('NIV')).toBeNull();
+    // A v1 note missing one of its three fields is not a note.
+    expect(parseEntries([{ ...v1, todo: undefined }])).toBeNull();
   });
 });
 

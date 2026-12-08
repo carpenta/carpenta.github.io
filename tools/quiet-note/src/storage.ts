@@ -1,8 +1,9 @@
 // localStorage, kept safe (Range Note's): a value this version cannot read is never lost. It is copied aside to
 // quiet-note:corrupt:<ms> (the newest three kept) before the key is used again, and if that copy fails the key is never
 // written. Without storage at all (private modes, blocked) the app keeps working in memory for the visit.
-import { DEFAULT_VERSION, isVersion, type VersionCode } from './books';
+import { DEFAULT_TEXT, type TextCode } from './bible';
 import { validDate } from './dates';
+import { readTextCode } from './notes';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -12,9 +13,17 @@ export interface StorageLike {
   readonly length: number;
 }
 
+// v3 keeps notes as 묵상 and 기도, and a passage's text as an open text's code: new keys, so a tab still on v2 (which
+// cannot read them) finds its own keys as it left them and copies nothing aside. The v1 keys are read once, to fill
+// these, and never written again.
 export const KEYS = {
-  entries: 'quiet-note:entries:v1',
+  entries: 'quiet-note:entries:v2',
   pages: 'quiet-note:pages:v1',
+  prefs: 'quiet-note:prefs:v2',
+} as const;
+
+export const OLD_KEYS = {
+  entries: 'quiet-note:entries:v1',
   prefs: 'quiet-note:prefs:v1',
 } as const;
 
@@ -22,24 +31,25 @@ export const CORRUPT_PREFIX = 'quiet-note:corrupt:';
 export const CORRUPT_KEEP = 3;
 
 export interface Prefs {
-  /** The version the last passage was read in, offered for the next. */
-  version: VersionCode;
+  /** The text the last passage was shown in, offered for the next. */
+  version: TextCode;
   /** Local date of the last backup file saved or shared, YYYY-MM-DD. */
   backedUpAt: string | null;
   /** How many notes were kept at that backup, to ask again a week of notes on. */
   backedUpCount?: number;
 }
 
-export const DEFAULT_PREFS: Prefs = { version: DEFAULT_VERSION, backedUpAt: null };
+export const DEFAULT_PREFS: Prefs = { version: DEFAULT_TEXT, backedUpAt: null };
 
 export function parsePrefs(value: unknown): Prefs | null {
   if (!value || typeof value !== 'object') return null;
   const p = value as Record<string, unknown>;
-  if (!isVersion(p.version)) return null;
+  const version = readTextCode(p.version);
+  if (!version) return null;
   if (!(p.backedUpAt === null || validDate(p.backedUpAt))) return null;
   const count = p.backedUpAt !== null && Number.isInteger(p.backedUpCount) && (p.backedUpCount as number) >= 0 ? (p.backedUpCount as number) : null;
   return {
-    version: p.version,
+    version,
     backedUpAt: p.backedUpAt as string | null,
     ...(count !== null ? { backedUpCount: count } : {}),
   };

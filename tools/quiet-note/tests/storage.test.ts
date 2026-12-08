@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseEntries } from '../src/notes';
-import { CORRUPT_PREFIX, KEYS, parsePrefs, Store, type StorageLike } from '../src/storage';
+import { CORRUPT_PREFIX, KEYS, OLD_KEYS, parsePrefs, Store, type StorageLike } from '../src/storage';
 
 class Memory implements StorageLike {
   data = new Map<string, string>();
@@ -15,6 +15,11 @@ class Memory implements StorageLike {
 describe('the store', () => {
   it('keeps its keys under quiet-note:, each with its version', () => {
     expect(Object.values(KEYS).every((k) => /^quiet-note:[a-z]+:v\d+$/.test(k))).toBe(true);
+  });
+
+  it('keeps v3\'s notes and settings under new keys, so a tab still on v2 never finds what it cannot read', () => {
+    expect(KEYS).toEqual({ entries: 'quiet-note:entries:v2', pages: 'quiet-note:pages:v1', prefs: 'quiet-note:prefs:v2' });
+    expect(OLD_KEYS).toEqual({ entries: 'quiet-note:entries:v1', prefs: 'quiet-note:prefs:v1' });
   });
 
   it('copies a value it cannot read aside before the key is used again, the newest three kept', () => {
@@ -50,11 +55,15 @@ describe('the store', () => {
 });
 
 describe('the settings', () => {
-  it('reads the version and the last backup, and leaves out what it cannot read', () => {
+  it('reads the text and the last backup, and leaves out what it cannot read', () => {
     // homeSeen belonged to the home-screen line on 오늘, since taken away; a value saved by v1 is dropped.
-    expect(parsePrefs({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4, homeSeen: true })).toEqual({ version: 'SAENEW', backedUpAt: '2026-12-01', backedUpCount: 4 });
-    expect(parsePrefs({ version: 'GAE', backedUpAt: null, backedUpCount: 4 })).toEqual({ version: 'GAE', backedUpAt: null });
-    expect(parsePrefs({ version: 'KJV', backedUpAt: null })).toBeNull();
-    expect(parsePrefs({ version: 'GAE', backedUpAt: '어제' })).toBeNull();
+    expect(parsePrefs({ version: 'bsb', backedUpAt: '2026-12-01', backedUpCount: 4, homeSeen: true })).toEqual({ version: 'bsb', backedUpAt: '2026-12-01', backedUpCount: 4 });
+    expect(parsePrefs({ version: 'kjv', backedUpAt: null, backedUpCount: 4 })).toEqual({ version: 'kjv', backedUpAt: null });
+    expect(parsePrefs({ version: 'NIV', backedUpAt: null })).toBeNull();
+    expect(parsePrefs({ version: 'krv', backedUpAt: '어제' })).toBeNull();
+  });
+
+  it('reads v1\'s society codes as 개역한글, the one open Korean text', () => {
+    for (const version of ['GAE', 'HAN', 'SAENEW', 'COGNEW']) expect(parsePrefs({ version, backedUpAt: null })).toEqual({ version: 'krv', backedUpAt: null });
   });
 });

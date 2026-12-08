@@ -1,7 +1,7 @@
 // What links make of the notes: which notes lead to a page, which name it without a link, what stands beside it, the
 // names offered as [[ is typed, and the week read back.
 import { plain, plainIndex, targetKey, targetLabel, tokenize, type Target } from './links';
-import { OWN_FIELDS, TEXT_FIELDS, type Entry, type Page, type PageKind } from './notes';
+import { TEXT_FIELDS, type Entry, type Page, type PageKind } from './notes';
 
 /** Every link of a note: its passage first (a link to that chapter), then its fields' links in order. */
 export function entryTargets(entry: Entry): Target[] {
@@ -26,7 +26,7 @@ export const MENTION_MIN = 2;
 export function mentionEntries(name: string, entries: Entry[]): Entry[] {
   if (name.length < MENTION_MIN) return [];
   const key = targetKey({ kind: 'page', name });
-  return entries.filter((e) => !entryKeys(e).has(key) && OWN_FIELDS.some((f) => plainIndex(e[f], name) >= 0));
+  return entries.filter((e) => !entryKeys(e).has(key) && TEXT_FIELDS.some((f) => plainIndex(e[f], name) >= 0));
 }
 
 export interface Count {
@@ -102,43 +102,21 @@ export function candidates(query: string, entries: Entry[], pages: Page[], today
 
 // ---------- The week ----------
 
-export interface TodoTally {
-  written: number;
-  done: number;
-  missed: number;
-  changed: number;
-  open: number;
-}
-
 export interface Week {
   days: { date: string; entry: Entry | null }[];
   written: number;
   links: Count[];
-  todo: TodoTally;
 }
 
 export function weekOf(entries: Entry[], dates: string[]): Week {
   const days = dates.map((date) => ({ date, entry: entries.find((e) => e.date === date) ?? null }));
   const written = days.flatMap((d) => (d.entry ? [d.entry] : []));
-  const todo: TodoTally = { written: 0, done: 0, missed: 0, changed: 0, open: 0 };
-  for (const e of written) {
-    if (!e.todo.trim()) continue;
-    todo.written += 1;
-    todo[e.todoDone ?? 'open'] += 1;
-  }
-  return { days, written: written.length, links: countLinks(written).filter((c) => c.target.kind !== 'date'), todo };
+  return { days, written: written.length, links: countLinks(written).filter((c) => c.target.kind !== 'date') };
 }
 
-/** 할 일 3개 중 했음 2, 바꿈 1 */
-export function todoLine(t: TodoTally): string {
-  if (!t.written) return '적은 할 일이 없어요.';
-  const parts = [['했음', t.done], ['못 함', t.missed], ['바꿈', t.changed], ['아직 안 닫음', t.open]].filter(([, n]) => n).map(([label, n]) => `${label} ${n}`);
-  return `할 일 ${t.written}개 중 ${parts.join(', ')}`;
-}
-
-/** The note's first words to show in a list: what was seen, else the to-do, the prayer, the verse. */
+/** The note's first words to show in a list: its 묵상, else its 기도. */
 export function firstLine(entry: Entry): string {
-  for (const field of ['seen', 'todo', 'prayer', 'verse'] as const) {
+  for (const field of TEXT_FIELDS) {
     const line = plain(entry[field]).split('\n').map((s) => s.trim()).find(Boolean);
     if (line) return line;
   }

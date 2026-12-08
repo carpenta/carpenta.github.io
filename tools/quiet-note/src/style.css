@@ -1,60 +1,48 @@
-/* Quiet Note: a Bible in a leather cover. The cover, grained, is the page's ground and its bars; the note is a white
-   leaf on it with the gilt page block showing at its fore edge, two ribbons on the day's leaf, ruled lines to write on,
-   the verse set in a serif with the chapter's number large in red. The cover's title, the leaf's words and the sheets
-   keep one column. Every colour, size and corner comes from this block (tests/ui-rules.test.ts). */
+/* Quiet Note: a plain white page. Ink for the words, one colour, 쪽빛, for what you can press and where you are, and
+   the verses set in a serif, each on its own line with its number hanging in the margin. Nothing is drawn that is not
+   information: no cover, no gilt, no ribbons, no ruled lines. The bars, the page and the sheets keep one column, 28px
+   in from the screen's edge and never wider than 560px. Every colour, size and corner comes from this block
+   (tests/ui-rules.test.ts). */
 
 :root {
   color-scheme: only light;
 
-  /* The cover */
-  --leather: #2b2421;
-  --leather-ink: #cbbfb0;
-  --leather-bright: #ffffff;
-  /* The leaf */
-  --paper: #fcfbf8;
-  --ink: #1e2329;
-  --ink-soft: #5b636b;
-  --rule: #e6e2da;
-  --rule-strong: #868e96;
-  --link: #1f5a96;
-  --link-line: rgb(31 90 150 / .5);
-  /* Gilt and ribbons */
-  --gold: #b8963e;
-  --red: #8c2f39;
-  --gilt-light: #d0b05a;
-  --gilt-dark: #9c7c34;
-  --ruling: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, var(--rule) 25px, var(--rule) 26px);
-  /* The page block under the leaf, seen at its fore edge: three gilt sheets, each a light edge and a dark one, each
-     3px further out and 1px shorter at head and foot, 6px in all (the fore token below). The leaf's shade follows. */
-  --fore-edge:
-    1px 0 0 0 var(--gilt-light), 2px 0 0 0 var(--gilt-dark),
-    4px 0 0 -1px var(--gilt-light), 5px 0 0 -1px var(--gilt-dark),
-    7px 0 0 -2px var(--gilt-light), 8px 0 0 -2px var(--gilt-dark);
-  /* Shade */
-  --leaf-shadow: 3px 2px 6px rgb(0 0 0 / .45);
-  --sheet-shadow: 0 -6px 16px rgb(0 0 0 / .32);
-  --backdrop: rgb(30 35 41 / .5);
+  /* The page */
+  --paper: #ffffff;
+  --ink: #1b1c1f;
+  --ink-soft: #6f7278;
+  --rule: #e6e7ea;
+  --rule-strong: #8a8e95;
+  /* 쪽빛, the one colour: a verse's number, a link, the key that matters, the tab you are on, a written day */
+  --accent: #2b4a9e;
+  --accent-line: rgb(43 74 158 / .45);
+  --warn: #b3261e;
+  /* Shade, for what lies over the page */
+  --sheet-shadow: 0 -4px 20px rgb(27 28 31 / .12);
+  --backdrop: rgb(27 28 31 / .4);
 
-  /* Type: 11 (a verse number), 13, 15, 17 (what is written; iOS zooms into a field under 16), 24, 52 (the chapter) */
-  --t-xs: .6875rem; --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.5rem; --t-cap: 3.25rem;
+  /* Type: 11 (a verse's number), 13, 15, 17 (the verse, and what is written: iOS zooms into a field under 16), 28 (a
+     page's title) */
+  --t-xs: .6875rem; --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.75rem;
   --w-text: 400; --w-head: 600;
   --f-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --f-serif: 'Noto Serif KR', serif;
-  --f-figures: 'Quiet Note Figures', 'Noto Serif KR', serif;
-  --line: 26px;
+  --line: 28px;
+  --verse-line: 30px;
 
-  /* Corners: the leaf's bound edge tighter than its fore edge, controls, check boxes, sheets */
-  --r-leaf: 6px 10px 10px 6px; --r-ctl: 6px; --r-box: 3px; --r-sheet: 10px;
+  /* Corners: controls, sheets, the dot under a written day */
+  --r-ctl: 8px; --r-sheet: 14px; --r-dot: 50%;
 
-  /* The column: the cover shows 12px beside the leaf, the page block 6px more at its fore edge, and the leaf's words
-     stand 20px in. The cover's title, the sheets and the bar over the keyboard keep to the same edges. */
-  --gutter: 12px;
-  --fore: 6px;
-  --pad: 20px;
+  /* The column: 28px in from the screen's edge, a verse's number hanging in that margin, never wider than 560px. The
+     bars of keys keep 12px from the edge, and the same width. */
+  --edge: 28px;
+  --measure: 560px;
+  --inline: max(var(--edge), calc((100% - var(--measure)) / 2));
+  --bar-inline: max(12px, calc((100% - var(--measure)) / 2));
 
   /* Sizes */
   --top-h: 44px;
-  --tab-h: 72px;
+  --tab-h: 66px;
   --bar-h: 52px;
   --ic-pill: 16px; --ic-ctl: 20px; --ic-nav: 22px;
   --ic-line: 1.6; --ic-detail: 1.2;
@@ -65,12 +53,7 @@ html {
   text-size-adjust: 100%;
 }
 
-/* The cover, wherever it shows: its colour with the grain over it. */
-html, body, .top, .tabbar, .toolbar, .update-prompt {
-  background-color: var(--leather);
-  background-image: url('./leather.svg');
-  background-size: 240px 240px;
-}
+html, body { background: var(--paper); }
 
 body {
   margin: 0;
@@ -97,8 +80,7 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-.top :focus-visible, .tabbar :focus-visible, .toolbar :focus-visible { outline-color: var(--gold); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 svg[data-icon] { flex: none; stroke-width: var(--ic-line); }
 svg[data-icon] .ic-d { stroke-width: var(--ic-detail); }
@@ -107,7 +89,7 @@ svg[data-size='pill'] { width: var(--ic-pill); height: var(--ic-pill); }
 svg[data-size='ctl'] { width: var(--ic-ctl); height: var(--ic-ctl); }
 svg[data-size='nav'] { width: var(--ic-nav); height: var(--ic-nav); }
 
-/* ---------- The cover ---------- */
+/* ---------- The bars ---------- */
 
 .app {
   display: flex;
@@ -129,25 +111,27 @@ body[data-writing] .tabbar { display: none; }
   gap: 12px;
   min-height: var(--top-h);
   box-sizing: border-box;
-  padding: env(safe-area-inset-top) calc(var(--gutter) + var(--fore) + var(--pad)) 0 calc(var(--gutter) + var(--pad));
-  color: var(--leather-ink);
+  padding: env(safe-area-inset-top) var(--inline) 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
   font-size: var(--t-s);
   line-height: 20px;
 }
 
-/* The way back stands in the cover's margin, its arrow on the leaf's edge, so the title keeps the leaf's column. */
+/* The way back stands in the margin, its arrow just before the title, so the title keeps the column. */
 .top-back {
   position: absolute;
-  left: 0;
+  left: calc(var(--inline) - var(--edge));
   bottom: 0;
   display: inline-flex;
   align-items: center;
   width: 44px;
   height: var(--top-h);
-  padding: 0 0 0 8px;
+  padding: 0 0 0 4px;
   border: 0;
   background: none;
-  color: var(--leather-bright);
+  color: var(--ink);
 }
 
 .top-title { flex: 1; min-width: 0; }
@@ -161,11 +145,12 @@ body[data-writing] .tabbar { display: none; }
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+  padding: 4px var(--bar-inline) calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
 }
 
 .tab {
-  position: relative;
   height: 56px;
   display: flex;
   flex-direction: column;
@@ -175,117 +160,85 @@ body[data-writing] .tabbar { display: none; }
   padding: 0;
   border: 0;
   background: none;
-  color: var(--leather-ink);
-  font-size: var(--t-s);
-  line-height: 18px;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  line-height: 14px;
   text-decoration: none;
 }
 
-.tab[aria-current='page'], .tab[aria-expanded='true'] { color: var(--leather-bright); font-weight: var(--w-head); }
+.tab[aria-current='page'], .tab[aria-expanded='true'] { color: var(--accent); font-weight: var(--w-head); }
 
-.tab[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  width: 24px;
-  height: 3px;
-  background: var(--gold);
-}
-
-/* ---------- The leaf ---------- */
+/* ---------- The page ---------- */
 
 .leaf {
-  position: relative;
   flex: 1;
-  margin: 0 calc(var(--gutter) + var(--fore)) var(--gutter) var(--gutter);
-  padding: 20px var(--pad) 24px;
-  background: var(--paper);
-  border-radius: var(--r-leaf);
-  box-shadow: var(--fore-edge), var(--leaf-shadow);
+  padding: 28px var(--inline) 32px;
 }
 
-.view { display: flex; flex-direction: column; gap: 16px; }
-
-/* Two ribbons on the day's leaf: the gold one, and the red one a little longer. */
-.ribbon {
-  position: absolute;
-  top: 0;
-  width: 12px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-}
-.ribbon-gold { right: 52px; height: 38px; background: var(--gold); }
-.ribbon-red { right: 32px; height: 50px; background: var(--red); }
+.view { display: flex; flex-direction: column; gap: 20px; }
 
 .meta { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
 .hint { margin: 0; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
-.hint.error { color: var(--red); }
-.hint.warn { color: var(--red); }
+.hint.error { color: var(--warn); }
+.hint.warn { color: var(--warn); }
 .snip { font-size: var(--t-m); line-height: 22px; color: var(--ink); }
 .snip b { font-weight: var(--w-head); }
 
 .h2 {
   margin: 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--ink);
   font-size: var(--t-m);
   line-height: 22px;
   font-weight: var(--w-head);
 }
 
 .wl {
-  color: var(--link);
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  text-decoration-color: var(--link-line);
+  text-decoration-color: var(--accent-line);
 }
 
-.out { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+.out { color: var(--ink-soft); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
-/* A leaf's head: the title over a double rule. */
-.leaf-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 3px double var(--ink);
-}
+/* A page's head: its title large, what it holds beneath. */
+.leaf-head { display: flex; flex-direction: column; gap: 2px; }
+.leaf-head h1 { margin: 0; font-size: var(--t-xl); line-height: 36px; font-weight: var(--w-head); letter-spacing: -.02em; }
 
-.leaf-head h1 { margin: 0; font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); }
-.leaf-head .page-name { font-family: var(--f-serif); font-size: var(--t-xl); line-height: 32px; font-weight: var(--w-text); }
-
+/* The day's passage as its head: the chapter large, the verses after it; pressed, it opens the passage sheet. */
 .passage-btn {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
   align-items: baseline;
-  gap: 8px;
+  gap: 0 8px;
   width: 100%;
   min-height: 44px;
-  margin: -11px 0 0;
-  padding: 11px 56px 8px 0;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 3px double var(--ink);
   border-radius: 0;
   background: none;
+  color: var(--ink);
   text-align: left;
 }
 
-.ph-title { font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); }
-.ph-verses { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.ph-title { font-size: var(--t-xl); line-height: 36px; font-weight: var(--w-head); letter-spacing: -.02em; }
+.ph-verses { font-size: var(--t-m); line-height: 22px; color: var(--ink-soft); }
 
-.choose-passage { align-self: flex-start; margin-right: 56px; }
+.choose-passage { align-self: flex-start; }
 
 /* ---------- Writing ---------- */
 
-.part { display: flex; flex-direction: column; gap: 4px; }
+.part { display: flex; flex-direction: column; gap: 6px; }
 .part-head { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 .part-label { font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); }
 .part-hint { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
 
 .field { position: relative; }
 
-.ruled {
+/* What is written: plain lines of the sans over one hairline. */
+.textbox {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -293,10 +246,9 @@ body[data-writing] .tabbar { display: none; }
   margin: 0;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
   border-radius: 0;
-  background: var(--ruling);
-  background-attachment: local;
+  background: none;
   color: var(--ink);
   font-family: var(--f-sans);
   font-size: var(--t-l);
@@ -312,78 +264,49 @@ body[data-writing] .tabbar { display: none; }
   -webkit-appearance: none;
 }
 
-.write:focus { border-bottom: 2px solid var(--ink); }
+.write:focus { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
 .write::placeholder { color: var(--ink-soft); opacity: 1; }
 .read { cursor: text; }
 
-.serif { font-family: var(--f-serif); }
+/* The passage: each verse its own paragraph in the serif, its number in 쪽빛 hanging in the margin, so the words keep
+   the column. The box holds a line while the book loads. */
+.verse-box { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.verse-text { min-height: var(--verse-line); font-family: var(--f-serif); font-size: var(--t-l); line-height: var(--verse-line); color: var(--ink); }
+.verse-text .hint { font-family: var(--f-sans); }
+.verse-run { display: flex; flex-direction: column; gap: 10px; }
+.verse { margin: 0; }
+.verse-gap { font-family: var(--f-sans); font-size: var(--t-s); color: var(--ink-soft); }
 
-/* The verse: no ruling, set in the serif, the chapter's number dropped in at its head. */
-.verse-box { display: flex; flex-direction: column; gap: 8px; }
-.verse-box .ruled { background: none; border-bottom: 0; line-height: 27px; }
-.verse-box .write:focus { border-bottom: 2px solid var(--ink); }
-
-.dropcap {
-  float: left;
-  margin: 2px 10px 0 0;
-  font-family: var(--f-figures);
-  font-size: var(--t-cap);
-  line-height: 50px;
+.verse-no {
+  display: inline-block;
+  width: 20px;
+  margin: 0 7px 0 -27px;
+  text-align: right;
+  font-family: var(--f-sans);
+  font-size: var(--t-xs);
+  line-height: 1;
   font-weight: var(--w-head);
-  color: var(--red);
+  color: var(--accent);
 }
-
-.verse-no { margin-right: 3px; font-family: var(--f-sans); font-size: var(--t-xs); color: var(--ink-soft); vertical-align: super; line-height: 0; }
 
 .verse-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 16px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: -12px;
   font-size: var(--t-s);
   line-height: 20px;
 }
 
 .verse-meta a { display: inline-flex; align-items: center; min-height: 44px; }
 
-/* ---------- Yesterday's to-do ---------- */
-
-.close-todo { display: flex; flex-direction: column; gap: 2px; }
-.prev-line { margin: 0; font-size: var(--t-m); line-height: 22px; }
-.prev-label { font-size: var(--t-s); color: var(--ink-soft); }
-.close-btns { display: flex; flex-wrap: wrap; gap: 0 20px; }
-
-.chk {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-size: var(--t-m);
-}
-
-.chk .box {
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 1px solid var(--ink-soft);
-  border-radius: var(--r-box);
-}
-
-.chk[aria-pressed='true'] { font-weight: var(--w-head); }
-.chk[aria-pressed='true'] .box { border-color: var(--ink); background: var(--ink); }
-
 /* ---------- The last seven days ---------- */
 
-.seven { margin-top: auto; padding-top: 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.wk { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.wk li { position: relative; width: 24px; padding-bottom: 7px; text-align: center; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
-.wk li.on::after { content: ''; position: absolute; left: 5px; right: 5px; bottom: 0; height: 3px; background: var(--ink); }
+.seven { margin-top: auto; padding-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wk li { position: relative; width: 24px; padding-bottom: 9px; text-align: center; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.wk li.on::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; translate: -50% 0; border-radius: var(--r-dot); background: var(--accent); }
 .wk li[aria-current] { color: var(--ink); font-weight: var(--w-head); }
 
 /* ---------- Notices ---------- */
@@ -393,9 +316,8 @@ body[data-writing] .tabbar { display: none; }
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
   border-radius: var(--r-ctl);
-  margin-right: 40px;
 }
 
 .notice p { margin: 0; font-size: var(--t-s); line-height: 20px; }
@@ -421,8 +343,8 @@ body[data-writing] .tabbar { display: none; }
   text-decoration: none;
 }
 
-.btn.primary { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.btn.line { border-color: var(--link); background: none; color: var(--link); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.btn.line { border-color: var(--accent); background: none; color: var(--accent); }
 .btn:disabled { opacity: .45; cursor: default; }
 
 .icon-btn {
@@ -494,7 +416,7 @@ body[data-writing] .tabbar { display: none; }
 .day { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
 .day b { flex: none; width: var(--t-m); font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); color: var(--ink); }
 .toc li:not(.on) .day b { font-size: var(--t-s); line-height: 20px; font-weight: var(--w-text); color: var(--ink-soft); }
-.day .now { color: var(--red); font-weight: var(--w-head); }
+.day .now { color: var(--accent); font-weight: var(--w-head); }
 .entry-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 .week-nav { display: flex; justify-content: space-between; gap: 8px; }
@@ -502,14 +424,14 @@ body[data-writing] .tabbar { display: none; }
 /* A prayer's state, three choices in a row. */
 .states { display: flex; flex-wrap: wrap; gap: 8px; }
 .state { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--paper); font-size: var(--t-m); }
-.state[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--paper); font-weight: var(--w-head); }
+.state[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: var(--w-head); }
 
 .answers li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .answer-add { display: flex; flex-direction: column; gap: 8px; }
 .answer-add textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 78px;
+  min-height: 84px;
   padding: 8px 12px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--r-ctl);
@@ -532,7 +454,9 @@ body[data-writing] .tabbar { display: none; }
   gap: 8px;
   height: var(--bar-h);
   box-sizing: border-box;
-  padding: 0 calc(var(--gutter) + var(--fore)) 0 var(--gutter);
+  padding: 0 var(--bar-inline);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
 }
 
 .tb {
@@ -541,32 +465,34 @@ body[data-writing] .tabbar { display: none; }
   gap: 6px;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--leather-ink);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--r-ctl);
   background: none;
-  color: var(--leather-bright);
+  color: var(--ink);
   font-size: var(--t-m);
 }
 
-.tb-done { height: 44px; padding: 0 12px; border: 0; background: none; color: var(--leather-bright); font-size: var(--t-m); font-weight: var(--w-head); }
+.tb-done { height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-size: var(--t-m); font-weight: var(--w-head); }
 .grow { flex: 1; }
 
+/* What lies over the page (the places to link to, a sheet) spans the column and its margins. */
 .suggest {
   position: fixed;
-  left: var(--gutter);
-  right: calc(var(--gutter) + var(--fore));
+  left: 0;
+  right: 0;
   bottom: calc(var(--kb, 0px) + var(--bar-h));
   z-index: 4;
+  max-width: calc(var(--measure) + 2 * var(--edge));
   max-height: 40dvh;
   overflow-y: auto;
+  margin: 0 auto;
   padding: 4px 0 6px;
   background: var(--paper);
-  border-top: 1px solid var(--rule);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--sheet-shadow);
 }
 
-.suggest-head { margin: 0; padding: 8px 20px 4px; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.suggest-head { margin: 0; padding: 8px var(--edge) 4px; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
 .suggest-list { margin: 0; padding: 0; list-style: none; }
 
 .opt {
@@ -575,26 +501,25 @@ body[data-writing] .tabbar { display: none; }
   gap: 12px;
   min-height: 48px;
   box-sizing: border-box;
-  padding: 6px 20px 6px 17px;
+  padding: 6px var(--edge) 6px calc(var(--edge) - 3px);
   border-left: 3px solid transparent;
   cursor: pointer;
 }
 
-.opt[aria-selected='true'] { border-left-color: var(--gold); }
+.opt[aria-selected='true'] { border-left-color: var(--accent); }
 .opt-kind { flex: none; width: 44px; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
 .opt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .opt-name { font-size: var(--t-l); line-height: 24px; }
 .opt-note { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
-.opt-new, .opt-new .opt-kind { color: var(--link); }
+.opt-new, .opt-new .opt-kind { color: var(--accent); }
 
 /* ---------- Sheets ---------- */
 
-/* A sheet rises over the leaf at the leaf's width, so its words keep the leaf's column. */
 dialog.sheet {
   position: fixed;
-  inset: auto calc(var(--gutter) + var(--fore)) 0 var(--gutter);
+  inset: auto 0 0;
   width: auto;
-  max-width: 560px;
+  max-width: calc(var(--measure) + 2 * var(--edge));
   max-height: 88dvh;
   box-sizing: border-box;
   margin: 0 auto;
@@ -602,6 +527,7 @@ dialog.sheet {
   border: 0;
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--paper);
+  box-shadow: var(--sheet-shadow);
   color: var(--ink);
   outline: none;
 }
@@ -614,13 +540,14 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 4px 4px 20px;
+  padding: 4px 8px 4px var(--edge);
   border-bottom: 1px solid var(--rule);
 }
 
 .sheet-head h2 { margin: 0; font-size: var(--t-l); line-height: 24px; font-weight: var(--w-head); }
-.sheet-body { overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+.sheet-body { overflow-y: auto; padding: 18px var(--edge); display: flex; flex-direction: column; gap: 18px; }
 .sheet-body p { margin: 0; }
+.credits { padding: 0; list-style: none; }
 
 .sheet-foot {
   display: flex;
@@ -628,7 +555,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
 }
 
@@ -659,7 +586,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   line-height: 20px;
 }
 
-.pick[aria-pressed='true'], .pick[aria-checked='true'] { border-color: var(--ink); background: var(--ink); color: var(--paper); font-weight: var(--w-head); }
+.pick[aria-pressed='true'], .pick[aria-checked='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: var(--w-head); }
 
 .back-step { align-self: flex-start; }
 .verses, .versions { display: flex; flex-direction: column; gap: 8px; }
@@ -703,12 +630,13 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   translate: -50% 0;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--accent);
   border-radius: var(--r-ctl);
-  color: var(--leather-bright);
+  background: var(--paper);
+  color: var(--accent);
   font-size: var(--t-m);
 }
 
 @media (prefers-contrast: more) {
-  :root { --ink-soft: #1e2329; --leather-ink: #ffffff; --rule: #868e96; }
+  :root { --ink-soft: #1b1c1f; --rule: #8a8e95; }
 }

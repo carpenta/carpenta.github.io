@@ -1,6 +1,6 @@
 Noto Serif KR: Copyright 2017-2024 Adobe (http://www.adobe.com/).
-Quiet Note ships two subsets of it, cut with fontTools pyftsubset: Regular (2,780 Hangul syllables, the same set as
-the Pretendard subset, plus U+C044, and Latin and punctuation) and SemiBold (the digits 0-9 only).
+Quiet Note ships one subset of it, cut with fontTools pyftsubset: Regular (2,780 Hangul syllables, the same set as
+the Pretendard subset, plus U+C044, and Latin and punctuation).
 The license text below is the one in https://github.com/notofonts/noto-cjk/blob/main/Serif/LICENSE.
 
 This Font Software is licensed under the SIL Open Font License,

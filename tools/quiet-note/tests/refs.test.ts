@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOK_WORDS, BOOKS, bookByCode, bookByName, chapterWord, versionName } from '../src/books';
+import { BOOK_WORDS, BOOKS, bookByCode, bookByName, chapterWord } from '../src/books';
 import { addDays, dayTitle, daysBetween, rangeLabel, sevenDays, shortDate, validDate, weekday } from '../src/dates';
 import { chapterKey, chapterTitle, findRefs, parseRef, passageTitle, readUrl, refLabel, verseLabel } from '../src/refs';
 
@@ -34,11 +34,9 @@ describe('the books', () => {
     expect(BOOK_WORDS.indexOf('요일')).toBeLessThan(BOOK_WORDS.indexOf('요'));
   });
 
-  it('counts 시편 in 편 and the rest in 장, and names the versions', () => {
+  it('counts 시편 in 편 and the rest in 장', () => {
     expect(chapterWord(bookByCode('psa')!)).toBe('편');
     expect(chapterWord(bookByCode('rom')!)).toBe('장');
-    expect(versionName('GAE')).toBe('개역개정');
-    expect(versionName('COGNEW')).toBe('공동번역 개정판');
   });
 });
 
@@ -87,9 +85,9 @@ describe('a reference', () => {
     expect(chapterKey(ref)).toBe(chapterKey(parseRef('롬 5:1')!));
   });
 
-  it('opens the society\'s reading page at the passage, in the version chosen', () => {
-    expect(readUrl(parseRef('요 3:16')!, 'GAE')).toBe('https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=jhn&chap=3&sec=16');
-    expect(readUrl(parseRef('욘 2')!, 'SAENEW')).toBe('https://www.bskorea.or.kr/bible/korbibReadpage.php?version=SAENEW&book=jnh&chap=2&sec=1');
+  it('opens the society\'s reading page at the passage, in 개역개정 whatever text the leaf shows', () => {
+    expect(readUrl(parseRef('요 3:16')!)).toBe('https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=jhn&chap=3&sec=16');
+    expect(readUrl(parseRef('욘 2')!)).toBe('https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=jnh&chap=2&sec=1');
   });
 });
 

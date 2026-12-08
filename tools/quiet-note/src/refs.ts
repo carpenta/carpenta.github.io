@@ -1,6 +1,6 @@
 // Bible references: read from what the reader types (롬 5:8, 로마서 5장 8절, 시편 23편), written back short (롬 5:8) or as
 // a chapter's title (로마서 5장), and opened on the Korean Bible Society's reading page, outside the app.
-import { BOOK_WORDS, bookByCode, bookByName, chapterWord, type Book, type VersionCode } from './books';
+import { BOOK_WORDS, bookByCode, bookByName, chapterWord, type Book } from './books';
 
 export interface Ref {
   /** The society's book code. */
@@ -81,7 +81,7 @@ export const passageTitle = (ref: Ref): string => [chapterTitle(ref), verseLabel
 /** The chapter a reference is in, as one key for every verse of it. */
 export const chapterKey = (ref: Ref): string => `${ref.book} ${ref.chapter}`;
 
-/** The society's reading page at the passage, in the version chosen (opened outside the app). */
-export function readUrl(ref: Ref, version: VersionCode): string {
-  return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=${version}&book=${ref.book}&chap=${ref.chapter}&sec=${ref.from ?? 1}`;
+/** The society's reading page at the passage in 개역개정, the version most churches read (opened outside the app). */
+export function readUrl(ref: Ref): string {
+  return `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${ref.book}&chap=${ref.chapter}&sec=${ref.from ?? 1}`;
 }

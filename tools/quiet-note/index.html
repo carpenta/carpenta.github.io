@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="아침 묵상(큐티)을 쓰는 노트. 본문과 붙잡은 구절, 보인 것 · 오늘 할 일 · 기도를 적고, 옵시디언처럼 [[링크]]로 글과 주제와 기도를 잇는다. 기록은 이 기기에만 남고, 옵시디언 보관함으로 내보낼 수 있다." />
+    <meta name="description" content="아침 묵상(큐티)을 쓰는 노트. 고른 본문의 구절을 개역한글 · BSB · KJV로 보며 묵상과 기도를 적고, 옵시디언처럼 [[링크]]로 글과 주제와 기도를 잇는다. 기록은 이 기기에만 남고, 옵시디언 보관함으로 내보낼 수 있다." />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#2b2421" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="only light" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -13,14 +13,14 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="묵상 노트" />
     <meta name="format-detection" content="telephone=no" />
     <title>Quiet Note — 묵상 노트</title>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <!-- A Bible in a leather cover: the cover is the page's ground, the note a white leaf on it with a gilt edge. -->
+    <!-- A plain white page: the bars, the day's note and the sheets on one column, one colour (쪽빛) for what is pressed. -->
     <div class="app" id="app">
       <header class="top" id="top">
         <button class="top-back" id="back-btn" type="button" hidden><svg data-icon="back" data-size="ctl"></svg><span class="sr">돌아가기</span></button>
@@ -138,7 +138,8 @@
       <div class="sheet-body">
         <p><b>묵상 노트</b> Quiet Note <span id="version"></span></p>
         <p class="hint">글은 이 브라우저의 저장소에만 있어요. 서버도 계정도 분석 도구도 없고, 기기를 떠나는 것은 백업 파일과 옵시디언 내보내기를 직접 저장할 때뿐이에요.</p>
-        <p class="hint">성경 본문은 앱에 담지 않아요. 개역개정 · 새번역 등은 대한성서공회의 저작물이라, 본문은 공회 성경읽기에서 열고 붙잡은 구절만 직접 옮겨 적어요.</p>
+        <p class="hint">성경 본문은 누구나 쓸 수 있는 번역만 담아, 글자 하나 고치지 않고 그대로 보여 줘요. 개역개정 · 새번역은 대한성서공회의 저작물이라 담지 않고, 공회 성경읽기로 이어 드려요.</p>
+        <ul class="hint credits" id="text-credits"></ul>
         <p class="hint">글꼴: Pretendard, Noto Serif KR (SIL Open Font License 1.1). <a class="wl" href="./assets/Pretendard-LICENSE.txt">Pretendard 라이선스</a> · <a class="wl" href="./assets/NotoSerifKR-LICENSE.txt">Noto Serif KR 라이선스</a></p>
       </div>
     </dialog>

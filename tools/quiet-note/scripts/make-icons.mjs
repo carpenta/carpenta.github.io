@@ -5,7 +5,7 @@
 //   apple-touch-icon.png (180): the master as drawn, opaque. iOS rounds the corners itself.
 //   icon-192.png, icon-512.png: purpose "any", the corners cut round, for installs that show it as it is.
 //   icon-maskable-192.png, icon-maskable-512.png: purpose "maskable", full bleed, the mark moved into the safe zone.
-// Each PNG is drawn at four times its size and scaled down in steps, so the ruled lines and the ribbons resample
+// Each PNG is drawn at four times its size and scaled down in steps, so the lines and the dots resample
 // smoothly. Before writing it checks that the mark's solid pixels stay inside the maskable safe zone (a centred circle
 // with a radius of 40%) and stops if not. The output is committed in public/; rerun when the master changes.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
