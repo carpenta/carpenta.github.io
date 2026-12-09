@@ -1171,7 +1171,7 @@ button.mi:active { background: var(--fill-2); }
 .ct-col, .sum-actions > *, .round-actions > * {
   transition-property: background-color, color; transition-duration: .12s; transition-timing-function: ease-out;
 }
-.btn:active, .sum-close:active, .menu-close:active, .check-actions button:active, .nine-pick button:active, .pk-len button:active, .sc-switch button:active,
+.btn:active, .sum-close:active, .menu-close:active, .check-actions button:active, .nine-pick button:active, .pk-len button:active,
 button.ct-col:active, .sum-actions > :active, .round-actions > :active { background-color: var(--fill-2); color: var(--ink); }
 .btn.primary:active, .sh-go:active, .check-actions .primary:active, .sum-actions .primary:active:not(:disabled) { background-color: var(--action-press); }
 .edit:not(.on):active { background-color: var(--fill); }
@@ -1785,7 +1785,7 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 .sheet .modes { display: grid; grid-template-columns: repeat(3, 1fr); width: auto; margin: -4px calc(-1 * var(--card-pad)) 6px; background: none; border-radius: 0; }
 .sheet .mode { min-width: 0; height: 44px; padding: 0; border-radius: 0; background: none; color: var(--on-glass-soft); font-size: var(--t-m); }
 .sheet .mode[aria-pressed='true'] { background: none; color: var(--on-glass); }
-.sheet .mode[aria-pressed='true']::before { content: ''; position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: 22px; height: 2px; border-radius: var(--r-ctl); background: var(--lime); }
+.sheet .mode[aria-pressed='true']::before, .sc-switch button[aria-checked='true']::before { content: ''; position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: 22px; height: 2px; border-radius: var(--r-ctl); background: var(--lime); }
 /* v51 (the user's call): the tabs as wide as their words at the row's left, the first word on the card's content edge,
    and 되돌리기 for the last change at the right end, on the content edge too, until the next input or hole move. The tabs
    keep their places whether it shows or not. The button is the row's height and 44px wide at least, pressed over 48px
@@ -1940,8 +1940,7 @@ dialog::backdrop { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px
 /* 스코어카드 | 분석 as the card's tabs read: the chosen one white with a glowing lime underline. */
 .sc-switch { background: none; border-radius: 0; }
 body .sc-switch button, body .sc-switch button[aria-checked='true'] { background: none; box-shadow: none; color: var(--on-glass-soft); }
-body .sc-switch button[aria-checked='true'] { color: var(--on-glass); }
-.sc-switch button[aria-checked='true']::before { content: ''; position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: 22px; height: 2px; border-radius: var(--r-ctl); background: var(--lime); }
+body .sc-switch button[aria-checked='true'] { color: var(--on-glass); }   /* its underline: 기록's tabs' rule (v57) */
 /* 파 수정: a quiet glass button; while editing, the chosen glass with the lime edge (as every chosen control). */
 .edit { height: 40px; background: rgb(255 255 255 / .1); box-shadow: none; color: var(--on-glass); }
 /* The table: room to read, faint separators instead of a grid, the current hole in lime type. */
@@ -2498,7 +2497,7 @@ body.contrast { --key-grain: none; --window: rgb(4 12 8); }
 /* ---------- keys (but on the sand card of records gone, v52's paper: its buttons keep their sand ink and lines) ---------- */
 html body :is(.btn, .hole-nav .round, .lbl-in, .tchip, .dir, .np-row button, .sp-close, .sp-shots button, .sp-chip,
   .step-sm, .menu-close, .sum-close, .vc-close, .check-actions button, .edit, .fin-pill, .head-btn, .u-pill, .picker .chip,
-  .pk-len button, .nine-pick button, .sc-switch button):not(.pk-missing *),
+  .pk-len button, .nine-pick button):not(.pk-missing *),
 html body .hole-nav .round:disabled, html body .sc-top .edit:not(.on) {
   background: var(--key-grain), var(--key); box-shadow: var(--key-edge), var(--key-seat); border-radius: var(--r-key);
   outline: none; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -2512,7 +2511,7 @@ html body :is(.btn.primary, .sum-actions .primary, .check-actions .primary, .sh-
   .tchip[aria-pressed='true'], .dir[aria-pressed='true'], .club-lbl[aria-expanded='true'] .lbl-in, .edit.on,
   .pk-len button[aria-pressed='true'], .nine-pick button[aria-checked='true'], .np-row button[aria-pressed='true'],
   .sp-shots button[aria-pressed='true'], .sp-chip[aria-pressed='true'], .hole-nav .round.finish,
-  .picker .chip[aria-pressed='true'], .sc-switch button[aria-checked='true']):not(.pk-missing *) {
+  .picker .chip[aria-pressed='true']):not(.pk-missing *) {
   background: var(--key-grain), var(--key-on); color: var(--on-glass); box-shadow: var(--key-edge-on), var(--key-seat);
   border-radius: var(--r-key); outline: none;
 }
@@ -2528,7 +2527,7 @@ html body .sp-chip.ob:not([aria-pressed='true']) { box-shadow: var(--key-edge-ob
    control still answers a press with its colour (v23); a chosen one darkens within its own lighter face. */
 html body :is(.btn, .hole-nav .round, .tchip, .dir, .np-row button, .sp-close, .sp-shots button, .sp-chip, .step-sm,
   .menu-close, .sum-close, .vc-close, .check-actions button, .edit, .head-btn, .picker .chip, .pk-len button,
-  .nine-pick button, .sc-switch button):active:not(:disabled):not(.pk-missing *),
+  .nine-pick button):active:not(:disabled):not(.pk-missing *),
 html body :is(.club-lbl:active .lbl-in, .fin-go:active .fin-pill, .undo-go:active .u-pill),
 html body #hole-info :is(.meta, .info-chip):active {
   background: var(--key-grain), var(--key-down); box-shadow: var(--key-pressed); translate: 0 1px;
@@ -2537,15 +2536,17 @@ html body :is(.btn.primary, .sum-actions .primary, .check-actions .primary, .sh-
   .tchip[aria-pressed='true'], .dir[aria-pressed='true'], .club-lbl[aria-expanded='true'] .lbl-in, .edit.on,
   .pk-len button[aria-pressed='true'], .nine-pick button[aria-checked='true'], .np-row button[aria-pressed='true'],
   .sp-shots button[aria-pressed='true'], .sp-chip[aria-pressed='true'], .hole-nav .round.finish,
-  .picker .chip[aria-pressed='true'], .sc-switch button[aria-checked='true']):active:not(:disabled):not(.pk-missing *) {
+  .picker .chip[aria-pressed='true']):active:not(:disabled):not(.pk-missing *) {
   background: var(--key-grain), var(--key-on-down);
 }
-/* The segmented choices as keys side by side, the gap between them their seats' room. */
-.pk-len, .sc-row .sc-switch { gap: 6px; padding: 0; background: none; box-shadow: none; }
-.sc-row .sc-switch button { height: 40px; }   /* v52's --tab-pad kept, so the first word stays on the content edge */
-.sc-row .sc-switch button::after { inset: -4px 0; }   /* a 48px touch area, as before */
-.sc-switch button[aria-checked='true']::before { content: none; }
+/* The segmented choices as keys side by side, the gap between them their seats' room. v57 (the user's pick of B): what
+   changes the view is a tab and what picks a value or does a thing a key, so 스코어카드 | 분석 is the card's underline
+   tabs again (v39–v55, 44px, the mark 기록's own rule) and 라운드 마치기 the one key in its row. */
+.pk-len { gap: 6px; padding: 0; background: none; box-shadow: none; }
 .fin-pill { height: 40px; color: var(--on-glass); }
+/* A pressed tab does not sink as a key does; its words come up white, on 기록's card as on the scorecard's (v23: every
+   control answers a press). */
+.sheet .mode:active, .sc-switch button:active { color: var(--on-glass); }
 
 /* ---------- display windows ---------- */
 .nav-pill, .badge, .badge[data-tone] { background: var(--window); box-shadow: var(--window-shade); border-radius: var(--r-tile); }

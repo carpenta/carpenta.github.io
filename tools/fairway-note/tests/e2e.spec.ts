@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v56');
+  await expect(page.locator('#menu-version')).toHaveText('v57');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v56');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v57');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -7235,7 +7235,7 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [375, 553]] a
         // The rule of 기록's card row (v51): the first word and the pill on the panel's content edges, one midline.
         await expectTabRow(page, { tabs: '#sc-switch [role="radio"]', first: '#sc-pick-card', action: '#finish-top', edge: await contentOf(page, panel) }, where);
         expect(pill.x, `${where}: clear of 분석`).toBeGreaterThanOrEqual(endOf(tabs[1]) - 0.5);
-        // A 32px pill in v52; since v56 (the user's pick of 시안 C) a key as tall as the switch's keys beside it.
+        // A 32px pill in v52; since v56 (the user's pick of 시안 C) a 40px key, as tall as 파 수정 (v57: beside tabs now).
         expect(pill.height, `${where}: a 40px key`).toBe(40);
         const area = await pressArea(page, '#finish-top');
         expect(area.width, `${where}: wide enough to press`).toBeGreaterThanOrEqual(44);
@@ -7707,7 +7707,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v56');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v57');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -8054,7 +8054,7 @@ for (const [width, height] of [[390, 844], [375, 553]] as const) {
 // paper: its chosen ones white with ink letters and a turf edge, and on its dark rough the region chip inverts (v30).
 // v56 (the user's pick of 시안 C): a chosen control is a key now, the lighter one with the same lime edge; a chosen list
 // row (the picker's course) stays light glass with it; the card's tabs and the island keep their lime mark, and
-// 스코어카드 | 분석 became two keys.
+// 스코어카드 | 분석 became two keys. v57 (the user's pick of B): it changes the view, so it is the card's underline tabs again.
 test('marks whatever is chosen one way: a lighter key with a lime edge (v56), a list row light glass with it, tabs by a lime underline; the picker the same', async ({ page }) => {
   const chosen: string[] = [];
   const look = async (selector: string) => {
@@ -8114,7 +8114,7 @@ test('marks whatever is chosen one way: a lighter key with a lime edge (v56), a 
   await control(".sp-chip[aria-pressed='true']");
   await page.keyboard.press('Escape');
   await showCard(page);
-  await control("#sc-pick-card[aria-checked='true']");
+  await tabMark("#sc-pick-card[aria-checked='true']", '::before');
   expect(chosen.filter((line) => !line.endsWith(': ok'))).toEqual([]);
   // The island's chosen tab is white, its icon and name.
   expect(await page.locator('#tab-card').evaluate((el) => getComputedStyle(el).color)).toBe(onGlass);
@@ -12262,10 +12262,13 @@ test.describe('v56: Dieter Rams’s details', () => {
     for (const selector of ['#prev-hole', '#next-hole', '#hole-info .meta', '#info-btn', '#lbl-driver .lbl-in', '#undo .u-pill']) {
       expect(await face(page, selector), selector).toEqual({ bg: KEY, grain: expect.stringContaining('repeating-linear-gradient'), ring: KEY_RING, radius: '6px' });
     }
-    // 스코어카드: 파 수정, 분석 and 라운드 마치기 keys, the chosen 스코어카드 the lighter one.
+    // 스코어카드: 파 수정 and 라운드 마치기 keys. 스코어카드 | 분석 changes the view, so since v57 (the user's pick of B) its
+    // two are the card's underline tabs: no face, no grain, no edge (the v57 test reads their mark).
     await showCard(page);
-    for (const selector of ['#edit-par', '#sc-pick-analysis', '#finish-top .fin-pill']) expect((await face(page, selector)).bg, selector).toBe(KEY);
-    expect((await face(page, '#sc-pick-card')).ring).toBe(KEY_ON_RING);
+    for (const selector of ['#edit-par', '#finish-top .fin-pill']) expect((await face(page, selector)).bg, selector).toBe(KEY);
+    for (const selector of ['#sc-pick-card', '#sc-pick-analysis']) {
+      expect(await face(page, selector), selector).toEqual({ bg: 'rgba(0, 0, 0, 0)', grain: 'none', ring: 'none', radius: expect.any(String) });
+    }
   });
 
   test('the hole switcher, the score badge, the figures and the search field are windows; PAR and HCP in spaced capitals; the counters grained and grooved (v56)', async ({ page }) => {
@@ -12392,5 +12395,94 @@ test.describe('v56: Dieter Rams’s details', () => {
     await open(page);
     expect((await face(page, '#next-hole')).grain).not.toContain('gradient');
     expect((await face(page, '#entry .nav-pill')).bg).toBe('rgb(4, 12, 8)');
+  });
+});
+
+/* ---------- v57: one language for changing the view (the user's pick of B) ---------- */
+// What changes the view is a tab (기본·상세·음성, 스코어카드 | 분석, the island); what picks a value or does a thing is a key.
+// 스코어카드 | 분석 wears 기록's underline again, and 라운드 마치기 is the one key in its row.
+test.describe('v57: the scorecard switch as the card’s tabs', () => {
+  /** A tab's look and its mark, as the browser computes them. */
+  const markOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    const b = getComputedStyle(el, '::before');
+    return {
+      shown: b.content !== 'none' && b.content !== 'normal' && b.display !== 'none',
+      width: b.width, height: b.height, bottom: b.bottom, fill: b.backgroundColor, ink: s.color,
+    };
+  });
+  /** The middle of a control's words and of the control, to see the underline (centred on the control) sits under them. */
+  const wordAndBox = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const w = range.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { word: w.left + w.width / 2, box: r.left + r.width / 2, height: r.height };
+  });
+
+  for (const [width, height] of [[360, 740], [375, 667], [390, 844]] as const) {
+    for (const big of [false, true]) {
+      test(`스코어카드 | 분석 wears 기록's underline on a ${width}×${height} phone${big ? ' in 큰 글씨' : ''}, 라운드 마치기 the one key in its row (v57)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        if (big) await bigText(page);
+        await settled(page);
+        const record = await markOf(page, ".sheet .mode[aria-pressed='true']");
+        expect(record.shown, '기록’s chosen tab marked').toBe(true);
+        await showCard(page);
+        await settled(page);
+        for (const [chosen, other] of [['#sc-pick-card', '#sc-pick-analysis'], ['#sc-pick-analysis', '#sc-pick-card']] as const) {
+          if (chosen === '#sc-pick-analysis') {
+            await page.locator(chosen).click();
+            await settled(page);
+          }
+          // The chosen one: the same mark as 기록's chosen tab, white words; the other soft words and no mark.
+          expect(await markOf(page, chosen), chosen).toEqual(record);
+          const rest = await markOf(page, other);
+          expect(rest.shown, `${other}: no mark`).toBe(false);
+          expect(rest.ink, `${other}: soft words`).toBe('rgba(244, 247, 240, 0.66)');
+          // No face, no grain, no edge: tabs, not keys.
+          for (const selector of [chosen, other]) {
+            const look = await page.locator(selector).evaluate((el) => {
+              const s = getComputedStyle(el);
+              return [s.backgroundColor, s.backgroundImage, s.boxShadow];
+            });
+            expect(look, selector).toEqual(['rgba(0, 0, 0, 0)', 'none', 'none']);
+          }
+          // The underline under the words: their middle and the tab's within 1px; the tab 44px tall, as before v56.
+          const at = await wordAndBox(page, chosen);
+          within1px(at.word, at.box, `${chosen}: the underline under its words`);
+          expect(at.height, `${chosen}: a 44px tab`).toBe(44);
+        }
+        // 라운드 마치기 stays a key, the row's one.
+        const pill = await page.locator('#finish-top .fin-pill').evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).boxShadow]);
+        expect(pill).toEqual([KEY, KEY_RING]);
+        expect(await page.locator('#card-view').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      });
+    }
+  }
+
+  // v23: every control answers a press. A key sinks 1px and darkens; a tab, on the scorecard as on 기록's card, does not
+  // sink or fill: its soft words come up white while it is held.
+  test('a pressed tab does not sink as a key does; its words come up white, on both cards (v57)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await settled(page);
+    const held = async (selector: string) => {
+      const tab = page.locator(selector);
+      const box = (await tab.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await settled(page);   // the scorecard's tabs ease their colour in over .12s (v23)
+      const s = await tab.evaluate((el) => [getComputedStyle(el).translate, getComputedStyle(el).backgroundColor, getComputedStyle(el).boxShadow, getComputedStyle(el).color]);
+      await page.mouse.up();
+      await settled(page);
+      return s;
+    };
+    expect(await held('.sheet .mode[data-mode="detail"]'), '상세').toEqual(['none', 'rgba(0, 0, 0, 0)', 'none', 'rgb(244, 247, 240)']);
+    await showCard(page);
+    await settled(page);
+    expect(await held('#sc-pick-analysis'), '분석').toEqual(['none', 'rgba(0, 0, 0, 0)', 'none', 'rgb(244, 247, 240)']);
+    await expect(page.locator('#sc-pick-analysis')).toHaveAttribute('aria-checked', 'true');
   });
 });
