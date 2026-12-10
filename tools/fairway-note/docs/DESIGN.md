@@ -229,6 +229,7 @@ Every icon is the app's own drawing (the user's pick of three concepts, B+). Tab
   - What is chosen, and the main action, is a step lighter (`--key-on`) with v39's lime edge (`--key-edge-on`).
   - A plain key's label is the key's one ink (`--on-glass`). The lime marks only what is chosen and the main action. A deleting key's words are v39's light red on the glass (`--key-fault`), 4.5:1 or more, pressed too.
   - Not keys: list rows, table cells, the summary's round buttons, the penalties' drawings, the card's tabs and the switches.
+  - v57 (the user's pick): what changes the view is a tab, and what picks a value or does a thing is a key. 기본 · 상세 · 음성, 스코어카드 | 분석 and the island's tabs are words with one lime underline or dot, the same rule on both cards. 스코어카드 | 분석 was two keys in v56 and is the card's underline tabs again, so 라운드 마치기 is the one key in its row. A pressed tab does not sink or fill; its soft words come up white while it is held.
 - Windows. The hole switcher, the score badge, 스코어카드's figures and the first screen's search field are set into the glass:
   - darker (`--window`), with the shade inside and a 1px rim with a lit lower edge (`--window-shade`)
   - 8px corners (`--r-tile`)

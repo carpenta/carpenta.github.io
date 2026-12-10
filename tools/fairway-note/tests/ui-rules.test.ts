@@ -280,17 +280,32 @@ describe('one design system (v30)', () => {
     expect(keys?.body).toMatch(/box-shadow: var\(--key-edge\), var\(--key-seat\); border-radius: var\(--r-key\)/);
     expect(chosen?.body).toMatch(/box-shadow: var\(--key-edge-on\), var\(--key-seat\)/);
     for (const part of ['.btn', '.hole-nav .round', '.lbl-in', '.tchip', '.dir', '.np-row button', '.sp-chip', '.step-sm', '.menu-close',
-      '.check-actions button', '.edit', '.fin-pill', '.head-btn', '.picker .chip', '.pk-len button', '.nine-pick button', '.sc-switch button']) {
+      '.check-actions button', '.edit', '.fin-pill', '.head-btn', '.picker .chip', '.pk-len button', '.nine-pick button']) {
       expect(keys!.selector, part).toContain(part);
     }
     for (const part of ['.btn.primary', '.sum-actions .primary', '.check-actions .primary', '.sh-go', '.vc-go', '.next', '.hole-nav .round.finish',
-      ".picker .chip[aria-pressed='true']", ".pk-len button[aria-pressed='true']", ".nine-pick button[aria-checked='true']", ".sc-switch button[aria-checked='true']"]) {
+      ".picker .chip[aria-pressed='true']", ".pk-len button[aria-pressed='true']", ".nine-pick button[aria-checked='true']"]) {
       expect(chosen!.selector, part).toContain(part);
     }
     // Pressed: the seat closes over it and it sinks 1px; a disabled key does not move.
     const pressed = rules(css).find(({ body }) => /translate: 0 1px/.test(body));
     expect(pressed?.body).toMatch(/box-shadow: var\(--key-pressed\)/);
     expect(pressed?.selector).toContain(':active:not(:disabled)');
+  });
+
+  // v57 (the user's pick of B): what changes the view is a tab, what picks a value or does a thing is a key. 스코어카드 |
+  // 분석 changes the card's view as 기본·상세·음성 and the island do, so it leaves the keys for the card's underline tabs;
+  // 라운드 마치기 beside it stays a key.
+  it('draws 스코어카드 | 분석 as the card’s underline tabs, not keys, and keeps 라운드 마치기 a key (v57)', () => {
+    const keyed = rules(css).filter(({ body }) => /var\(--key-grain\)|var\(--key-pressed\)|translate: 0 1px/.test(body));
+    expect(keyed.length).toBeGreaterThan(0);
+    for (const { selector } of keyed) expect(selector, 'a key rule').not.toContain('.sc-switch');
+    expect(keyed.some(({ selector }) => selector.includes('.fin-pill')), '라운드 마치기 a key').toBe(true);
+    // One underline for every tab on a card: the switch's chosen mark is 기록's, the same rule.
+    const mark = rules(css).find(({ selector }) => selector.includes(".sc-switch button[aria-checked='true']::before"));
+    expect(mark?.selector).toContain(".sheet .mode[aria-pressed='true']::before");
+    expect(mark?.body).toMatch(/width: 22px; height: 2px;/);
+    expect(mark?.body).toMatch(/background: var\(--lime\)/);
   });
 
   // v51 (the user's call): the menu's top stands nearer the screen's so the whole of it fits a 390×844 phone; its foot
