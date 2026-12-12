@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v57');
+  await expect(page.locator('#menu-version')).toHaveText('v58');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v57');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v58');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -7707,7 +7707,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v57');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v58');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -11051,8 +11051,8 @@ test('넣기 takes a round hole by hole from hole 1: strokes then putts, 36 taps
   }
   expect(taps).toBeLessThanOrEqual(36);
   await expect(page.locator('#qe-progress .sr-only')).toHaveText('18홀 중 18홀 넣음');
-  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 2');
-  await expect(qeCell(page, 18).locator('.qe-p')).toHaveText('퍼트 –');
+  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('2');
+  await expect(qeCell(page, 18).locator('.qe-p')).toHaveText('–');
   await expect(qeCell(page, 4)).toHaveAttribute('aria-label', /^4번 홀 파 \d, \d+타, 퍼트 1$/);
   await expect(page.locator('#qe-total')).toHaveText('86타 (+14)');
   await page.locator('#qe-save').click();
@@ -11091,7 +11091,7 @@ test('a hole\'s putts in 넣기 are fewer than its strokes, an ace takes none, a
   for (const n of ['1', '2']) await expect(qeChip(page, n)).toBeEnabled();
   for (const n of ['3', '4', '5']) await expect(qeChip(page, n)).toBeDisabled();
   await qeChip(page, '2').click();
-  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 2');
+  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('2');
   await expect(qeCell(page, 2)).toHaveAttribute('aria-pressed', 'true');
   // 퍼트 is off on a hole without strokes yet.
   await expect(page.locator('#qe-to-putts')).toBeDisabled();
@@ -11109,7 +11109,7 @@ test('a hole\'s putts in 넣기 are fewer than its strokes, an ace takes none, a
   await expect(page.locator('#quick .qe-putts')).toBeVisible();
   await expect(qeChip(page, '2')).toHaveAttribute('aria-pressed', 'true');
   await qeChip(page, '1').click();
-  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 1');
+  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('1');
   // Down to as many strokes as its putts, a hole's putts are asked again: hole 1 in 3 with 2 putts, then in 2.
   await qeCell(page, 1).click();
   await page.locator('#qe-to-putts').click();
@@ -11991,21 +11991,21 @@ test('an entered round with putts shows them in its window, opens in 넣기 with
 
   await past.locator('#past-scorecard button[data-hole="0"]').click();
   await expect(page.locator('#quick')).toBeVisible();
-  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 2');
-  await expect(qeCell(page, 10).locator('.qe-p')).toHaveText('퍼트 –');
+  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('2');
+  await expect(qeCell(page, 10).locator('.qe-p')).toHaveText('–');
   await expect(qeProgress(page)).toHaveText('18/18');
   // 퍼트 on hole 1: its putts alone, the two given marked; one putt instead.
   await page.locator('#qe-to-putts').click();
   await expect(qeChip(page, '2')).toHaveAttribute('aria-pressed', 'true');
   await qeChip(page, '1').click();
-  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 1');
+  await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('1');
   await expect(qeCell(page, 1).locator('b')).toHaveText(String(PARS_72[0]));
   // Hole 10's putts, none entered so far.
   await qeCell(page, 10).click();
   await page.locator('#qe-to-putts').click();
   await expect(qeChip(page, '모름')).toHaveAttribute('aria-pressed', 'true');
   await qeChip(page, '2').click();
-  await expect(qeCell(page, 10).locator('.qe-p')).toHaveText('퍼트 2');
+  await expect(qeCell(page, 10).locator('.qe-p')).toHaveText('2');
   await page.locator('#qe-save').click();
   await expect(page.locator('#quick')).toBeHidden();
   await expect(page.locator('#past-status')).toHaveText('넣은 기록을 고쳤어요.');
@@ -12033,10 +12033,10 @@ for (const [width, height, zoom] of [[360, 640, 1], [320, 568, 1], [277, 569, 1.
         await expect(page.locator('#picker')).toBeHidden();
         await openQuickEntry(page);
         const box = (sel: string) => page.locator(sel).evaluate((el) => (({ left, top, right, bottom, width, height }) => ({ left, top, right, bottom, width, height }))(el.getBoundingClientRect()));
-        // Hole 1 with its putts, so a cell shows "퍼트 2"; then hole 2 in 5 strokes, its putts next.
+        // Hole 1 with its putts, so a cell shows its 2; then hole 2 in 5 strokes, its putts next.
         await qeChip(page, '+1').click();
         await qeChip(page, '2').click();
-        await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('퍼트 2');
+        await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('2');
         const strokesChips = await box('#quick .qe-chips:not(.qe-putts)');
         await qeChip(page, '+1').click();
         await expect(page.locator('#quick .qe-putts')).toBeVisible();
@@ -12484,5 +12484,172 @@ test.describe('v57: the scorecard switch as the card’s tabs', () => {
     await settled(page);
     expect(await held('#sc-pick-analysis'), '분석').toEqual(['none', 'rgba(0, 0, 0, 0)', 'none', 'rgb(244, 247, 240)']);
     await expect(page.locator('#sc-pick-analysis')).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+/* ---------- v58: 넣기's cells as a paper scorecard's, the front nine and the back nine a line each (the user's pick of A) ---------- */
+test.describe('v58: 넣기’s cells as the front nine and the back nine', () => {
+  type Edge = { left: number; right: number; top: number; bottom: number };
+  /** Each nine's head (its words and its sum) and its cells, as drawn. */
+  const ninesOf = (page: Page) => page.locator('#quick .qe-nine').evaluateAll((list) => {
+    const edge = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    const words = (el: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return edge(range.getBoundingClientRect());
+    };
+    return list.map((nine) => ({
+      name: words(nine.querySelector('.qe-nine-name')!),
+      sum: words(nine.querySelector('.qe-nine-sum')!),
+      cells: [...nine.querySelectorAll('.qe-cell')].map((c) => edge(c.getBoundingClientRect())),
+    }));
+  });
+  /** How many cells stand in each line of a nine. */
+  const lines = (cells: Edge[]) => {
+    const tops = new Map<number, number>();
+    for (const c of cells) tops.set(Math.round(c.top), (tops.get(Math.round(c.top)) ?? 0) + 1);
+    return [...tops.values()];
+  };
+  async function start(page: Page, big: boolean) {
+    await page.goto('/');
+    if (big) await bigText(page);
+    await page.getByRole('button', { name: '이 코스로 시작' }).click();
+    await expect(page.locator('#picker')).toBeHidden();
+    await openQuickEntry(page);
+  }
+
+  for (const [width, height] of [[360, 740], [375, 667], [390, 844]] as const) {
+    test.describe(`on a ${width}×${height} phone`, () => {
+      test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      for (const big of [false, true]) {
+        test(`each nine is one line of nine, hole 10 under hole 1, its head on the cells’ edges${big ? ' in 큰 글씨' : ''} (v58)`, async ({ page }) => {
+          await start(page, big);
+          await qeHole(page, '+1', '2');
+          await qeHole(page, '파', '1');
+          await qeChip(page, '모름').click();
+          await settled(page);
+          const [front, back] = await ninesOf(page);
+          for (const nine of [front, back]) {
+            expect(lines(nine.cells)).toEqual([9]);
+            for (const c of nine.cells) within1px(c.right - c.left, front.cells[0].right - front.cells[0].left, 'every cell one width');
+            expect(nine.cells[0].right - nine.cells[0].left, 'a cell wide enough to tap').toBeGreaterThanOrEqual(32);
+            within1px(nine.name.left, nine.cells[0].left, 'the head from the first cell’s left edge');
+            within1px(nine.sum.right, nine.cells[8].right, 'the sum to the last cell’s right edge');
+          }
+          // Entered, 모름 or empty, a cell keeps its four lines level with its neighbours', as a card's rows run across.
+          for (const line of ['.qe-no', 'b', '.qe-d', '.qe-p']) {
+            const tops = await page.locator(`#quick .qe-nine:has([data-hole="1"]) .qe-cell ${line}`).evaluateAll((list) => list.map((el) => el.getBoundingClientRect().top));
+            expect(Math.max(...tops) - Math.min(...tops), `${line} level across the nine`).toBeLessThanOrEqual(0.1);
+          }
+          back.cells.forEach((c, i) => within1px(c.left, front.cells[i].left, `hole ${i + 10} under hole ${i + 1}`));
+          // A head stands with its own nine: nearer its cells than the nine above it.
+          expect(back.cells[0].top - back.name.bottom, 'the head nearer its own cells').toBeLessThan(back.name.top - front.cells[0].bottom);
+          expect.soft(await layoutFaults(page), '넣기').toEqual([]);
+          expect(await sideScroll(page)).toBe(0);
+          if (!big && height >= 740) expect(await page.locator('#quick').evaluate((d) => d.scrollHeight - d.clientHeight), 'no scrolling while entering').toBeLessThanOrEqual(0);
+        });
+      }
+    });
+  }
+
+  // At 200% nine cells to a line are narrower than "모름": five and four, and three to a line where 큰 글씨 is on too.
+  test.describe('at 200%', () => {
+    test.use({ viewport: { width: 195, height: 422 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    for (const [big, want] of [[false, [5, 4]], [true, [3, 3, 3]]] as const) {
+      test(`a nine goes ${want.join(' + ')} to a line${big ? ' in 큰 글씨' : ''}, 모름 whole in its cell (v58)`, async ({ page }) => {
+        await start(page, big);
+        await qeChip(page, '모름').click();
+        await settled(page);
+        for (const nine of await ninesOf(page)) expect(lines(nine.cells)).toEqual(want);
+        expect.soft(await layoutFaults(page), '넣기').toEqual([]);
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
+  });
+
+  // The widest words a cell holds (모름, 10, 파 5) and the longest sum, with wider letters and other fonts as Linux and
+  // Android may draw them: nothing spills out of a cell or runs off, however many stand in a line.
+  for (const [width, height, big, want] of [
+    [360, 740, false, [9]], [360, 740, true, [9]], [320, 568, false, [9]], [320, 568, true, [5, 4]], [277, 569, false, [5, 4]], [195, 422, false, [5, 4]], [195, 422, true, [3, 3, 3]],
+  ] as const) {
+    test.describe(`on a ${width}×${height} screen, in other fonts too`, () => {
+      // Only to add the widening styles: the page's own CSP blocks injected styles.
+      test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, bypassCSP: true });
+      test(`모름, a ten and a nine's sum keep to their places, ${want.join(' + ')} to a line${big ? ' in 큰 글씨' : ''} (v58)`, async ({ page }) => {
+        await start(page, big);
+        await qeChip(page, '모름').click();
+        await qeHole(page, '+6', '5');
+        await qeHole(page, '+7', '5');
+        for (const style of [null, WIDER, OTHER_TYPE]) {
+          const added = style ? await page.addStyleTag({ content: style }) : null;
+          await settled(page);
+          for (const nine of await ninesOf(page)) expect(lines(nine.cells)).toEqual([...want]);
+          for (const end of ['top', 'bottom'] as const) {
+            await page.locator('#quick').evaluate((d, e) => { d.scrollTop = e === 'top' ? 0 : d.scrollHeight; }, end);
+            expect.soft(await layoutFaults(page, '#quick'), `${style ?? 'as drawn'}, ${end}`).toEqual([]);
+          }
+          expect(await sideScroll(page)).toBe(0);
+          await added?.evaluate((el) => el.remove());
+        }
+      });
+    });
+  }
+
+  test('each nine is a named group whose head adds up the holes entered, and a cell keeps its putts as a number (v58)', async ({ page }) => {
+    await open(page);
+    await openQuickEntry(page);
+    const front = page.locator('#quick').getByRole('group', { name: '전반 새별', exact: true });
+    const back = page.locator('#quick').getByRole('group', { name: '후반 레이크', exact: true });
+    await expect(front.locator('.qe-cell')).toHaveCount(9);
+    await expect(back.locator('.qe-cell')).toHaveCount(9);
+    const sum = (nine: typeof front) => nine.locator('.qe-nine-sum');
+    await expect(sum(front).locator('[aria-hidden="true"]')).toHaveText('–');
+    await expect(sum(front).locator('.sr-only')).toHaveText('넣은 홀 없음');
+    // Everis 새별: hole 1 is a par 4, hole 2 a par 4; 모름 on hole 3 counts nowhere.
+    await qeChip(page, '+1').click();
+    await expect(sum(front)).toHaveText('5타 (+1)');
+    await qeChip(page, '2').click();
+    await expect(sum(front)).toHaveText('5타 (+1) · 퍼트 2');
+    await qeHole(page, '파', '1');
+    await qeChip(page, '모름').click();
+    await expect(sum(front)).toHaveText('9타 (+1) · 퍼트 3');
+    await expect(qeCell(page, 1).locator('.qe-p')).toHaveText('2');
+    await expect(qeCell(page, 1)).toHaveAttribute('aria-label', '1번 홀 파 4, 5타, 퍼트 2');
+    await expect(sum(back).locator('[aria-hidden="true"]')).toHaveText('–');
+    await qeCell(page, 10).click();
+    await qeHole(page, '−1', '1');
+    await expect(sum(back)).toHaveText('3타 (-1) · 퍼트 1');
+    await expect(page.locator('#qe-total')).toHaveText('12타 (E)');
+  });
+
+  test('a nine-hole round is one nine, and a typed-in course says 전반 and 후반 alone (v58)', async ({ page }) => {
+    await open(page);
+    await showPast(page);
+    await page.locator('#hist-add').click();
+    await page.locator('.pk-len').getByRole('button', { name: '9홀' }).click();
+    await page.getByRole('button', { name: '다음' }).click();
+    await expect(page.locator('#quick .qe-nine')).toHaveCount(1);
+    await expect(page.locator('#quick .qe-cell')).toHaveCount(9);
+    await expect(page.locator('#quick').getByRole('group', { name: '9홀 새별', exact: true })).toBeVisible();
+    await page.locator('#qe-cancel').click();
+    await page.locator('#hist-add').click();
+    await page.locator('.pk-len').getByRole('button', { name: '18홀' }).click();
+    await page.locator('#picker-list button', { hasText: '직접 입력' }).click();
+    await page.getByRole('textbox', { name: '골프장 이름' }).fill('동네 골프장');
+    await page.getByRole('button', { name: '다음' }).click();
+    await expect(page.locator('#quick').getByRole('group', { name: '전반', exact: true })).toBeVisible();
+    await expect(page.locator('#quick').getByRole('group', { name: '후반', exact: true })).toBeVisible();
+  });
+
+  // v57 left the scorecard's tabs easing their words' colour over .12s and 기록's turning at once: one rule now.
+  test('both cards’ tabs turn their words’ colour alike (v58)', async ({ page }) => {
+    await open(page);
+    const ease = (selector: string) => page.locator(selector).first().evaluate((el) => { const s = getComputedStyle(el); return [s.transitionProperty, s.transitionDuration, s.transitionTimingFunction]; });
+    const record = await ease('.sheet .mode');
+    expect(record).toEqual(['background-color, color', '0.12s', 'ease-out']);
+    await showCard(page);
+    expect(await ease('#sc-pick-analysis')).toEqual(record);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const selector of ['.sheet .mode', '#sc-pick-analysis']) expect((await ease(selector))[0], selector).toBe('none');
   });
 });

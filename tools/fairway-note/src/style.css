@@ -1167,7 +1167,7 @@ button.mi:active { background: var(--fill-2); }
    A resting fill turns --fill-2 with ink letters (v30: turf on --fill-2 is under 4.5:1), a filled button --action-press,
    a white one --fill; on the dark picker a white chip turns --fill and a button on the rough --rough-press; the danger
    button turns --red-tint, its red deepened so it still reads 4.5:1. */
-.btn, .edit, .head-btn, .sc-finish, .sh-go, .sum-close, .menu-close, .check-actions button, .nine-pick button, .pk-len button, .sc-switch button, .picker .chip,
+.btn, .edit, .head-btn, .sc-finish, .sh-go, .sum-close, .menu-close, .check-actions button, .nine-pick button, .pk-len button, .sc-switch button, .sheet .mode, .picker .chip,
 .ct-col, .sum-actions > *, .round-actions > * {
   transition-property: background-color, color; transition-duration: .12s; transition-timing-function: ease-out;
 }
@@ -1183,7 +1183,7 @@ button.ct-col:active, .sum-actions > :active, .round-actions > :active { backgro
 .pk-missing .btn:not(.primary):active { background-color: var(--white); }
 .btn.danger:active { background-color: var(--red-tint); color: var(--red-ink); }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .edit, .head-btn, .sc-finish, .sh-go, .sum-close, .menu-close, .check-actions button, .nine-pick button, .pk-len button, .sc-switch button, .picker .chip,
+  .btn, .edit, .head-btn, .sc-finish, .sh-go, .sum-close, .menu-close, .check-actions button, .nine-pick button, .pk-len button, .sc-switch button, .sheet .mode, .picker .chip,
   .ct-col, .sum-actions > *, .round-actions > * { transition: none; }
 }
 
@@ -2205,16 +2205,15 @@ body.big .home-card { --ico: 48px; --ico-w: 30px; --ico-app: 20px; --ico-plus: 2
 @media (max-height: 599px) { .picker-areas { margin-top: 2px; } .picker-list { margin-top: 0; } .picker-foot { margin-block: 6px max(8px, env(safe-area-inset-bottom)); padding-block: 12px; gap: 6px; } .pk-scroll { gap: 6px; } }
 /* v43: the menu's 백업과 복원 line with no backup yet, or one thirty days old: a small sand dot before it (no alarm red). */
 .mi small.backup-old::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; border-radius: var(--r-round); background: var(--sand); }
-/* v44: 지난 라운드 넣기 — a sheet like the summary: the date, 18 cells (6 to a row so each is a thumb wide at 360px),
-   the chips that set the picked cell relative to par, and the total with 저장. The picked cell has the lime edge
+/* v44: 지난 라운드 넣기 — a sheet like the summary: the date, the holes' cells (v58: a line for each nine, below), the
+   chips that set the picked cell relative to par, and the total with 저장. The picked cell has the lime edge
    (chosen = lime edge, no glow); a cell off par shows its strokes in white with the difference beneath. */
 .qe-sheet { max-height: 100dvh; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
 .qe-head h2 { font-size: var(--t-xl); font-weight: var(--w-label); }
 .qe-date { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; font-size: var(--t-m); font-weight: var(--w-label); }
 .qe-date input { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-tile); background: var(--fill); color: var(--ink); font: inherit; }
 .qe-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
-/* v50 (B1): under 260px (200%) six cells to a row are 22px, narrower than a cell's "퍼트 2" ("퍼트" cannot break) or a
-   wider font's "10": three to a row there, a nine in three rows. */
+/* 내 코스's handicap fields stand on .qe-grid, six to a row; under 260px (200%) three, so a wider font's "10" fits. */
 @media (max-width: 259px) { .qe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .qe-cell { min-height: 56px; padding: 4px 0; border: 0; border-radius: var(--r-tile); background: var(--fill); color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 1px; font: inherit; }
 .qe-cell b { font-size: var(--t-l); font-weight: var(--w-value); }
@@ -2251,6 +2250,24 @@ body.big .home-card { --ico: 48px; --ico-w: 30px; --ico-app: 20px; --ico-plus: 2
 .qe-pchip.qe-unknown { color: var(--muted); font-size: var(--t-m); font-weight: var(--w-label); }
 .qe-cell .qe-p { min-height: 1.2em; font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); }
 @media (max-width: 349px) { .qe-chips.qe-putts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v58 (the user's pick of A): the cells as a paper scorecard's, each nine one line of nine under its head, so hole 10
+   stands under hole 1 and the eye keeps its place between the card and the screen. The head is nearer its own cells
+   (6px) than the nine above it (14px). A cell's widest word is 모름, two letters of --t-s: the nine measures itself in
+   that size, and where nine cells would be narrower than it they go five and four (200%), then three to a line (200%
+   in 큰 글씨). "파 4" closes its space up a little for the narrow cell. */
+.qe-nine { container-type: inline-size; margin-top: 14px; font-size: var(--t-s); }
+.qe-nine-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; }
+.qe-nine-name { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.qe-nine-name b { font-size: var(--t-m); font-weight: var(--w-label); color: var(--ink); }
+.qe-nine-sum { margin-left: auto; font-variant-numeric: tabular-nums; }
+.qe-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+@container (min-width: 12em) { .qe-line { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container (min-width: 20em) { .qe-line { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.qe-line .qe-cell { justify-content: center; line-height: 1.3; font-variant-numeric: tabular-nums; }
+/* The putts' line is as tall empty as filled, so every row runs level across the nine, as a card's do. */
+.qe-line .qe-p { min-height: 1.3em; }
+.qe-line .qe-d { word-spacing: -.12em; white-space: nowrap; }
+.qe-nine + .qe-step { margin-top: 14px; }
 /* The question before saving with cells not pressed (v49): 라운드 마치기's check sheet, with a line when 비워 두기 cannot be. */
 .qa-none { margin-top: 10px; font-size: var(--t-m); color: var(--muted); }
 .check-actions button:disabled { color: var(--off-ink); outline-color: var(--off-ink); }
@@ -2545,7 +2562,7 @@ html body :is(.btn.primary, .sum-actions .primary, .check-actions .primary, .sh-
 .pk-len { gap: 6px; padding: 0; background: none; box-shadow: none; }
 .fin-pill { height: 40px; color: var(--on-glass); }
 /* A pressed tab does not sink as a key does; its words come up white, on 기록's card as on the scorecard's (v23: every
-   control answers a press). */
+   control answers a press; v58: both ease the colour over the same .12s). */
 .sheet .mode:active, .sc-switch button:active { color: var(--on-glass); }
 
 /* ---------- display windows ---------- */

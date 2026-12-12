@@ -4,6 +4,8 @@
 // whether they were pars or are to be left empty. Saved as an entered round (strokes only); nothing leaves the device.
 // v50: a hole's strokes chip, then its putts chip (1–5 or 모름; none after 모름 or a hole in one), then the next hole, so
 // 18 holes take 36 taps; the putts given are saved with the strokes.
+// v58 (the user's pick of A): the cells stand as on a paper scorecard, the front nine and the back nine in a line each,
+// under a head with the nine's name and what has been entered of it.
 import { enteredRound, formatToPar, localDate, roundCourse, strokes as holeStrokes, type Round } from './round';
 import { roundSetup } from './courses';
 import type { CourseChoice } from './storage';
@@ -56,6 +58,29 @@ export function holeList(indexes: readonly number[]): string {
   return `${parts.join('·')}번 홀`;
 }
 
+/** One nine of 넣기's cells (v58): its label, its name where the course has one, and its holes (0-based, `to` left out). */
+export interface EntryNine {
+  label: '전반' | '후반' | '9홀';
+  name: string;
+  from: number;
+  to: number;
+}
+
+/** The nines the cells stand in (v58): 전반 and 후반, or one for a nine-hole round, as the scorecard names them. */
+export function entryNines(course: { front: string; back: string }, count: number): EntryNine[] {
+  const nine = (label: EntryNine['label'], name: string, from: number): EntryNine => ({ label, name: name === label ? '' : name, from, to: from + 9 });
+  return count === 9 ? [nine('9홀', course.front, 0)] : [nine('전반', course.front, 0), nine('후반', course.back, 9)];
+}
+
+/** "30타 (+3) · 퍼트 13" (v58): the holes entered alone (0 strokes is none, 0 putts none given); '' with none entered. */
+export function nineTotal(holes: readonly { par: number; strokes: number; putts: number }[]): string {
+  const set = holes.filter((x) => x.strokes > 0);
+  if (!set.length) return '';
+  const sum = (of: (x: (typeof set)[number]) => number) => set.reduce((n, x) => n + of(x), 0);
+  const putts = sum((x) => x.putts);
+  return `${sum((x) => x.strokes)}타 (${formatToPar(sum((x) => x.strokes - x.par))})${putts ? ` · 퍼트 ${putts}` : ''}`;
+}
+
 /** The question before saving with cells not pressed (v49): static markup in index.html, as 라운드 마치기's check is. */
 let ask: { dialog: HTMLDialogElement; sub: HTMLElement; none: HTMLElement; par: HTMLButtonElement; empty: HTMLButtonElement } | null = null;
 
@@ -102,7 +127,6 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
   const progress = h('p', { id: 'qe-progress', class: 'qe-progress' }, shown, spoken);
   // v49: with every hole 모름 there is nothing to keep.
   const none = h('p', { id: 'qe-none', class: 'muted small', role: 'status', hidden: '' }, '타수를 넣은 홀이 하나는 있어야 저장할 수 있어요.');
-  const grid = h('div', { class: 'qe-grid' });
   const cells = pars.map((_, i) => {
     const cell = h('button', { type: 'button', class: 'qe-cell', 'data-hole': String(i + 1), 'aria-pressed': 'false' });
     cell.addEventListener('click', () => {
@@ -112,7 +136,15 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
     });
     return cell;
   });
-  grid.append(...cells);
+  // v58: each nine a named group: its head (the name, and at the right what has been entered of it), then its cells.
+  const nines = entryNines(setup.course, pars.length).map((nine, k) => {
+    const sum = h('span', { class: 'qe-nine-sum' });
+    const id = `qe-nine-${k}`;
+    const group = h('div', { class: 'qe-nine', role: 'group', 'aria-labelledby': id },
+      h('p', { class: 'qe-nine-head' }, h('span', { class: 'qe-nine-name', id }, h('b', {}, nine.label), nine.name ? ` ${nine.name}` : ''), sum),
+      h('div', { class: 'qe-line' }, ...cells.slice(nine.from, nine.to)));
+    return { ...nine, sum, group };
+  });
   /**
    * Moves on from the step just decided to the next one not decided yet (v50, B1): each hole's strokes, then its putts,
    * in order, through `nextHole` over the steps; a putt step a hole does not take counts as decided.
@@ -187,8 +219,9 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
       const d = strokes[i] - pars[i];
       const value = s === 'set' ? String(strokes[i]) : s === 'unknown' ? '–' : '';
       const note = s === 'set' && d ? formatToPar(d) : s === 'unknown' ? '모름' : `파 ${pars[i]}`;
-      // v50 (B1): the putts under the score once given, a – for 모름; the line is always there, so nothing moves.
-      const p = puttable(i) && puttState[i] !== 'empty' ? `퍼트 ${puttState[i] === 'set' ? putts[i] : '–'}` : '';
+      // v50 (B1): the putts under the score once given, a – for 모름; the line is always there, so nothing moves. v58: the
+      // number alone, as on a paper card's putts line; the nine's head and the cell's spoken name say 퍼트.
+      const p = puttable(i) && puttState[i] !== 'empty' ? (puttState[i] === 'set' ? String(putts[i]) : '–') : '';
       cell.replaceChildren(h('span', { class: 'qe-no' }, String(i + 1)), h('b', {}, value), h('span', { class: 'qe-d' }, note), h('span', { class: 'qe-p' }, p));
       cell.classList.toggle('empty', s === 'empty');
       cell.classList.toggle('unknown', s === 'unknown');
@@ -197,6 +230,13 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
       const said = puttable(i) && puttState[i] !== 'empty' ? `, 퍼트 ${puttState[i] === 'set' ? putts[i] : '모름'}` : '';
       cell.setAttribute('aria-label', `${i + 1}번 홀 파 ${pars[i]}, ${s === 'set' ? `${strokes[i]}타` : s === 'unknown' ? '모름' : '아직 안 넣음'}${said}`);
     });
+    for (const nine of nines) {
+      const text = nineTotal(pars.slice(nine.from, nine.to).map((par, k) => {
+        const i = nine.from + k;
+        return { par, strokes: state[i] === 'set' ? strokes[i] : 0, putts: puttable(i) && puttState[i] === 'set' ? putts[i] : 0 };
+      }));
+      nine.sum.replaceChildren(...(text ? [text] : [h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, '넣은 홀 없음')]));
+    }
     // v50 (B1): the strokes chips or the putts chips, for the hole and step picked.
     const putting = step === 'putts' && puttable(at);
     if (step === 'putts' && !putting) step = 'strokes';
@@ -271,7 +311,7 @@ export function openQuickEntry(dialog: HTMLDialogElement, q: QuickEntry): void {
     h('div', { class: 'qe-head' }, h('h2', { id: 'qe-title' }, fixing ? '넣은 기록 고치기' : '지난 라운드 넣기'), h('p', { class: 'muted small' }, where)),
     h('label', { class: 'qe-date' }, h('span', {}, '친 날'), date),
     dup,
-    grid,
+    ...nines.map((nine) => nine.group),
     stepBar,
     chips,
     puttGroup,
