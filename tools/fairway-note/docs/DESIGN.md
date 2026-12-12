@@ -266,6 +266,21 @@ Every icon is the app's own drawing (the user's pick of three concepts, B+). Tab
 - Lit penalties (the user's call, with v51): a penalty taken turns its button sand (`--sand-tint` with a `--sand` edge; the count on `--sand`), and the words on it kept the card's light ink: a short screen's lit tile name at 1.07:1, every count's number at 1.55:1. Both now take `--sand-ink`, as the app's other sand notes do: 6.94:1 on the tint, 4.98:1 on the sand. Names off the sand (unlit tiles, under the round stakes) keep the card's muted ink. v52: the drawings on the sand too: the card's light ink and lime drew the OB post's outline, its grass and the bunker's edge there at 1.1–1.2:1; a lit drawing's lines take `--sand-ink` (6.94:1) and its grass `--turf-on-chip` (7.56:1), while the white and red posts, the water (3.39:1) and the sand keep their paints. A short screen's lit tile has one ring, its own: the stake inside it no longer keeps the round stake's ring.
 - Checks: e2e on 되돌리기's time, names, focus and place (360×740, 375×667, 390×844, 375×553, 큰 글씨 off and on, 기본 and 상세: nothing moves, the midline and content edges within 1px, a press area of 44×44 or more by hit testing, on no tab), the long "↶ 2번 홀 퍼터 +1" whole on a 360px phone in 큰 글씨 and 상세 with its words at 4.5:1, the arrow alone at 200% and in a wider type; 대비 높게 under `contrast: 'more'` (the glass solid on the picker and 기록, no glow, key words at 4.5:1 and big numbers at 3:1) and by the switch (following the phone, kept on and off across a reload); 상세's penalty names, unlit and lit, and counts at 4.5:1 on four phones in 큰 글씨 and 대비 높게 off and on, read on the page's own ground where 상세 paints none (a check that reads nothing under it fails); a unit test for the choice in the prefs key.
 
+### v58: 넣기's cells as the front nine and the back nine
+
+- **A line for each nine (the user's pick).** The cells stand as on a paper scorecard: 전반 and 후반, nine cells to a line,
+  hole 10 under hole 1, where six to a row put hole 7 under hole 1. `entryNines()` splits the holes (one nine, "9홀",
+  for a nine-hole round) and leaves out a name that only repeats the label.
+- **A head over each.** Its label and name, and at the right what has been entered of it: `nineTotal()`, "30타 (+3) · 퍼트
+  13", the holes given strokes alone and the putts given so far, "–" with none. A kept round's scorecard is stricter (a
+  nine sums its putts only with every finished hole putted); here the sum follows the entering.
+- **Groups.** Each nine is a `role="group"` named by its head. The head stands 6px over its own cells and 14px under
+  what is above it. A cell's last line is its putts as a number alone; its spoken name still says 퍼트.
+- **Narrow screens.** The nine is a container measured in the size of its small words: nine to a line from 20em (320px
+  phones, and 360px ones in 큰 글씨), five and four from 12em (320px in 큰 글씨, 130%, 200%), three to a line under that
+  (200% in 큰 글씨), so 모름 stays in its cell in a wider font too. 내 코스's handicap fields keep the six-to-a-row grid.
+- **Tabs.** 기록's tabs ease their words' colour over .12s, the same rule as 스코어카드 | 분석's.
+
 ### v50: fixing a kept round, bringing back one removed, and putts in 넣기
 
 - **The way in.** In 지난 라운드 열기 a kept round's hole columns are buttons (`nineTable` mode `'fix'`, named "n번 홀
@@ -288,7 +303,7 @@ Every icon is the app's own drawing (the user's pick of three concepts, B+). Tab
   hole's putts and a putts chip (1 to 5, 모름) to the next hole, through `nextHole` over the steps, 36 taps for 18
   holes. Putts are fewer than the hole's strokes (larger chips are off), an ace takes none, and fewer strokes than a
   hole's putts ask for them again; a line names the hole and step, its 퍼트 going to a hole's putts alone. The putts
-  chips take the strokes chips' place in as many rows; under 260px the cells go three to a row. "형식 그대로":
+  chips take the strokes chips' place in as many rows. "형식 그대로":
   `enteredRound` keeps a hole's putts in `putts` and the strokes before them in `approach` (no field added); 0 is none
   entered, so a chip-in stays unknown. "넣은 만큼 쓰기": `Analysis.puttHoles` counts the finished holes with putts known
   (all of a round recorded hole by hole), putts and greens are counted over them and shown where entered, a nine sums
