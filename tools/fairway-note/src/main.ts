@@ -545,6 +545,8 @@ let painter: Promise<typeof import('./course-paint')> | null = null;
  * The painted ground under the drawing (v39): painted again only when the hole or the screen changes (`key`). Until the
  * new paint is ready the drawing keeps its own flat ground, so no frame shows the old hole's paint under the new hole;
  * then the drawing's ground goes clear (`.painted`) over the paint. Null hides it (off 기록, or no band to fit).
+ * v59: should the painter not load (a dropped connection, a tab left open across a deploy), the flat ground stays and the
+ * next drawing asks for it again.
  */
 function paintGround(terrain: Terrain | null, key: string, frame: CourseFrame): void {
   const canvas = $<HTMLCanvasElement>('course-paint');
@@ -558,12 +560,18 @@ function paintGround(terrain: Terrain | null, key: string, frame: CourseFrame): 
   if (canvas.dataset.key === key) return;
   canvas.dataset.key = key;
   svg.classList.remove('painted');
-  painter ??= import('./course-paint');
-  void painter.then(({ paintTerrain }) => {
+  const load = (painter ??= import('./course-paint'));
+  void load.then(({ paintTerrain }) => {
     if (canvas.dataset.key !== key) return;
     paintTerrain(canvas, terrain, frame.width, frame.height, Math.min(2, window.devicePixelRatio || 1));
     canvas.hidden = false;
     svg.classList.add('painted');
+  }, () => {
+    if (painter === load) painter = null;
+    if (canvas.dataset.key !== key) return;
+    // Nothing of this hole is on the canvas: hidden, so an earlier hole's paint cannot show, and free to be asked again.
+    canvas.hidden = true;
+    delete canvas.dataset.key;
   });
 }
 

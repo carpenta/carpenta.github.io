@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v58');
+  await expect(page.locator('#menu-version')).toHaveText('v59');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v58');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v59');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -7707,7 +7707,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v58');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v59');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -12651,5 +12651,52 @@ test.describe('v58: 넣기’s cells as the front nine and the back nine', () =>
     expect(await ease('#sc-pick-analysis')).toEqual(record);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const selector of ['.sheet .mode', '#sc-pick-analysis']) expect((await ease(selector))[0], selector).toBe('none');
+  });
+});
+
+/* ---------- v59: the painted ground's code, asked for again when it did not load ---------- */
+test.describe('v59: the painted ground after its code failed to load', () => {
+  // The worker would answer from its own copy; here the page asks the network itself.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the flat drawing stands in without an error, and the next hole asks again and is painted (v59)', async ({ page }, testInfo) => {
+    let down = true;
+    let asked = 0;
+    await page.route('**/course-paint-*.js', (route) => {
+      asked += 1;
+      return down ? route.abort() : route.continue();
+    });
+    await open(page);
+    await expect.poll(() => asked, 'the painter asked for').toBeGreaterThan(0);
+    await settled(page);
+    const course = page.locator('#course');
+    const paint = page.locator('#course-paint');
+    // The hole is there, drawn flat: its shapes keep their own fills, and no empty canvas lies under them.
+    await expect(course).not.toHaveClass(/painted/);
+    await expect(paint).toBeHidden();
+    await expect(course.locator('.green').first()).toBeAttached();
+    expect(await course.locator('.green').first().evaluate((el) => getComputedStyle(el).fill)).not.toBe('rgba(0, 0, 0, 0)');
+    // Still down on the next hole: asked for once more there, not over and over.
+    const before = asked;
+    await pickHole(page, 1);
+    await settled(page);
+    await expect(course).not.toHaveClass(/painted/);
+    const tries = asked - before;
+    expect(tries, 'asked again on a new drawing').toBeGreaterThan(0);
+    expect(tries, 'once a drawing, no loop').toBeLessThanOrEqual(3);
+    // Back up: the next hole is painted, and once loaded the code is not asked for again.
+    down = false;
+    await pickHole(page, 2);
+    await expect(course).toHaveClass(/painted/);
+    await expect(paint).toBeVisible();
+    const loaded = asked;
+    await pickHole(page, 3);
+    await expect(course).toHaveClass(/painted/);
+    expect(asked, 'loaded once').toBe(loaded);
+    // The browser itself logs each request this test broke; those lines alone are taken out, so that anything the app
+    // raises still fails the test in afterEach.
+    const errors = (testInfo as unknown as { pageErrors: string[] }).pageErrors;
+    const kept = errors.filter((line) => !/^Failed to load resource: net::ERR_FAILED$/.test(line));
+    errors.splice(0, errors.length, ...kept);
   });
 });
