@@ -726,7 +726,10 @@ function buildClubs(): void {
     const label = LABELS[key];
     // The club's name and icon (v20): the button that opens its shot details, with a chevron and, once the club has
     // details on this hole, a dot (shot-panel.ts keeps the dot and the name).
-    const chip = h('span', { class: 'lbl-in' }, h('span', { class: 'club-name', id: `name-${key}` }, label), h('span', { class: 'lbl-chev', 'aria-hidden': 'true' }), h('i', { class: 'lbl-dot', 'aria-hidden': 'true' }));
+    // v60: the name and chevron share one line (`.lbl-words`), so in 기본, where the chip says the name, a chevron with no
+    // room beside it wraps out of sight and the name stays whole whatever the font (style.css).
+    const words = h('span', { class: 'lbl-words' }, h('span', { class: 'club-name', id: `name-${key}` }, label), h('span', { class: 'lbl-chev', 'aria-hidden': 'true' }));
+    const chip = h('span', { class: 'lbl-in' }, words, h('i', { class: 'lbl-dot', 'aria-hidden': 'true' }));
     // Static icon markup from icons.ts, never user input.
     chip.insertAdjacentHTML('afterbegin', CLUB_ICONS[key]);
     chip.querySelector('.lbl-chev')!.innerHTML = icon('chevron-down', 'card');

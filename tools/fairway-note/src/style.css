@@ -1858,6 +1858,30 @@ body:has(#menu[open]) .tab[aria-selected='true'] .ti { color: inherit; }
 :is(.club-second, .club-short) .club-name { position: static; width: auto; height: auto; overflow: hidden; clip-path: none; color: var(--on-glass); }
 :is(.club-second, .club-short) .lbl-in > svg { display: none; }
 @container (max-width: 103px) { .sheet :is(.club-second, .club-short) .lbl-in > svg { display: none; } }
+/* v60 (the user's pick, A of three): 기본's three chips say the club by name in the icon's place, as 세컨 and 어프로치 do
+   in 상세, so 그린까지 reads as what it counts and not as an iron. The chevron is a row's 18px, the chip's chevron side
+   4px tighter for the air inside its drawing. 상세's 드라이버 and 퍼터 keep their icons. */
+#entry[data-mode='basic'] .club-name { position: static; width: auto; height: auto; clip-path: none; color: var(--on-glass); line-height: 24px; }
+#entry[data-mode='basic'] .lbl-in > svg { display: none; }
+#entry[data-mode='basic'] .lbl-in { padding: 0 6px 0 10px; }
+#entry[data-mode='basic'] .lbl-chev { height: 24px; place-items: center; }
+#entry[data-mode='basic'] .lbl-chev svg { width: var(--ic-row); height: var(--ic-row); }
+/* The name first: name and chevron share one 24px line that wraps, so where both do not fit (큰 글씨's 16px on a 360 or
+   375 phone, a wider font) the chevron goes to a second line out of sight and the name stays whole, centred. Elsewhere
+   the words are no box of their own. */
+.lbl-words { display: contents; }
+#entry[data-mode='basic'] .lbl-words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-content: flex-start; column-gap: 2px; min-width: 0; height: 24px; overflow: hidden; }
+/* 큰 글씨's 16px 드라이버 and 그린까지 leave no room for the chevron in a 360 or 375 phone's column: all three chips go
+   without it, so the row keeps one look (the wrap above is for a font wider than the app's own). */
+@container (max-width: 96px) {
+  body.big #entry[data-mode='basic'] .lbl-chev { display: none; }
+  body.big #entry[data-mode='basic'] .lbl-in { padding: 0 10px; }
+}
+/* A column narrower still (a 320 phone, 200%): v28's slim centred chip, its name free to take two lines. */
+@container (max-width: 80px) {
+  #entry[data-mode='basic'] .lbl-in, body.big #entry[data-mode='basic'] .lbl-in { padding: 0 4px; }
+  #entry[data-mode='basic'] .lbl-words { height: auto; overflow: visible; }
+}
 /* The paper screens run on under the floating island (v39), their foot padded so the last row scrolls clear of it. */
 .view.sc { margin-bottom: calc(-1 * (var(--island) + 26px + env(safe-area-inset-bottom))); }
 .sc-body { padding-bottom: calc(var(--island) + 34px + env(safe-area-inset-bottom)); }
@@ -2383,6 +2407,8 @@ details.mine-hcp > summary { font-size: var(--t-m); color: var(--ink); }
   .info-toggle { margin-bottom: 0; }
   /* 상세's names wrap inside their chips where one line does not fit (어프/로치), the chips growing to hold two. */
   :is(.club-second, .club-short) .club-name { white-space: normal; word-break: break-all; text-align: center; line-height: 1.15; }
+  /* v60: 기본's names too, in even halves (그린/까지, 드라/이버) where one line does not fit. */
+  #entry[data-mode='basic'] .club-name { white-space: normal; word-break: break-all; text-align: center; line-height: 1.15; text-wrap: balance; }
   .lbl-in { height: auto; min-height: 32px; }
 }
 /* The picker's question takes its own line on a short narrow screen too (it moves into the row's middle under 700px). */
@@ -2451,6 +2477,8 @@ details.mine-hcp > summary { font-size: var(--t-m); color: var(--ink); }
 @media (max-width: 259px) and (max-height: 459px) {
   body.big .round-name { font-size: calc(var(--t-m) * .89); }
   #entry[data-mode='detail'] { --lbl-h: 40px; }
+  /* v60: 기본's names in 큰 글씨 take two 16px lines here (드라/이버, 37px), so its chips get the same 40px. */
+  body.big #entry[data-mode='basic'] { --lbl-h: 40px; }
   /* The card's tabs as close to its top as with 큰 글씨 off (a short screen's 큰 글씨 had set them 16px lower). */
   body.big .sheet .modes { margin-top: -4px; }
 }
