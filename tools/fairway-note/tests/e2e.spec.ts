@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v59');
+  await expect(page.locator('#menu-version')).toHaveText('v60');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v59');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v60');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -1719,7 +1719,8 @@ test('uses three weights on 기록: values bold, labels medium in muted ink, hel
     return colour;
   });
   expect(muted).toBe('rgba(244, 247, 240, 0.66)');
-  expect(await style('.club-lbl .club-name')).toEqual(['600', muted]);
+  // v60: 기본's chips say the club by name (the user's pick), in the card's white as 상세's 세컨 and 어프로치 always have.
+  expect(await style('.club-lbl .club-name')).toEqual(['600', 'rgb(244, 247, 240)']);
   expect(await style('#stake-ob .pen-lbl')).toEqual(['600', muted]);
   expect((await style('#hole-par'))[0]).toBe('600');
   expect((await style('.mode'))[0]).toBe('600');
@@ -3228,8 +3229,8 @@ for (const [width, height] of [[360, 640], [375, 553]]) {
             expect(name.x, where).toBeGreaterThanOrEqual(col.x - 0.5);
             expect(name.x + name.width, where).toBeLessThanOrEqual(col.x + col.width + 0.5);
             // v39: the clubs are icons (the names kept for the screen reader), but for 상세's 세컨 and 어프로치, which both
-            // swing the iron and say which by name.
-            if (key === 'second' || key === 'short') {
+            // swing the iron and say which by name. v60: 기본's three say their names too (the user's pick).
+            if (mode === '기본' || key === 'second' || key === 'short') {
               expect(await page.locator(`#name-${key}`).evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: name whole`).toBeLessThanOrEqual(0);
             } else {
               const icon = await rect(page, `#lbl-${key} .lbl-in > svg`);
@@ -3529,14 +3530,15 @@ test('labels are large and dark enough to read in sunlight, and a disabled minus
   await settled(page);
   // v39: the card and the switcher are glass over the painted course, so what is under them is read from the paint
   // itself (its lightest and darkest pixels under each text); the chips over the band keep the drawn course's tokens.
-  // Par and HCP are said by the low switcher (#hole-par is for the screen reader now); 기본's clubs are icons, read as
-  // graphics (3:1), and 상세's 세컨, 어프로치 and the penalties' names as text.
+  // Par and HCP are said by the low switcher (#hole-par is for the screen reader now); 기본's clubs by name since v60,
+  // and 상세's 세컨, 어프로치 and the penalties' names, as text.
   const checks = await contrastOf(page, [
     ...['#hole-name', '.tab-label', '.home-link'].map((sel) => ({ sel, min: 4.5 })),
     ...['.mode', '#mode-voice', '.nav-stat span', '#nav-par', '#prog-n'].map((sel) => ({ sel, min: 4.5, unders: ['paint'] })),
     { sel: '#info-btn', min: 4.5, unders: OVER_ART },
   ]);
-  const icons = await contrastOf(page, KEYS.기본.map((k) => ({ sel: `#lbl-${k} .lbl-in > svg`, min: 3, unders: ['paint'] })));
+  // v60: 기본's clubs say their names (the user's pick): text now, 4.5:1.
+  checks.push(...await contrastOf(page, KEYS.기본.map((k) => ({ sel: `#name-${k}`, min: 4.5, unders: ['paint'] }))));
   await modeTab(page, '상세').click();
   await settled(page);
   // v52: 상세 paints no ground on this phone (v39), so its words are read on the page's own, where 'paint' read nothing.
@@ -3559,7 +3561,6 @@ test('labels are large and dark enough to read in sunlight, and a disabled minus
     expect(size, sel).toBeGreaterThanOrEqual(13);
     expect(ratio, sel).toBeGreaterThanOrEqual(4.5);
   }
-  for (const { sel, ratio } of icons) expect(ratio, sel).toBeGreaterThanOrEqual(3);
   await showEntry(page);
   const look = (selector: string) => page.locator(selector).evaluate((el) => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor, opacity: getComputedStyle(el).opacity }));
   const on = await look('.club-driver .minus span');
@@ -3600,9 +3601,9 @@ for (const [width, height] of [[390, 844], [375, 553]]) {
       await settled(page);
       await atRest(page);
       // Par and HCP are said by the low switcher (#hole-par is for the screen reader); 다음 홀 is gone, › moves on, an
-      // icon read as a graphic (3:1), as 기본's club icons are.
+      // icon read as a graphic (3:1); 기본's clubs by name since v60 (4.5:1).
       await check('기록 기본', [
-        { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#lbl-driver .lbl-in > svg', min: 3, unders: P },
+        { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#name-driver', min: 4.5, unders: P },
         { sel: ".mode[aria-pressed='false']", min: 4.5, unders: P }, { sel: ".mode[aria-pressed='true']", min: 4.5, unders: P }, { sel: '#mode-voice', min: 4.5, unders: P },
         { sel: '#next-hole svg', min: 3, unders: P }, { sel: '#prev-hole svg', min: 3, unders: P },
         { sel: '#tab-card .tab-label', min: 4.5, unders: P }, { sel: '#tab-entry .tab-label', min: 4.5, unders: P }, { sel: '.home-link', min: 4.5, unders: P },
@@ -3720,7 +3721,7 @@ test.describe('when the phone asks for more contrast (v51)', () => {
     await settled(page);
     await check('기록 기본', [{ sel: '#undo-said', min: 4.5, unders: P }]);
     await check('기록 기본', [
-      { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#lbl-driver .lbl-in > svg', min: 3, unders: P },
+      { sel: '#count-driver', min: 3, unders: P, also: ['.club-driver .minus'] }, { sel: '#name-driver', min: 4.5, unders: P },
       { sel: ".mode[aria-pressed='false']", min: 4.5, unders: P }, { sel: ".mode[aria-pressed='true']", min: 4.5, unders: P }, { sel: '#mode-voice', min: 4.5, unders: P },
       { sel: '#next-hole svg', min: 3, unders: P }, { sel: '#prev-hole svg', min: 3, unders: P },
       { sel: '#tab-card .tab-label', min: 4.5, unders: P }, { sel: '#tab-entry .tab-label', min: 4.5, unders: P }, { sel: '.home-link', min: 4.5, unders: P },
@@ -7707,7 +7708,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v59');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v60');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -12699,4 +12700,129 @@ test.describe('v59: the painted ground after its code failed to load', () => {
     const kept = errors.filter((line) => !/^Failed to load resource: net::ERR_FAILED$/.test(line));
     errors.splice(0, errors.length, ...kept);
   });
+});
+
+/* ---------- v60: 기본's chips say the club's name ---------- */
+// The user's pick (A of three): in 기본 each chip says its club by name, in the icon's place, as 상세's 세컨 and 어프로치
+// already did; 상세's 드라이버 and 퍼터 keep their icons. The name stays whole: the chevron is the 18px of a row, and steps
+// aside where a column has no room for both (큰 글씨 on a 360 or 375 phone, 200%).
+for (const [width, height] of [[360, 740], [375, 667], [390, 844]]) {
+  test.describe(`v60: 기본's club names on a ${width}×${height} phone`, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    for (const big of [false, true]) {
+      test(`each 기본 chip says its club whole, centred over its capsule${big ? ' in 큰 글씨' : ''} (v60)`, async ({ page }) => {
+        await open(page);
+        if (big) {
+          await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), big: true })), PREFS_KEY);
+          await page.reload();
+          await expect(page.locator('body')).toHaveClass(/big/);
+        }
+        await atRest(page);
+        for (const [key, said] of [['driver', '드라이버'], ['approach', '그린까지'], ['putts', '퍼터']] as const) {
+          const where = `${width} ${big ? 'big' : 'standard'} ${key}`;
+          const name = page.locator(`#name-${key}`);
+          await expect(name, where).toHaveText(said);
+          const [chip, col, pill, word] = await Promise.all([rect(page, `#lbl-${key} .lbl-in`), rect(page, `.club-${key}`), rect(page, `.club-${key} .pill`), rect(page, `#name-${key}`)]);
+          // Seen, not the screen reader's 1px, and whole.
+          expect(word.width, `${where}: name shown`).toBeGreaterThan(20);
+          expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: name whole`).toBeLessThanOrEqual(0);
+          expect(await name.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).color]), `${where}: name ink`).toEqual([big ? '16px' : '13px', 'rgb(244, 247, 240)']);
+          // The name stands in the icon's place.
+          await expect(page.locator(`#lbl-${key} .lbl-in > svg`), `${where}: no icon`).toBeHidden();
+          // The chip inside its column, its middle on the capsule's (1px).
+          expect(chip.x, `${where}: chip left`).toBeGreaterThanOrEqual(col.x - 0.5);
+          expect(chip.x + chip.width, `${where}: chip right`).toBeLessThanOrEqual(col.x + col.width + 0.5);
+          expect(Math.abs(chip.x + chip.width / 2 - (pill.x + pill.width / 2)), `${where}: chip centred on its capsule`).toBeLessThanOrEqual(1);
+          expect(word.x, `${where}: name inside its chip`).toBeGreaterThanOrEqual(chip.x);
+          expect(word.x + word.width, `${where}: name inside its chip`).toBeLessThanOrEqual(chip.x + chip.width);
+          // The chevron is the row's 18px: on the name's line, after it and inside the chip, or, with no room beside the
+          // name, wrapped wholly below the words' line, out of sight.
+          const line = await rect(page, `#lbl-${key} .lbl-words`);
+          // Where 큰 글씨 leaves no room in the column the chevron is gone from all three (checked below the loop).
+          const c = await page.locator(`#lbl-${key} .lbl-chev svg`).boundingBox();
+          if (c) expect(c.width, `${where}: chevron size`).toBe(18);
+          if (c && c.y < line.y + line.height) {
+            expect(Math.abs(c.y + c.height / 2 - (word.y + word.height / 2)), `${where}: chevron on the name's line`).toBeLessThanOrEqual(1);
+            expect(c.x, `${where}: chevron after the name`).toBeGreaterThanOrEqual(word.x + word.width);
+            expect(c.x + c.width, `${where}: chevron inside its chip`).toBeLessThanOrEqual(chip.x + chip.width);
+          }
+          // The words' line in the chip's middle (1px).
+          expect(Math.abs(line.y + line.height / 2 - (chip.y + chip.height / 2)), `${where}: words centred in the chip`).toBeLessThanOrEqual(1);
+        }
+        // One look across the row: the three chevrons shown, or none (with the app's font, none wraps out of sight).
+        const shown = await Promise.all(['driver', 'approach', 'putts'].map(async (k) => {
+          const [c, line] = await Promise.all([page.locator(`#lbl-${k} .lbl-chev svg`).boundingBox(), rect(page, `#lbl-${k} .lbl-words`)]);
+          return !!c && c.y < line.y + line.height;
+        }));
+        expect(new Set(shown).size, `chevrons alike across the row: ${shown}`).toBe(1);
+        // On a 390 phone there is room for them, in 큰 글씨 too; on a 360 or 375 phone in 큰 글씨 there is not.
+        expect(shown[0], 'chevrons shown').toBe(!big || width >= 390);
+        // The three names on one line (1px).
+        const ys = await Promise.all(['driver', 'approach', 'putts'].map(async (k) => { const r = await rect(page, `#name-${k}`); return r.y + r.height / 2; }));
+        expect(Math.max(...ys) - Math.min(...ys), 'names on one line').toBeLessThanOrEqual(1);
+        // The button still says what it opens; 상세 still shows 드라이버 and 퍼터 as icons.
+        await expect(page.locator('#lbl-approach')).toHaveAccessibleName('그린까지 샷 세부');
+        await page.getByRole('button', { name: '상세', exact: true }).tap();
+        await atRest(page);
+        for (const key of ['driver', 'putts']) {
+          await expect(page.locator(`#lbl-${key} .lbl-in > svg`), `상세 ${key} icon`).toBeVisible();
+          expect((await rect(page, `#name-${key}`)).width, `상세 ${key} name for the screen reader only`).toBeLessThanOrEqual(1);
+        }
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
+
+    test('기본’s names read 4.5:1 on the card, and the first one says 티샷 on a par 3 (v60)', async ({ page }) => {
+      await open(page);
+      await settled(page);
+      const card = await underCard(page);
+      for (const r of await contrastOf(page, ['#name-driver', '#name-approach', '#name-putts'].map((sel) => ({ sel, min: 4.5, unders: card })))) {
+        expect(r.ratio, `${r.sel}: ${r.nothing ? 'nothing read under it' : 'not found'}`).not.toBeNull();
+        expect(r.size, r.sel).toBeGreaterThanOrEqual(13);
+        expect(r.ratio!, r.sel).toBeGreaterThanOrEqual(4.5);
+      }
+      for (let i = 0; i < 3; i++) await page.locator('#next-hole').click();
+      await expect(page.locator('#hole-par')).toHaveText('Par 3');
+      await expect(page.locator('#name-driver')).toHaveText('티샷');
+      expect((await rect(page, '#name-driver')).width).toBeGreaterThan(20);
+      expect(await page.locator('#name-driver').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  });
+}
+
+test.describe('v60: 기본’s club names at 200%', () => {
+  test.use({ viewport: { width: 195, height: 422 }, isMobile: true, hasTouch: true, deviceScaleFactor: 4 });
+
+  for (const big of [false, true]) {
+    test(`each name stays whole in its chip, breaking onto two lines if it must${big ? ' in 큰 글씨' : ''} (v60)`, async ({ page }) => {
+      await open(page);
+      if (big) {
+        await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), big: true })), PREFS_KEY);
+        await page.reload();
+        await expect(page.locator('body')).toHaveClass(/big/);
+      }
+      await atRest(page);
+      for (const key of ['driver', 'approach', 'putts']) {
+        const [chip, col, word] = await Promise.all([rect(page, `#lbl-${key} .lbl-in`), rect(page, `.club-${key}`), rect(page, `#name-${key}`)]);
+        expect(word.width, `${key} shown`).toBeGreaterThan(10);
+        expect(await page.locator(`#name-${key}`).evaluate((el) => el.scrollWidth - el.clientWidth), `${key} whole`).toBeLessThanOrEqual(0);
+        expect(chip.x, `${key} chip left`).toBeGreaterThanOrEqual(col.x - 0.5);
+        expect(chip.x + chip.width, `${key} chip right`).toBeLessThanOrEqual(col.x + col.width + 0.5);
+        expect(word.y, `${key} name inside its chip`).toBeGreaterThanOrEqual(chip.y - 0.5);
+        expect(word.y + word.height, `${key} name inside its chip`).toBeLessThanOrEqual(chip.y + chip.height + 0.5);
+        // At most two lines (드라/이버), the chip between the card's tabs and its capsule, over neither.
+        const lines = await page.locator(`#name-${key}`).evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+        expect(lines, `${key} lines`).toBeLessThanOrEqual(2);
+        const [tabs, pill] = await Promise.all([rect(page, '.sheet .mode-tabs'), rect(page, `.club-${key} .pill`)]);
+        expect(chip.y, `${key} chip under the tabs`).toBeGreaterThanOrEqual(tabs.y + tabs.height - 0.5);
+        expect(chip.y + chip.height, `${key} chip above its capsule`).toBeLessThanOrEqual(pill.y + 0.5);
+        const button = await rect(page, `#lbl-${key}`);
+        expect(chip.y, `${key} chip inside its button`).toBeGreaterThanOrEqual(button.y - 0.5);
+        expect(chip.y + chip.height, `${key} chip inside its button`).toBeLessThanOrEqual(button.y + button.height + 0.5);
+      }
+      expect(await layoutFaults(page)).toEqual([]);
+      expect(await sideScroll(page)).toBe(0);
+    });
+  }
 });
