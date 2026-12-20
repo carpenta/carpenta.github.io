@@ -256,6 +256,37 @@ export function trends(entries: Entry[]): Trends {
   };
 }
 
+/** The past rounds of one month (v62), for the list's month headings. */
+export interface MonthGroup {
+  year: number;
+  month: number;
+  /** Newest first, as the list. */
+  entries: Entry[];
+  rounds: number;
+  /** Rounds with all 18 holes finished: only these make the average, as in the trends. */
+  full: number;
+  /** Their mean strokes; null when the month has none. */
+  average: number | null;
+}
+
+/** The kept rounds by the month they were played, newest month first. */
+export function monthGroups(entries: Entry[]): MonthGroup[] {
+  const groups: MonthGroup[] = [];
+  for (const e of newestFirst(entries)) {
+    const [year, month] = e.round.date.split('-').map(Number);
+    let g = groups[groups.length - 1];
+    if (!g || g.year !== year || g.month !== month) groups.push((g = { year, month, entries: [], rounds: 0, full: 0, average: null }));
+    g.entries.push(e);
+  }
+  for (const g of groups) {
+    const full = g.entries.map((e) => analyze(e.round)).filter((a) => a.totals.holes === HOLE_COUNT);
+    g.rounds = g.entries.length;
+    g.full = full.length;
+    g.average = full.length ? full.reduce((s, a) => s + a.totals.strokes, 0) / full.length : null;
+  }
+  return groups;
+}
+
 /** This round against the kept rounds on the same course (v61), for the round summary. */
 export interface CourseRecord {
   /** This round's place among the rounds on this course: the kept ones, then this. */
