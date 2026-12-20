@@ -1123,8 +1123,11 @@ button.mi:active { background: var(--fill-2); }
 .sum-stats div { padding: 7px 12px; border-radius: var(--r-tile); background: var(--paper); min-width: 0; }
 .sum-stats:has(> div:last-child:nth-child(odd)) > div:first-child { grid-column: 1 / -1; }
 .sum-stats dt { font-size: var(--t-s); font-weight: var(--w-label); color: var(--muted); }
-.sum-stats dd { margin: 3px 0 0; font-size: var(--t-l); font-weight: var(--w-value); white-space: nowrap; }
-.sum-stats dd small { font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); margin-left: 4px; }
+/* v61: the value first. Where a value and its small part do not fit on one line (이 코스's 베스트 and 평균 in 큰 글씨 on
+   a 360 phone, every tile at 200%), the small part moves under it, whole, rather than out of the tile. Either part
+   breaks at its space (베스트 / 84) only where it alone is wider than the tile, at 200%. */
+.sum-stats dd { margin: 3px 0 0; font-size: var(--t-l); font-weight: var(--w-value); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; }
+.sum-stats dd small { font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); }
 /* Said once under the tiles, on their text's edge, while no tee result is recorded. */
 .sum-hint { margin: 6px 12px 0; font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); text-wrap: pretty; }
 /* Where the round lost most: the label, 8px, then the value, no colon (v23); otherwise one plain sentence. */
