@@ -9,7 +9,7 @@ import {
   hasFinishedHole,
   hasRecord,
   loadHistory,
-  newestFirst,
+  monthGroups,
   preserveHistory,
   replaceEntry,
   restoreEntry,
@@ -17,6 +17,7 @@ import {
   trends,
   withoutEntry,
   type Entry,
+  type MonthGroup,
   type Trends,
 } from './history';
 import { h, setText } from './dom';
@@ -51,7 +52,7 @@ let entries: Entry[] = [];
 let unreadable: 'none' | 'kept' | 'failed' = 'none';
 let started = false;
 /** The mounted view, once renderHistory() has run. */
-let view: { list: HTMLOListElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement; undo: HTMLButtonElement } | null = null;
+let view: { list: HTMLElement; trends: HTMLElement; note: HTMLElement; empty: HTMLElement; status: HTMLElement; undo: HTMLButtonElement } | null = null;
 /**
  * The round just removed and its place (v50), for 되돌리기 beside what was said. Kept in memory only, until the rounds
  * change another way (kept, removed, brought in, or changed in another tab) or the page is reloaded.
@@ -100,6 +101,12 @@ function say(text: string): void {
 
 /* ---------- list and trends ---------- */
 
+/** v62: a round's day under its month's heading, "12월 14일"; the year is the heading's. */
+function monthDay(date: string): string {
+  const [, m, d] = date.split('-').map(Number);
+  return `${m}월 ${d}일`;
+}
+
 function item(e: Entry): HTMLLIElement {
   const a = analyze(e.round);
   const t = a.totals;
@@ -115,7 +122,7 @@ function item(e: Entry): HTMLLIElement {
       'data-id': e.id,
       'aria-label': `${when} ${where}, ${t.strokes}타 ${formatToPar(a.toPar)}, ${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`,
     },
-      h('span', { class: 'past-when' }, when),
+      h('span', { class: 'past-when' }, monthDay(e.round.date)),
       h('span', { class: 'past-score' }, `${t.strokes}타 `, h('span', { class: toParClass(a.toPar) }, formatToPar(a.toPar))),
       h('span', { class: 'past-where' }, where),
       h('span', { class: 'past-meta' }, `${t.holes}홀${putts}${a.entered ? ', 넣은 기록' : ob}`),
@@ -196,9 +203,22 @@ function renderTrends(box: HTMLElement, t: Trends): void {
   if (note) box.append(h('p', { class: 'muted small trend-note' }, note));
 }
 
+/**
+ * v62 (B27): one month's rounds under its heading, the month's count and the average of its whole rounds on the
+ * heading's line ("2라운드 · 평균 89.0"), as the trends average them; no average in a month without one.
+ */
+function month(g: MonthGroup): HTMLElement {
+  const id = `pm-${g.year}-${g.month}`;
+  const line = g.average === null ? `${g.rounds}라운드` : `${g.rounds}라운드 · 평균 ${one(g.average)}`;
+  return h('section', { class: 'past-month', 'aria-labelledby': id },
+    h('div', { class: 'pm-head' }, h('h3', { id }, `${g.year}년 ${g.month}월`), h('p', { class: 'pm-line' }, line)),
+    h('ol', { class: 'pm-list' }, ...g.entries.map(item)),
+  );
+}
+
 function render(): void {
   if (!view) return;
-  view.list.replaceChildren(...newestFirst(entries).map(item));
+  view.list.replaceChildren(...monthGroups(entries).map(month));
   view.empty.hidden = entries.length > 0;
   renderTrends(view.trends, trends(entries));
   view.note.hidden = unreadable === 'none';
@@ -401,7 +421,8 @@ export function renderHistory(container: HTMLElement, p: Page): void {
     unreadable = preserveHistory();
     window.addEventListener('storage', onStorage);
   }
-  const list = h('ol', { id: 'history-list', class: 'history-list', 'aria-label': '지난 라운드 목록' });
+  // v62: the rounds by month, each month a section with its own list.
+  const list = h('div', { id: 'history-list', class: 'history-list' });
   list.addEventListener('click', (event) => {
     const id = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]')?.dataset.id;
     const e = entries.find((x) => x.id === id);
