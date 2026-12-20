@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v60');
+  await expect(page.locator('#menu-version')).toHaveText('v61');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v60');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v61');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -7708,7 +7708,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v60');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v61');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -12824,5 +12824,107 @@ test.describe('v60: 기본’s club names at 200%', () => {
       expect(await layoutFaults(page)).toEqual([]);
       expect(await sideScroll(page)).toBe(0);
     });
+  }
+});
+
+// v61: the round summary's last tile tells this round's place among the kept rounds on its course, with the course's
+// best and average (whole rounds only, entered ones included), and only once there is a whole kept round to compare.
+test.describe('이 코스 기록 in 라운드 요약 (v61)', () => {
+  /**
+   * Plays every hole of the round on screen in par plus one on the first `over` holes, keeps `past` rounds (each par
+   * plus its number of holes in one more) on `course` (this round's own when not given), dated September, then
+   * finishes the round from 스코어카드: the summary is up and at rest.
+   */
+  async function finishOnCourse(page: Page, over: number, past: number[], course?: Record<string, unknown>) {
+    await page.evaluate(([rk, hk, n, list, other]) => {
+      const r = JSON.parse(localStorage.getItem(rk as string)!);
+      const play = (extra: number) => r.holes.map((h: { par: number }, i: number) => ({ ...h, driver: 1, approach: h.par - 3 + (i < extra ? 1 : 0), putts: 2 }));
+      const kept = (list as number[]).map((extra, i) => {
+        const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
+        return { id: `course-${i}`, endedAt: Date.parse(`${date}T18:00:00`), round: { ...r, date, holes: play(extra), closed: true, ...(other ? { course: other } : {}) } };
+      });
+      localStorage.setItem(hk as string, JSON.stringify(kept));
+      localStorage.setItem(rk as string, JSON.stringify({ ...r, holes: play(n as number), current: r.holes.length - 1, lastEdited: Date.now() }));
+    }, [STORAGE_KEY, HISTORY_KEY, over, past, course ?? null] as const);
+    await page.reload();
+    await showCard(page);
+    await page.locator('#finish-round').click();
+    await expect(page.locator('#summary')).toBeVisible();
+    await page.locator('#summary').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  }
+  const record = (page: Page) => page.locator('#sum-stats > div', { has: page.locator('dt', { hasText: '이 코스' }) });
+
+  test('says the nth round, the best and the average, as the last tile, read as one tile', async ({ page }) => {
+    await open(page);
+    await finishOnCourse(page, 15, [18, 12, 16]);
+    await expect(page.locator('#sum-total')).toHaveText('87');
+    await expect(record(page)).toHaveCount(1);
+    await expect(record(page).locator('dt')).toHaveText('이 코스 4번째');
+    // 90, 84, 88 and this 87: the best 84, the average 87.25 to one place.
+    await expect(record(page).locator('dd')).toHaveText('베스트 84평균 87.3');
+    await expect(record(page).locator('dd small')).toHaveText('평균 87.3');
+    await expect(page.locator('#sum-stats > div').last()).toHaveText('이 코스 4번째베스트 84평균 87.3');
+  });
+
+  test('says 새 베스트 when this round beats every kept whole round', async ({ page }) => {
+    await open(page);
+    await finishOnCourse(page, 15, [18]);
+    await expect(record(page).locator('dt')).toHaveText('이 코스 2번째');
+    await expect(record(page).locator('dd')).toHaveText('새 베스트평균 88.5');
+  });
+
+  test('stays away on a course with no kept round, on another course, and when a hole is not recorded', async ({ page }) => {
+    await open(page);
+    await finishOnCourse(page, 15, []);
+    await expect(page.locator('#sum-stats')).toBeVisible();
+    await expect(record(page)).toHaveCount(0);
+    await page.getByRole('button', { name: '요약 닫기' }).click();
+    await finishOnCourse(page, 15, [12], { id: 'raon', name: '라온', front: '레이크', back: '마운틴' });
+    await expect(record(page)).toHaveCount(0);
+    await page.getByRole('button', { name: '요약 닫기' }).click();
+    await seed(page, { 17: { driver: 0, approach: 0, putts: 0 } }, 17);
+    await showCard(page);
+    await page.locator('#finish-round').click();
+    await page.getByRole('button', { name: '그대로 마치기' }).click();
+    await expect(page.locator('#summary')).toBeVisible();
+    await expect(page.locator('#sum-count')).toHaveText('17홀만 기록했어요. 기록한 홀만 계산해요');
+    await expect(record(page)).toHaveCount(0);
+  });
+
+  for (const [width, height] of [[360, 740], [375, 667], [390, 844], [195, 422]] as const) {
+    for (const big of [false, true]) {
+      test(`stays whole in its tile at ${width}×${height}${big ? ' in 큰 글씨' : ''}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await setBig(page, big);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        await finishOnCourse(page, 15, [18, 12, 16]);
+        await record(page).scrollIntoViewIfNeeded();
+        const tile = await spanOf(page, '#sum-stats > div:last-child');
+        const stats = await spanOf(page, '#sum-stats');
+        expect(tile.x, 'inside the tiles').toBeGreaterThanOrEqual(stats.x - 0.5);
+        expect(tile.x + tile.width, 'inside the tiles').toBeLessThanOrEqual(stats.x + stats.width + 0.5);
+        const out = await page.locator('#sum-stats dt, #sum-stats dd').evaluateAll((list) => list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+        expect(out, 'every name and value inside its tile').toEqual([]);
+        // On a phone every other value stays one line, as before; this one too in normal type.
+        if (width > 195) expect((await oneLine(page, '#sum-stats dd')).slice(0, -1), 'the other values one line').not.toContain(false);
+        const [single] = await oneLine(page, '#sum-stats > div:last-child dd');
+        if (width > 195 && !big) expect(single, 'one line').toBe(true);
+        // Where 평균 does not fit beside 베스트, it sits under it, on the value's left edge, inside the tile.
+        const dd = await spanOf(page, '#sum-stats > div:last-child dd');
+        const small = await spanOf(page, '#sum-stats > div:last-child dd small');
+        if (!single) within1px(small.x, dd.x, '평균 under 베스트');
+        expect(small.y + small.height, '평균 inside the tile').toBeLessThanOrEqual(tile.y + tile.height + 0.5);
+        const tiles = await spansOf(page, '#sum-stats > div');
+        for (const t of tiles) for (const u of tiles) if (Math.abs(t.y - u.y) < 1) within1px(t.height, u.height, 'tiles in a row');
+        // The same ground and ink as the first tile, whose contrast the summary's contrast test holds.
+        const looks = await page.locator('#sum-stats > div').evaluateAll((list) => list.map((el) => [getComputedStyle(el).backgroundColor,
+          ...['dt', 'dd', 'dd small'].map((s) => getComputedStyle(el.querySelector(s)!).color)]));
+        expect(looks[looks.length - 1]).toEqual(looks[0]);
+        expect(await page.locator('#summary').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
   }
 });

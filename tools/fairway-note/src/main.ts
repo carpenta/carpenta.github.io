@@ -57,7 +57,7 @@ import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, ty
 import { openQuickEntry } from './quick-entry';
 import { inAppBrowser, openInAppNotice, pageAddress } from './in-app';
 import { homePhone, openHomeSteps } from './home-steps';
-import { HISTORY_KEY, courseName, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
+import { HISTORY_KEY, courseName, courseRecord, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
 import { openFixHole } from './fix-hole';
 import { renderBackup } from './backup-view';
 import { createRoundShare, dressRoundButtons } from './share-round';
@@ -1778,6 +1778,8 @@ function renderSummary(): void {
   const hit = drives.filter(({ x }) => teeTag(x) === 'fairway').length;
   const half = (n: typeof a.front) => (n.holes ? [`${n.strokes}타`, toParText(n.strokes - n.par)] : ['기록 없음', '']);
   const best = a.best ? round.holes[a.best.hole - 1] : null;
+  // v61: this round among the kept rounds on its course, once one whole round is kept there to compare with.
+  const course = courseRecord(loadHistory(), round);
   // One value per tile, on one line (v23). 페어웨이 안착 waits for a tee result; until then its hint is said once, under the tiles.
   $('sum-stats').replaceChildren(
     // A 9-hole round has no other nine to compare.
@@ -1790,6 +1792,8 @@ function renderSummary(): void {
     tile('베스트 홀', a.best && best ? `${a.best.hole}번 홀` : '–', a.best && best ? scoreWord(strokes(best), best.par) : ''),
     // 업앤다운 (v28), once an 어프로치 was recorded in 상세, as the share image has it.
     a.split.upDown.chances ? tile('업앤다운', `${a.split.upDown.made}/${a.split.upDown.chances}`, rateSub(a.split.upDown.made, a.split.upDown.chances)) : '',
+    // Last, after this round's own tiles: 새 베스트 needs no number, the ring above says it.
+    course ? tile(`이 코스 ${course.nth}번째`, course.newBest ? '새 베스트' : `베스트 ${course.best}`, `평균 ${one(course.average)}`) : '',
   );
   $('sum-hint').hidden = drives.length > 0 || !t.holes;
   // Where the round lost most: the label, then the value, no colon between (v23); otherwise one sentence.
