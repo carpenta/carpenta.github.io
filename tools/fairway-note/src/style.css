@@ -1218,7 +1218,7 @@ button.ct-col:active, .sum-actions > :active, .round-actions > :active { backgro
 /* ---------- type: three weights (v15 on 기록, v23 everywhere): values 800, labels 600, helper text 400; size and colour
    make the rest of the hierarchy. Tabular digits wherever numbers line up. ---------- */
 .hole-n { font-weight: var(--w-value); }
-.ct, .strip-row, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
+.ct, .strip-row, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .pm-line, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
 
 /* ---------- first-run and empty states (v13) ---------- */
 .pk-first { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; font-size: var(--t-m); font-weight: var(--w-help); color: var(--on-dark-soft); }
