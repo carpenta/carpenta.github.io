@@ -1,4 +1,4 @@
-import { COUNTERS, HOLE_COUNT, TAGGED, analyze, finished, played, roundLabel, type Analysis, type Round } from './round';
+import { COUNTERS, HOLE_COUNT, TAGGED, analyze, finished, played, roundCourse, roundLabel, type Analysis, type Round } from './round';
 import { keepAside, readRound, store } from './storage';
 
 /** Past rounds, in the order they were kept. The round being recorded stays in its own key. */
@@ -253,6 +253,57 @@ export function trends(entries: Entry[]): Trends {
     series: latest.map(({ a }) => a.totals.strokes),
     dates: latest.map(({ day }) => day),
     entered: latest.map(({ a }) => a.entered),
+  };
+}
+
+/** This round against the kept rounds on the same course (v61), for the round summary. */
+export interface CourseRecord {
+  /** This round's place among the rounds on this course: the kept ones, then this. */
+  nth: number;
+  /** The fewest strokes in a whole round on this course, this one included. */
+  best: number;
+  /** Strokes per whole round on this course, this one included. */
+  average: number;
+  /** This round beats every whole round kept before it (a tie is not new). */
+  newBest: boolean;
+}
+
+/**
+ * The same course: the bundled course by id, a course typed in by hand by name, both nines, and the number of holes,
+ * so a 9-hole round is compared with 9-hole rounds on the same nine. Rounds kept before courses could be chosen are
+ * the default course, as everywhere (`roundCourse`).
+ */
+function courseKey(round: Round): string {
+  const c = roundCourse(round);
+  return JSON.stringify([c.id ?? `name:${c.name}`, c.front, c.back, round.holes.length]);
+}
+
+/** Every hole of the round counts toward its score: only such rounds make a best and an average. */
+function whole(round: Round): number | null {
+  const a = analyze(round);
+  return a.totals.holes === round.holes.length ? a.totals.strokes : null;
+}
+
+/**
+ * The record of `round` on its course, or null when there is nothing to compare: this round has a hole not counted, or
+ * no whole round is kept on the course yet. Entered rounds (strokes only, v44) are whole rounds like any other (the
+ * user's call). A kept round with holes missing still counts toward the nth. This round is never counted twice, even
+ * when a copy of it is already kept.
+ */
+export function courseRecord(entries: Entry[], round: Round): CourseRecord | null {
+  const mine = whole(round);
+  if (mine === null) return null;
+  const key = courseKey(round);
+  const self = fingerprint(round);
+  const same = entries.filter((e) => courseKey(e.round) === key && fingerprint(e.round) !== self);
+  const before = same.map((e) => whole(e.round)).filter((n): n is number => n !== null);
+  if (!before.length) return null;
+  const all = [...before, mine];
+  return {
+    nth: same.length + 1,
+    best: Math.min(...all),
+    average: all.reduce((s, n) => s + n, 0) / all.length,
+    newBest: mine < Math.min(...before),
   };
 }
 
