@@ -757,9 +757,17 @@ body.big .legend { --lg-col: 100px; }
    of no length, which stays round however the line is stretched. The first and last days under its ends. */
 .spark-line .spark-dot { fill: none; stroke: var(--turf); stroke-width: 7; stroke-linecap: round; }
 .spark-dates { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-s); font-weight: var(--w-help); color: var(--muted); }
-.history-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.history-list { margin: 4px 0 0; display: grid; }
+.history-list ol { list-style: none; margin: 0; padding: 0; display: grid; }
 .history-list li + li { border-top: 1px solid var(--line); }
 .history-list:empty { display: none; }
+/* v62 (B27): the rounds by month. A month's heading sits on its rounds (6px, then the row's own 10px) and apart from the
+   month before (20px, no line), so the space says which rounds it heads. Its count and average on the heading's
+   baseline at the card's right edge, under the heading where the two do not fit on one line. */
+.past-month + .past-month { margin-top: 20px; }
+.pm-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 8px; padding: 4px 0 6px; }
+.pm-head h3 { margin: 0; font-size: var(--t-m); font-weight: var(--w-label); }
+.pm-line { font-size: var(--t-s); color: var(--muted); }
 /* The text on the card's edges like everything else in it; only the pressed background reaches 4px past them (v17). */
 /* Each line's two ends on one baseline, the score on its date's whatever the font's ascent; the lines centred (v18). */
 .past-item {
@@ -1210,7 +1218,7 @@ button.ct-col:active, .sum-actions > :active, .round-actions > :active { backgro
 /* ---------- type: three weights (v15 on 기록, v23 everywhere): values 800, labels 600, helper text 400; size and colour
    make the rest of the hierarchy. Tabular digits wherever numbers line up. ---------- */
 .hole-n { font-weight: var(--w-value); }
-.ct, .strip-row, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
+.ct, .strip-row, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .pm-line, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
 
 /* ---------- first-run and empty states (v13) ---------- */
 .pk-first { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; font-size: var(--t-m); font-weight: var(--w-help); color: var(--on-dark-soft); }

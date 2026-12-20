@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v61');
+  await expect(page.locator('#menu-version')).toHaveText('v62');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v61');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v62');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -4925,7 +4925,9 @@ test('keeps a finished round among past rounds when a new one starts', async ({ 
 
   await expect(pastItems(page)).toHaveCount(1);
   const item = pastItems(page).first();
-  await expect(item.locator('.past-when')).toHaveText(/^\d{4}년 \d{1,2}월 \d{1,2}일$/);
+  // v62: the day under its month's heading, the year in the heading.
+  await expect(item.locator('.past-when')).toHaveText(/^\d{1,2}월 \d{1,2}일$/);
+  await expect(page.locator('#history-list h3')).toHaveText([/^\d{4}년 \d{1,2}월$/]);
   await expect(item.locator('.past-where')).toHaveText('에버리스 골프리조트 새별·레이크');
   await expect(item.locator('.past-score')).toHaveText('9타 +1');
   await expect(item.locator('.past-meta')).toHaveText('2홀, 퍼트 4, OB 1');
@@ -4957,7 +4959,8 @@ test('the earlier-day banner keeps the old round among past rounds too', async (
   await page.getByRole('button', { name: '이 코스로 시작' }).click();
   await expect(page.locator('#stale')).toBeHidden();
   await expect(pastItems(page)).toHaveCount(1);
-  await expect(pastItems(page).first().locator('.past-when')).toHaveText('2026년 1월 1일');
+  await expect(pastItems(page).first().locator('.past-when')).toHaveText('1월 1일');
+  await expect(page.locator('#history-list h3')).toHaveText(['2026년 1월']);
   await expect(pastItems(page).first().locator('.past-score')).toHaveText('4타 E');
 });
 
@@ -4973,7 +4976,8 @@ test('a new course from the earlier-day picker keeps the earlier round among pas
   await expect(page.locator('#picker')).toBeHidden();
   await expect(page.locator('#sum-strokes')).toHaveText('0');
   await expect(pastItems(page)).toHaveCount(1);
-  await expect(pastItems(page).first().locator('.past-when')).toHaveText('2026년 1월 1일');
+  await expect(pastItems(page).first().locator('.past-when')).toHaveText('1월 1일');
+  await expect(page.locator('#history-list h3')).toHaveText(['2026년 1월']);
 
   // Going back continues the earlier round, so nothing new is kept.
   await earlier('2026-01-02');
@@ -7708,7 +7712,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v61');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v62');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -9792,7 +9796,7 @@ test('지난 라운드 넣기 keeps a past round from chips on the off-par holes
   await expect(page.locator('#qa-sub')).toHaveText('3·6·8·10·12·15·17번 홀을 파로 저장할까요, 비워 둘까요?');
   await page.locator('#qa-par').click();
   await expect(page.locator('#quick')).toBeHidden();
-  const first = page.locator('#history-list > li').first();
+  const first = page.locator('#history-list li').first();
   await expect(first).toContainText('85타');
   await expect(first).toContainText('넣은 기록');
   // Never backed up: v43's rule asks for a backup after an entered round too.
@@ -10139,7 +10143,7 @@ test('지난 라운드 넣기 takes an eagle and a double par, and the round add
   await expect(page.locator('#qe-total')).toHaveText('11타 (+2)');
   await page.locator('#qe-save').click();
   await page.locator('#qa-par').click();
-  const first = page.locator('#history-list > li').first();
+  const first = page.locator('#history-list li').first();
   await expect(first).toContainText('74타');
   await first.locator('button').first().click();
   const past = page.locator('#past');
@@ -11060,7 +11064,7 @@ test('넣기 takes a round hole by hole from hole 1: strokes then putts, 36 taps
   // Every hole decided: nothing to ask.
   await expect(page.locator('#qe-ask')).toBeHidden();
   await expect(page.locator('#quick')).toBeHidden();
-  const item = page.locator('#history-list > li').first();
+  const item = page.locator('#history-list li').first();
   await expect(item).toContainText('86타');
   // Putts on 17 of the 18 holes: the list leaves them out, as it does for any round without them on every hole.
   await expect(item).toContainText('18홀, 넣은 기록');
@@ -11185,12 +11189,12 @@ test('saving 넣기 with cells not pressed asks once: 비워 두기 leaves them 
   await page.locator('#qa-close').click();
   await expect(ask).toBeHidden();
   await expect(page.locator('#quick')).toBeVisible();
-  await expect(page.locator('#history-list > li')).toHaveCount(0);
+  await expect(page.locator('#history-list li')).toHaveCount(0);
   // 비워 두기: a round of six holes, the others counted nowhere.
   await page.locator('#qe-save').click();
   await page.locator('#qa-empty').click();
   await expect(page.locator('#quick')).toBeHidden();
-  const item = page.locator('#history-list > li').first();
+  const item = page.locator('#history-list li').first();
   await expect(item).toContainText(`${six}타`);
   await expect(item).toContainText('6홀, 넣은 기록');
   await item.locator('button').first().click();
@@ -11213,7 +11217,7 @@ test('saving 넣기 with cells not pressed asks once: 비워 두기 leaves them 
   await page.locator('#qe-save').click();
   await page.locator('#qa-par').click();
   await expect(page.locator('#quick')).toBeHidden();
-  const full = page.locator('#history-list > li').nth(1);
+  const full = page.locator('#history-list li').nth(1);
   await expect(full).toContainText(`${pars.reduce((s, p) => s + p, 0) + 6}타`);
   await expect(full).toContainText('18홀, 넣은 기록');
 });
@@ -11486,8 +11490,8 @@ test('the first screen offers 오늘 친 라운드 넣기 over 이 코스로 시
   await expect(page.locator('#quick')).toBeHidden();
   await expect(page.locator('#picker')).toBeHidden();
   await expect(page.locator('#hist-view')).toBeVisible();
-  await expect(page.locator('#history-list > li')).toHaveCount(1);
-  await expect(page.locator('#history-list > li').first()).toContainText('90타');
+  await expect(page.locator('#history-list li')).toHaveCount(1);
+  await expect(page.locator('#history-list li').first()).toContainText('90타');
   await expect(page.locator('#now-continue')).toHaveText('코스 고르고 시작');
   // Starting a new round from the menu offers no such button: there is a round to replace.
   await menu(page, '새 라운드');
@@ -12923,6 +12927,113 @@ test.describe('이 코스 기록 in 라운드 요약 (v61)', () => {
           ...['dt', 'dd', 'dd small'].map((s) => getComputedStyle(el.querySelector(s)!).color)]));
         expect(looks[looks.length - 1]).toEqual(looks[0]);
         expect(await page.locator('#summary').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        expect(await sideScroll(page)).toBe(0);
+      });
+    }
+  }
+});
+
+// v62 (B27): the past rounds by the month they were played, newest first; each month's heading has its count and the
+// average of its whole 18-hole rounds on the heading's line, and the rounds under it say the day without the year.
+test.describe('지난 라운드 by month (v62)', () => {
+  /** Kept rounds, all par 4 with two putts: `played` holes (18 when not given), the first `over` of them in 5. */
+  async function keepRounds(page: Page, rounds: [date: string, over: number, played?: number][]) {
+    await page.evaluate(([key, list]) => {
+      const value = list.map(([date, over, played = 18], i) => {
+        const holes = Array.from({ length: 18 }, (_, h) => (h < played
+          ? { par: 4, driver: 1, approach: h < over ? 2 : 1, putts: 2, ob: 0, mulligan: 0 }
+          : { par: 4, driver: 0, approach: 0, putts: 0, ob: 0, mulligan: 0 }));
+        return { id: `month-${i}`, endedAt: Date.parse(`${date}T18:00:00`), round: { version: 1, date, current: 17, holes } };
+      });
+      localStorage.setItem(key, JSON.stringify(value));
+    }, [HISTORY_KEY, rounds] as const);
+    await page.reload();
+    await showPast(page);
+    await expect(pastItems(page)).toHaveCount(rounds.length);
+  }
+  const ROUNDS: [string, number, number?][] = [['2026-12-06', 17], ['2027-01-03', 10], ['2026-11-29', 6, 12], ['2026-12-14', 15]];
+
+  test('groups the rounds newest month first, each heading with its count and whole-round average, the days without the year', async ({ page }) => {
+    await open(page);
+    await keepRounds(page, ROUNDS);
+    await expect(page.locator('#history-list h3')).toHaveText(['2027년 1월', '2026년 12월', '2026년 11월']);
+    // 89 and 87 in December; November's one round has 12 holes, so no average.
+    await expect(page.locator('#history-list .pm-line')).toHaveText(['1라운드 · 평균 82.0', '2라운드 · 평균 88.0', '1라운드']);
+    await expect(page.locator('#history-list .past-when')).toHaveText(['1월 3일', '12월 14일', '12월 6일', '11월 29일']);
+    await expect(page.locator('#history-list .past-score')).toHaveText(['82타 +10', '87타 +15', '89타 +17', '54타 +6']);
+    // Each month a region named by its heading, its rounds its own list; a round still names its whole day.
+    const december = page.getByRole('region', { name: '2026년 12월' });
+    await expect(december.getByRole('listitem')).toHaveCount(2);
+    await expect(december.getByRole('list')).toHaveCount(1);
+    await expect(december.locator('.past-item').first()).toHaveAttribute('aria-label', /^2026년 12월 14일 /);
+    // A tap still opens the round.
+    await december.locator('.past-item').nth(1).click();
+    await expect(page.locator('#past')).toBeVisible();
+    await expect(page.locator('#past .tot-n')).toHaveText('89타');
+  });
+
+  test('takes a round in and out of its month as it is kept and removed', async ({ page }) => {
+    await open(page);
+    await keepRounds(page, [['2026-12-14', 15]]);
+    await expect(page.locator('#history-list .pm-line')).toHaveText(['1라운드 · 평균 87.0']);
+    await page.evaluate(([key]) => {
+      const list = JSON.parse(localStorage.getItem(key)!);
+      list.push({ ...list[0], id: 'month-more', endedAt: list[0].endedAt + 1, round: { ...list[0].round, date: '2026-12-20', holes: list[0].round.holes.map((h: object) => ({ ...h, approach: 1 })) } });
+      localStorage.setItem(key, JSON.stringify(list));
+    }, [HISTORY_KEY] as const);
+    await page.reload();
+    await showPast(page);
+    await expect(page.locator('#history-list h3')).toHaveText(['2026년 12월']);
+    await expect(page.locator('#history-list .pm-line')).toHaveText(['2라운드 · 평균 79.5']);
+    await expect(page.locator('#history-list .past-when')).toHaveText(['12월 20일', '12월 14일']);
+  });
+
+  for (const [width, height] of [[360, 740], [375, 667], [390, 844], [195, 422]] as const) {
+    for (const big of [false, true]) {
+      test(`headings on the rows' edges, inside the card, nearer their own rounds, at ${width}×${height}${big ? ' in 큰 글씨' : ''}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await setBig(page, big);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        await keepRounds(page, ROUNDS);
+        const list = await spanOf(page, '#history-list');
+        const when = await spanOf(page, '#history-list .past-when');
+        const meta = await spanOf(page, '#history-list .past-meta');
+        const heads = await spansOf(page, '#history-list h3');
+        const lines = await spansOf(page, '#history-list .pm-line');
+        for (const [i, head] of heads.entries()) {
+          const line = lines[i];
+          within1px(head.x, when.x, `heading ${i + 1} on the days' left edge`);
+          // Beside the heading on its line, on the rows' right edge; under it where the two do not fit, on its left edge.
+          if (line.y < head.y + head.height - 1) within1px(line.x + line.width, meta.x + meta.width, `line ${i + 1} on the rows' right edge`);
+          else within1px(line.x, head.x, `line ${i + 1} under its heading`);
+          for (const [what, s] of [['heading', head], ['line', line]] as const) {
+            expect(s.x, `${what} ${i + 1} inside the card`).toBeGreaterThanOrEqual(list.x - 0.5);
+            expect(s.x + s.width, `${what} ${i + 1} inside the card`).toBeLessThanOrEqual(list.x + list.width + 0.5);
+          }
+        }
+        if (width > 195) expect(await oneLine(page, '#history-list .pm-line'), 'each line one line').not.toContain(false);
+        // Nearer its own first round than the month before's last round.
+        const months = await page.locator('#history-list .past-month').evaluateAll((list) => list.map((m) => {
+          const head = m.querySelector('.pm-head')!.getBoundingClientRect();
+          const rows = [...m.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+          return { top: head.top, bottom: head.bottom, first: rows[0].top, last: rows[rows.length - 1].bottom };
+        }));
+        for (let i = 1; i < months.length; i++) {
+          expect(months[i].first - months[i].bottom, `month ${i + 1} heading nearer its rounds`).toBeLessThan(months[i].top - months[i - 1].last);
+        }
+        // The rows' own ink: the heading as the day, its line as the course and holes, whose contrast the list's tests hold.
+        const ink = await page.evaluate(() => {
+          const c = (s: string) => getComputedStyle(document.querySelector(s)!);
+          return [c('#history-list h3').color, c('#history-list .past-when').color, c('#history-list .pm-line').color, c('#history-list .past-meta').color,
+            c('#history-list h3').fontWeight, c('#history-list .past-when').fontWeight];
+        });
+        expect(ink[0]).toBe(ink[1]);
+        expect(ink[2]).toBe(ink[3]);
+        expect(ink[4]).toBe(ink[5]);
+        const out = await page.locator('#history-list h3, #history-list .pm-line, #history-list .past-when').evaluateAll((list) => list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+        expect(out, 'no heading, line or day cut').toEqual([]);
         expect(await sideScroll(page)).toBe(0);
       });
     }

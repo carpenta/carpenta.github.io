@@ -1,3 +1,3 @@
 /** The design round shipped. Each improvement round adds one (see docs/IMPROVEMENTS.md). */
-export const VERSION = 61;
+export const VERSION = 62;
 export const VERSION_LABEL = `v${VERSION}`;

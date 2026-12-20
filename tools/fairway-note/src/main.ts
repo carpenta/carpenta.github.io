@@ -2240,7 +2240,8 @@ function renderNow(a: Analysis = analyze(round)): void {
   setText(score, roundless ? '' : t.holes ? `${t.strokes}타 ${toParText(a.toPar)}` : '아직 없음');
   score.classList.toggle('under', t.holes > 0 && a.toPar < 0);
   score.classList.toggle('none', !t.holes);
-  const kept = document.querySelectorAll('#history-list > li').length;
+  // v62: the rounds sit in their month's list.
+  const kept = document.querySelectorAll('#history-list li').length;
   // A count, never the empty card's own sentence again (v23).
   setText($('hist-sub'), `보관한 라운드 ${kept}개`);
   // The backup reminder after keeping a round; the home-screen card otherwise (once a round is kept, until 알겠어요,
