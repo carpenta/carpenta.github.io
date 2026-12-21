@@ -28,6 +28,8 @@ import { createRoundShare, dressRoundButtons, type RoundShare } from './share-ro
 export interface Page {
   /** The round being recorded. */
   current(): Round;
+  /** v63: the kept rounds changed, here or in another tab. */
+  changed?(): void;
   /** Makes an imported round the one being recorded. */
   replace(next: Round): void;
   /** Scorecard tables and the total line, without links to holes. */
@@ -236,6 +238,7 @@ export function refreshHistory(): void {
   // v50: any change to the rounds ends the chance to bring back the one removed (removeShown offers it again after).
   offerUndo(null);
   render();
+  page?.changed?.();
 }
 
 /** Shows 되돌리기 for a round just removed, taking the focus its button had, or puts it away. */

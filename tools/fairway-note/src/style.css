@@ -1465,6 +1465,10 @@ body.big .pen-lbl { line-height: 18px; }
   background: var(--white); box-shadow: var(--sh-float); font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; color: var(--ink);
 }
 .mt-len, .mt-hd { color: var(--muted); font-weight: var(--w-label); }
+/* v63 (B6, the user's pick of A): 지난번 beside the length, on a plate of the same make; its word soft, its number in full ink. */
+.last-time { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; font-size: var(--t-s); font-weight: var(--w-label); white-space: nowrap; }
+.last-time[hidden], .last-time.aside { display: none; }
+.last-time b { font-weight: inherit; color: var(--on-glass); }
 .progress {
   flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-ctl);
   background: var(--white); box-shadow: var(--sh-float); font-size: var(--t-s); white-space: nowrap;
@@ -1505,9 +1509,9 @@ body.big .pen-lbl { line-height: 18px; }
 /* The OpenStreetMap credit in 홀 안내 and 앱 정보 (v27): a link inside the sentence, underlined so it reads as one. */
 .hi-osm a, .ab-foot a, .ab-site a { color: var(--turf); font-weight: var(--w-label); text-decoration: underline; text-underline-offset: 2px; }
 .hi-link { margin-top: 10px; height: 48px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); font-size: var(--t-m); font-weight: var(--w-label); color: var(--turf); text-decoration: none; }
-body.big .meta { height: 32px; }
+body.big :is(.meta, .last-time) { height: 32px; }
 body.big .prog { height: 24px; }
-@media (max-height: 599px) { body.big .meta { height: 28px; } body.big .prog { height: 20px; } }
+@media (max-height: 599px) { body.big :is(.meta, .last-time) { height: 28px; } body.big .prog { height: 20px; } }
 
 /* ---------- saved records gone or unreadable: the first screen's card ---------- */
 .pk-missing { flex: none; margin: 16px var(--m) 0; padding: 14px 16px; border-radius: var(--r-card); background: var(--sand-tint); box-shadow: var(--sh-raise); outline: 1px solid var(--sand); outline-offset: -1px; color: var(--sand-ink); }
@@ -1747,8 +1751,9 @@ details.shot-details > summary { margin: 16px 0 8px; font-size: var(--t-m); colo
 .badge[data-tone='par'] #hole-strokes { color: var(--lime); }
 
 /* The chip row: the length (a tap lists every tee) and 홀 안내, map glass. */
-#hole-info .meta, #hole-info .info-chip { background: var(--map-glass); -webkit-backdrop-filter: var(--map-blur); backdrop-filter: var(--map-blur); box-shadow: var(--glass-drop); color: var(--on-glass); text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+#hole-info .meta, #hole-info .last-time, #hole-info .info-chip { background: var(--map-glass); -webkit-backdrop-filter: var(--map-blur); backdrop-filter: var(--map-blur); box-shadow: var(--glass-drop); color: var(--on-glass); text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
 #hole-info .meta { padding: 0; }
+#hole-info .last-time { color: var(--on-glass-soft); }
 .dist { height: 100%; padding: 0 12px; border-radius: var(--r-ctl); color: inherit; font: inherit; }
 .dist:disabled { cursor: default; color: inherit; }
 .dist .mt-len { color: var(--on-glass); }
@@ -2558,7 +2563,7 @@ html body .hole-nav .round:disabled, html body .sc-top .edit:not(.on) {
   background: var(--key-grain), var(--key); box-shadow: var(--key-edge), var(--key-seat); border-radius: var(--r-key);
   outline: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-html body #hole-info :is(.meta, .info-chip) {
+html body #hole-info :is(.meta, .last-time, .info-chip) {
   background: var(--key-grain), var(--key); box-shadow: var(--key-edge), var(--key-seat); border-radius: var(--r-key);
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }

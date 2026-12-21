@@ -57,7 +57,7 @@ import { keepBeforeNewRound, newRoundQuestion, refreshHistory, renderHistory, ty
 import { openQuickEntry } from './quick-entry';
 import { inAppBrowser, openInAppNotice, pageAddress } from './in-app';
 import { homePhone, openHomeSteps } from './home-steps';
-import { HISTORY_KEY, courseName, courseRecord, hasFinishedHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
+import { HISTORY_KEY, courseName, courseRecord, hasFinishedHole, lastOnHole, loadHistory, readHistory, saveHistory, withRound, type Entry } from './history';
 import { openFixHole } from './fix-hole';
 import { renderBackup } from './backup-view';
 import { createRoundShare, dressRoundButtons } from './share-round';
@@ -492,10 +492,16 @@ function fitSwitcher(): void {
   if (range.getBoundingClientRect().width > sub.getBoundingClientRect().width + 0.01 || right > $('badge').getBoundingClientRect().left - 6) setText(sub, sub.dataset.par);
 }
 
-/** Keeps the header to one row beside the badge: HDCP steps aside first, then the length (both stay in 홀 안내). */
+/**
+ * Keeps the header to one row beside the badge: 지난번 steps aside first (v63: a 320px phone in 큰 글씨 has no room for it
+ * beside the hole's picture), then HDCP, then the length (both stay in 홀 안내).
+ */
 function fitMeta(): void {
   const meta = $('meta');
+  const last = $('last-time');
   meta.classList.remove('tight', 'tighter');
+  last.classList.remove('aside');
+  if (meta.scrollWidth > meta.clientWidth + 1) last.classList.add('aside');
   if (meta.scrollWidth > meta.clientWidth + 1) meta.classList.add('tight');
   if (meta.scrollWidth > meta.clientWidth + 1) meta.classList.add('tighter');
 }
@@ -517,7 +523,7 @@ function artBand(): ArtBand {
   const top = Math.max(bar, banners.height > 0 ? banners.bottom : 0);
   // The hole itself keeps clear of the pills (v38): the drawing shows through them, but the tee, the green and the flag
   // are never under one.
-  const keep = [...document.querySelectorAll('#hole-info > :is(.meta, .progress, .info-chip, .thumb)')]
+  const keep = [...document.querySelectorAll('#hole-info > :is(.meta, .last-time, .progress, .info-chip, .thumb)')]
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0 && r.bottom > top)
     .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
@@ -1097,6 +1103,16 @@ function teeText(tag: ShotTag<'driver'>, par: Par): string {
   return tag === 'fairway' && par === 3 ? '온그린' : TAG_LABELS.driver[tag];
 }
 
+/**
+ * 지난번 (v63): this hole's strokes in the newest kept round on this course that recorded it, beside the length. It stays
+ * once the hole is recorded, next to the badge's strokes this time (the user's call).
+ */
+function renderLast(): void {
+  const last = lastOnHole(loadHistory(), round, round.current);
+  setText($('last-n'), last === null ? '' : String(last));
+  $('last-time').hidden = last === null;
+}
+
 let lastMark = '';
 
 function renderEntry(a: Analysis, changed?: string): void {
@@ -1151,6 +1167,7 @@ function renderEntry(a: Analysis, changed?: string): void {
   // every tee where the course gives more than one.
   setText($('nav-par'), String(cur.par));
   setText($('nav-hcp'), info?.si ? String(info.si) : '–');
+  renderLast();
   const playing = roundCourse(round);
   setText($('round-name'), [playing.name, round.current < 9 ? playing.front : playing.back].filter(Boolean).join(' · '));
   const tees = info?.distances ?? [];
@@ -2595,6 +2612,11 @@ registerOffline();
 // What the past rounds and backup views borrow from the page; each mounts into its own container.
 const lent: Page = {
   current: () => round,
+  // v63: a round kept, deleted or imported can change what this hole took last time.
+  changed: () => {
+    renderLast();
+    fitMeta();
+  },
   replace: (next) => {
     stale = false;
     roundless = false;
