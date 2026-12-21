@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v62');
+  await expect(page.locator('#menu-version')).toHaveText('v63');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v62');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v63');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -7712,7 +7712,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v62');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v63');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -13035,6 +13035,127 @@ test.describe('지난 라운드 by month (v62)', () => {
         const out = await page.locator('#history-list h3, #history-list .pm-line, #history-list .past-when').evaluateAll((list) => list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
         expect(out, 'no heading, line or day cut').toEqual([]);
         expect(await sideScroll(page)).toBe(0);
+      });
+    }
+  }
+});
+
+// v63 (B6): what the hole took last time on this course, beside its length in 기록's fact row: a plate that is read, not
+// pressed, there only when a kept round on the course recorded the hole.
+test.describe('지난번, the hole\'s last strokes (v63)', () => {
+  /** Kept rounds of par 4s on the default course, all in 4 but for the holes given (by number); 0 leaves a hole empty. */
+  async function keepLast(page: Page, rounds: [date: string, strokes: Record<number, number>][]) {
+    await page.evaluate(([key, list]) => {
+      const value = list.map(([date, given], i) => {
+        const holes = Array.from({ length: 18 }, (_, k) => {
+          const n = given[k + 1] ?? 4;
+          return { par: 4, driver: n ? 1 : 0, approach: n ? n - 3 : 0, putts: n ? 2 : 0, ob: 0, mulligan: 0 };
+        });
+        return { id: `last-${i}`, endedAt: Date.parse(`${date}T18:00:00`), round: { version: 1, date, current: 17, closed: true, holes } };
+      });
+      localStorage.setItem(key, JSON.stringify(value));
+    }, [HISTORY_KEY, rounds] as const);
+    await page.reload();
+    await expect(page.locator('#entry')).toBeVisible();
+  }
+  const plate = (page: Page) => page.locator('#last-time');
+
+  test('says the last strokes on each hole, passing over a round that left it empty, and keeps saying them once the hole is recorded', async ({ page }) => {
+    await open(page);
+    await expect(plate(page)).toBeHidden();
+    await keepLast(page, [['2025-06-01', { 1: 7, 2: 5, 3: 0 }], ['2025-09-01', { 1: 6, 2: 0, 3: 0 }]]);
+    await expect(plate(page)).toHaveText('이 홀 지난번 6타');
+    // The words are read whole; the eye gets "지난번 6".
+    await expect(plate(page).locator('.sr-only')).toHaveText(['이 홀', '타']);
+    await tap(page, 'driver');
+    await tap(page, 'putts');
+    await expect(plate(page)).toHaveText('이 홀 지난번 6타');
+    // Hole 2 was left empty in the newest round: the one before it answers. Hole 3 no round recorded: no plate at all.
+    await page.locator('#next-hole').click();
+    await expect(plate(page)).toHaveText('이 홀 지난번 5타');
+    await page.locator('#next-hole').click();
+    await expect(page.locator('#hole-n')).toHaveText('3');
+    await expect(plate(page)).toBeHidden();
+  });
+
+  test('is read, not pressed: no button, no focus, and a press changes nothing in it', async ({ page }) => {
+    await open(page);
+    await keepLast(page, [['2025-06-01', { 1: 6 }]]);
+    expect(await plate(page).evaluate((el) => [el.tagName, (el as HTMLElement).tabIndex, el.closest('button'), el.querySelector('button, a, [tabindex]')])).toEqual(['SPAN', -1, null, null]);
+    const face = () => plate(page).evaluate((el) => { const s = getComputedStyle(el); return [s.backgroundImage, s.boxShadow, s.translate, s.cursor]; });
+    const before = await face();
+    await plate(page).hover();
+    await page.mouse.down();
+    expect(await face()).toEqual(before);
+    await page.mouse.up();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  });
+
+  test('goes when the round it came from is deleted, without a reload', async ({ page }) => {
+    await open(page);
+    await keepLast(page, [['2025-06-01', { 1: 6 }]]);
+    await expect(plate(page)).toBeVisible();
+    await showPast(page);
+    await pastItems(page).first().click();
+    const asked = accept(page);
+    await page.locator('#past-delete').click();
+    await asked;
+    await page.locator('#tab-entry').click();
+    await expect(plate(page)).toBeHidden();
+  });
+
+  test('its words read at 4.5:1 on the drawing, in 대비 높게 too', async ({ page }) => {
+    for (const contrast of ['no-preference', 'more'] as const) {
+      await page.emulateMedia({ contrast });
+      await page.goto('/');
+      if (contrast === 'no-preference') await page.getByRole('button', { name: '이 코스로 시작' }).click();
+      await keepLast(page, [['2025-06-01', { 1: 6 }]]);
+      await settled(page);
+      for (const r of await contrastOf(page, ['#last-time', '#last-time b'].map((sel) => ({ sel, min: 4.5, unders: OVER_ART })))) {
+        expect(r.ratio, `${contrast} ${r.sel}`).not.toBeNull();
+        expect(r.ratio!, `${contrast} ${r.sel}`).toBeGreaterThanOrEqual(r.min);
+      }
+    }
+  });
+
+  for (const [width, height] of [[320, 568], [360, 740], [375, 667], [390, 844], [195, 422]] as const) {
+    for (const big of [false, true]) {
+      test(`stands beside the length in the fact row at ${width}×${height}${big ? ' in 큰 글씨' : ''}, nothing else moved`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await setBig(page, big);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        const rest = ['#hole-info', '#dist-btn', '#info-btn', '.hole-nav', '#sheet'];
+        const where = () => page.evaluate((list) => list.map((sel) => {
+          const r = document.querySelector(sel)!.getBoundingClientRect();
+          return [sel, ...[r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10)];
+        }), rest);
+        const before = await where();
+        // Two figures: the widest it says.
+        await keepLast(page, [['2025-06-01', { 1: 12 }]]);
+        expect(await where(), 'the row, the switcher and the card stay where they were').toEqual(before);
+        expect(await sideScroll(page)).toBe(0);
+        if (width === 195) {
+          // 200%: the whole fact row steps aside for the capsules.
+          await expect(plate(page)).toBeHidden();
+          return;
+        }
+        if (width === 320 && big) {
+          // No room beside the hole's picture and the length: 지난번 is the one that steps aside, the length whole.
+          await expect(plate(page)).toBeHidden();
+          await expect(page.locator('#hole-distance')).toBeVisible();
+          return;
+        }
+        await expect(plate(page)).toBeVisible();
+        const [last, meta, info, row] = [await rect(page, '#last-time'), await rect(page, '#meta'), await rect(page, '#info-btn'), await rect(page, '#hole-info')];
+        within1px(last.y + last.height / 2, meta.y + meta.height / 2, 'on the length\'s middle');
+        within1px(last.height, meta.height, 'as tall as the length');
+        within1px(last.x - (meta.x + meta.width), 6, 'the row\'s own gap after the length');
+        expect(last.x + last.width, 'clear of 홀 안내').toBeLessThanOrEqual(info.x - 6);
+        expect(last.x + last.width, 'inside the row').toBeLessThanOrEqual(row.x + row.width + 0.5);
+        expect(await plate(page).evaluate((el) => el.scrollWidth - el.clientWidth), 'its words whole').toBeLessThanOrEqual(0);
+        expect(await oneLine(page, '#last-time .lt'), 'on one line').toEqual([true]);
       });
     }
   }

@@ -1,4 +1,4 @@
-import { COUNTERS, HOLE_COUNT, TAGGED, analyze, finished, played, roundCourse, roundLabel, type Analysis, type Round } from './round';
+import { COUNTERS, HOLE_COUNT, TAGGED, analyze, finished, played, roundCourse, roundLabel, strokes, type Analysis, type Round } from './round';
 import { keepAside, readRound, store } from './storage';
 
 /** Past rounds, in the order they were kept. The round being recorded stays in its own key. */
@@ -336,6 +336,20 @@ export function courseRecord(entries: Entry[], round: Round): CourseRecord | nul
     average: all.reduce((s, n) => s + n, 0) / all.length,
     newBest: mine < Math.min(...before),
   };
+}
+
+/**
+ * The strokes hole `hole` (by index) took last time (v63), for 기록's fact row: from the newest kept round on the same
+ * course that recorded this hole, so a round that left it empty is passed over (the user's call), or null when there is
+ * none. Entered rounds (strokes only, v44) count like any other. This round is never its own last time, nor is one
+ * played on a later day (a past round looked at again, or a phone whose date was wrong).
+ */
+export function lastOnHole(entries: Entry[], round: Round, hole: number): number | null {
+  const key = courseKey(round);
+  const self = fingerprint(round);
+  const last = newestFirst(entries).find((e) =>
+    e.round.date <= round.date && courseKey(e.round) === key && finished(e.round, hole) && fingerprint(e.round) !== self);
+  return last ? strokes(last.round.holes[hole]) : null;
 }
 
 /** The course shown for a past round, as the page shows it: its own course, or Everis 새별·레이크 for rounds saved before courses could be chosen. */

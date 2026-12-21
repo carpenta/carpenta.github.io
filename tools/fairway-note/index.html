@@ -47,6 +47,9 @@
             <!-- v39: the length (the first tee the course lists); a tap lists every tee where the course gives more than
                  one. Par and HDCP are said by the switcher below and stay here for the screen reader and the checks. -->
             <span class="meta" id="meta"><span id="hole-par" class="sr-only">Par 4</span><button class="dist" type="button" id="dist-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="tees-pop" disabled><span class="mt-len" id="hole-distance" hidden></span></button><span class="mt-hd sr-only" id="hole-hdcp" hidden></span></span>
+            <!-- v63 (the user's pick): what this hole took last time on this course. Read, not pressed; no plate where no kept
+                 round on the course recorded the hole. -->
+            <span class="last-time" id="last-time" hidden><span class="lt"><span class="sr-only">이 홀 </span>지난번 <b id="last-n"></b><span class="sr-only">타</span></span></span>
             <button class="chip info-chip" type="button" id="info-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="hole-pop" hidden>홀 안내<span class="info-n" id="info-n" hidden></span></button>
           </p>
         </header>
