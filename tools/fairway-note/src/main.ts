@@ -17,6 +17,7 @@ import {
   courseLabel,
   roundLabel,
   finished,
+  holesToPar,
   formatToPar,
   isStale,
   localDate,
@@ -1768,6 +1769,30 @@ function bindMenu(): void {
 let roundless = false;
 let summaryOpener: HTMLElement | null = null;
 
+/** The end of a nine's row (v64): its strokes over its score against par, named only for a screen reader (the holes say which). */
+function nineSum(name: string, n: Analysis['front']): HTMLElement {
+  const toPar = n.strokes - n.par;
+  return h('li', { class: 'sum' }, h('span', { class: 'sr-only' }, `${name} ${n.strokes}타, 파 대비 ${toParText(toPar)}`),
+    h('small', { 'aria-hidden': 'true' }, `${n.strokes}타`), h('b', { 'aria-hidden': 'true', 'data-tone': toneOf(toPar) }, toPar === 0 ? '0' : toParText(toPar)));
+}
+
+/**
+ * v64: every hole against its par, a nine a row, between where the strokes went and the counts, so the holes a round came
+ * apart on are named without closing the summary. Only read: the scorecard right behind it opens a hole. A par steps
+ * back in the quiet ink; an unrecorded hole keeps its place, blank. Each row ends in its nine's strokes and score against
+ * par (the 전반 and 후반 tiles until v63, so a short phone still shows the summary whole); one nine alone (`single`) has
+ * no other to compare, and the ring above says its total.
+ */
+function renderSummaryHoles(a: Analysis, single: boolean): void {
+  const nines = holesToPar(round);
+  $('sum-holes').hidden = nines.length === 0;
+  $('sum-holes').replaceChildren(...nines.map(({ start, holes }) => h('ol', { 'aria-label': `${round.holes.length === 9 ? '' : start === 0 ? '전반 ' : '후반 '}홀별 파 대비` },
+    ...holes.map(({ hole, strokes: n, toPar }) => h('li', {},
+      h('span', { class: 'sr-only' }, `${hole}번 홀, ${n === null ? '기록 없음' : `${n}타 ${scoreWord(n, round.holes[hole - 1].par)}`}`),
+      h('small', { 'aria-hidden': 'true' }, String(hole)),
+      h('b', { class: toPar !== null && toPar > 9 ? 'two' : '', 'aria-hidden': 'true', 'data-tone': toPar === null ? 'none' : toneOf(toPar) }, toPar === null ? '' : toPar === 0 ? '0' : toParText(toPar)))), single ? '' : nineSum(start === 0 ? '전반' : '후반', start === 0 ? a.front : a.back))));
+}
+
 function renderSummary(): void {
   const a = analyze(round);
   const t = a.totals;
@@ -1790,18 +1815,15 @@ function renderSummary(): void {
   $('sum-marks').replaceChildren(...marks.map(([m, label, n]) => h('li', {},
     h('span', { class: 'm', 'data-mark': m, 'data-tone': n === 0 ? 'none' : m === 'eagle' || m === 'birdie' ? 'under' : m === 'par' ? 'par' : 'over' }, h('b', {}, String(n))),
     h('small', {}, m === 'triple' ? h('span', { 'aria-hidden': 'true' }, label) : label, m === 'triple' ? h('span', { class: 'sr-only' }, '트리플 이상') : null))));
+  renderSummaryHoles(a, nine !== null || count === 9);
   const done = round.holes.map((x, i) => ({ x, i })).filter(({ i }) => finished(round, i));
   const drives = done.filter(({ x }) => x.par >= 4 && teeTag(x) !== null);
   const hit = drives.filter(({ x }) => teeTag(x) === 'fairway').length;
-  const half = (n: typeof a.front) => (n.holes ? [`${n.strokes}타`, toParText(n.strokes - n.par)] : ['기록 없음', '']);
   const best = a.best ? round.holes[a.best.hole - 1] : null;
   // v61: this round among the kept rounds on its course, once one whole round is kept there to compare with.
   const course = courseRecord(loadHistory(), round);
   // One value per tile, on one line (v23). 페어웨이 안착 waits for a tee result; until then its hint is said once, under the tiles.
   $('sum-stats').replaceChildren(
-    // A 9-hole round has no other nine to compare.
-    // A nine with nothing on it yet steps aside rather than saying 기록 없음 (v29).
-    ...(nine || count === 9 ? [] : [a.front.holes ? tile('전반', ...half(a.front) as [string, string]) : '', a.back.holes ? tile('후반', ...half(a.back) as [string, string]) : '']),
     tile('퍼트', `${t.putts}개`, t.holes ? `홀당 ${one(a.puttsPerHole)}` : ''),
     tile('그린 적중', t.holes ? `${a.girHoles}/${t.holes}` : '–', t.holes ? rateSub(a.girHoles, t.holes) : ''),
     drives.length ? tile('페어웨이 안착', `${hit}/${drives.length}`, rateSub(hit, drives.length)) : '',

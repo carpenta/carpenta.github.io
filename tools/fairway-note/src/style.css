@@ -1126,6 +1126,25 @@ button.mi:active { background: var(--fill-2); }
 .sum-marks { margin: 10px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .sum-marks li { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: var(--r-tile); background: var(--paper); }
 .sum-marks small { font-size: var(--t-s); color: var(--muted); white-space: nowrap; }
+/* v64: every hole against its par, a tile a nine, its nine columns the same in both. The scores that cost or won a stroke
+   carry the weight; a par is quiet. Under 260px (200% zoom) nine columns are narrower than "+10": three by three. */
+.sum-holes { margin-top: 10px; display: grid; gap: 6px; }
+.sum-holes[hidden] { display: none; }
+.sum-holes ol { margin: 0; padding: 6px 4px; list-style: none; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); row-gap: 6px; border-radius: var(--r-tile); background: var(--paper); }
+.sum-holes li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; white-space: nowrap; }
+.sum-holes small { font-size: var(--t-s); color: var(--muted); }
+.sum-holes b { min-height: 1.2em; font-size: var(--t-m); font-weight: var(--w-value); }
+.sum-holes b[data-tone='par'] { font-weight: var(--w-label); color: var(--muted); }
+.sum-holes b[data-tone='under'] { color: #ff9a8f; }
+/* A hole ten over or more: two figures, a step smaller on the same line, so they stay clear of the next hole's. */
+.sum-holes b.two { font-size: var(--t-s); line-height: calc(var(--t-m) * 1.2); letter-spacing: -.06em; }
+/* The nine's own total ends its row, past a hairline. */
+.sum-holes ol:has(.sum) { grid-template-columns: repeat(9, minmax(0, 1fr)) 2.75rem; }
+.sum-holes .sum { border-left: 1px solid var(--line); }
+@media (max-width: 259px) {
+  .sum-holes ol, .sum-holes ol:has(.sum), .sum-marks { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* the counts too: six were 4px wider than the sheet */
+  .sum-holes .sum { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 6px; border-left: 0; }
+}
 /* One value per tile, on one line (v23); an odd last tile spans the row. */
 .sum-stats { margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sum-stats div { padding: 7px 12px; border-radius: var(--r-tile); background: var(--paper); min-width: 0; }
@@ -1145,6 +1164,22 @@ button.mi:active { background: var(--fill-2); }
 }
 .sum-insight span { font-weight: var(--w-label); }
 .sum-insight b { font-weight: var(--w-value); }
+/* 큰 글씨 on a narrow phone: "+10" beside "+1" needs the row's own sides. */
+@media (min-width: 260px) and (max-width: 374px) {
+  body.big .sum-holes ol { padding-inline: 2px; }
+  body.big .sum-holes ol:has(.sum) { grid-template-columns: repeat(9, minmax(0, 1fr)) 2.5rem; }
+  body.big .sum-holes b:not(.two) { letter-spacing: -.02em; }
+  body.big .sum-holes .sum b { letter-spacing: -.06em; }
+}
+@media (min-width: 260px) and (max-width: 339px) { body.big .sum-holes ol:has(.sum) { grid-template-columns: repeat(9, minmax(0, 1fr)) 2.25rem; } }
+/* A short phone: a little less air in the tiles, so a whole 18-hole round still shows with nothing to scroll. */
+@media (max-height: 680px) {
+  .sum-holes, .sum-marks, .sum-stats { margin-top: 8px; }
+  .sum-holes ol { padding-block: 4px; }
+  .sum-marks li { padding-block: 5px; }
+  .sum-stats div { padding-block: 5px; }
+  .sum-insight { padding-block: 9px; }
+}
 #sum-status { margin: 8px 0 0; }
 #sum-status:empty { display: none; }
 /* Round buttons (공유 or 결과 복사, 이미지 저장 where the image cannot be shared, email), then 보관 takes the rest. Pinned
@@ -1218,7 +1253,7 @@ button.ct-col:active, .sum-actions > :active, .round-actions > :active { backgro
 /* ---------- type: three weights (v15 on 기록, v23 everywhere): values 800, labels 600, helper text 400; size and colour
    make the rest of the hierarchy. Tabular digits wherever numbers line up. ---------- */
 .hole-n { font-weight: var(--w-value); }
-.ct, .strip-row, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .pm-line, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
+.ct, .strip-row, .sum-holes, .sum-marks, .np-row, .sum-stats dd, .metrics dd, .lost-bars .v, .bar-value, .past-score, .pm-line, .tot b, .now .big, .chip, .prog { font-variant-numeric: tabular-nums; }
 
 /* ---------- first-run and empty states (v13) ---------- */
 .pk-first { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; font-size: var(--t-m); font-weight: var(--w-help); color: var(--on-dark-soft); }
