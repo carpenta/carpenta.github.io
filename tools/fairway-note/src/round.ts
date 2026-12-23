@@ -522,6 +522,25 @@ function splitStats(round: Round): SplitStats {
   return s;
 }
 
+/** One hole of a nine as the summary's strip has it (v64): its number, and its strokes and score against par once finished. */
+export interface HoleToPar { hole: number; strokes: number | null; toPar: number | null }
+
+/**
+ * Every hole against its par, a nine at a time, for the summary's strip (v64). An unrecorded hole keeps its place with no
+ * score; a nine with nothing recorded is left out. `start` is the nine's first index.
+ */
+export function holesToPar(round: Round): { start: number; holes: HoleToPar[] }[] {
+  const nines: { start: number; holes: HoleToPar[] }[] = [];
+  for (let start = 0; start < round.holes.length; start += 9) {
+    const holes = round.holes.slice(start, start + 9).map((h, k): HoleToPar => {
+      if (!finished(round, start + k)) return { hole: start + k + 1, strokes: null, toPar: null };
+      return { hole: start + k + 1, strokes: strokes(h), toPar: strokes(h) - h.par };
+    });
+    if (holes.some((h) => h.strokes !== null)) nines.push({ start, holes });
+  }
+  return nines;
+}
+
 export function analyze(round: Round): Analysis {
   const holes = round.holes;
   const all = totals(round);

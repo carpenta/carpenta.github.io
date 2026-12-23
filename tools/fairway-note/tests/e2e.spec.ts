@@ -424,13 +424,13 @@ test('opens a hole from the scorecard in 기록, and shows the current one', asy
 test('keeps mulligans, the course and the version in the menu, one panel open at a time', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect(page.locator('#menu-version')).toHaveText('v63');
+  await expect(page.locator('#menu-version')).toHaveText('v64');
   await expect(page.locator('#course-name')).toHaveText('에버리스 골프리조트 새별·레이크');
   // Every row is at least 48px; an item with a panel opens it and closes the one open before. Since v36 멀리건 counts
   // on its own row, with no panel.
   for (const item of await page.locator('#menu .mi').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await page.locator('#menu .mi', { hasText: '앱 정보' }).click();
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v63');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v64');
   // 앱 정보 says which holes are drawn from OpenStreetMap, with its credit (v27).
   await expect(page.locator('#mp-about .ab-foot a')).toHaveAttribute('href', OSM_COPYRIGHT);
   await expect(page.locator('#mp-about .ab-foot a')).toHaveText('© OpenStreetMap 기여자, ODbL');
@@ -1991,7 +1991,9 @@ test('a 9-hole round from the picker: one nine on every screen, saved and kept a
   await expect(page.locator('#sum-sub')).toContainText('에버리스 골프리조트 레이크 9홀');
   await expect(page.locator('#sum-count')).toHaveText('9홀을 모두 기록했어요');
   await expect(page.locator('#sum-total')).toHaveText('36');
-  await expect(page.locator('#sum-stats')).not.toContainText('후반');
+  // One nine: its row alone, with no other nine to set a total beside (v64: the totals end the holes' rows).
+  await expect(page.locator('#sum-holes ol')).toHaveCount(1);
+  await expect(page.locator('#sum-holes .sum')).toHaveCount(0);
   await page.getByRole('button', { name: '지난 라운드에 보관' }).click();
   await expect(page.locator('#history-list .past-item')).toContainText(['레이크 9홀']);
   // The next round offers nine holes again.
@@ -2121,7 +2123,9 @@ test('finishing with one whole nine offers a 9-hole round, and its summary leave
   await expect(page.locator('#summary')).toBeVisible();
   await expect(page.locator('#sum-title')).toHaveText('9홀 라운드 요약');
   await expect(page.locator('#sum-count')).toHaveText('새별 9홀을 모두 기록했어요');
-  await expect(page.locator('#sum-stats')).not.toContainText('후반');
+  // One nine: its row alone, with no other nine to set a total beside (v64: the totals end the holes' rows).
+  await expect(page.locator('#sum-holes ol')).toHaveCount(1);
+  await expect(page.locator('#sum-holes .sum')).toHaveCount(0);
   await page.getByRole('button', { name: '요약 닫기' }).click();
   // Or go on with the other nine.
   await page.locator('#finish-round').click();
@@ -2159,7 +2163,8 @@ test('sums up the round on 라운드 마치기 and keeps it among past rounds, t
   await expect(page.locator('#sum-vs')).toHaveText('파 대비 +1');
   await expect(page.locator('#sum-count')).toHaveText('3홀만 기록했어요. 기록한 홀만 계산해요');
   await expect(page.locator('#sum-marks li')).toHaveText(['0이글', '1버디', '1파', '0보기', '1더블', '0트리플+트리플 이상']);
-  await expect(page.locator('#sum-stats')).toContainText('전반14타+1');
+  // v64: the nine's total ends its row of holes (it was a tile until v63).
+  await expect(page.locator('#sum-holes .sum')).toHaveText(['전반 14타, 파 대비 +114타+1']);
   // A rate from fewer than three says the count alone (v29): 1/1, not 100%.
   await expect(page.locator('#sum-stats div', { hasText: '페어웨이 안착' }).locator('dd')).toHaveText('1/1');
   await expect(page.locator('#sum-stats')).toContainText('벌타OB 1해저드 0');
@@ -7712,7 +7717,7 @@ test('shows no version or maker link on the product: the version only in 앱 정
   await expect(page.locator('#app-version')).toHaveCount(0);
   await expect(page.locator('#entry')).not.toContainText(/v\d+/);
   await menu(page, '앱 정보');
-  await expect(page.locator('#mp-about')).toContainText('Fairway Note v63');
+  await expect(page.locator('#mp-about')).toContainText('Fairway Note v64');
 });
 
 test('분석 says what was lost first, keeps how it counts behind ⓘ, and speaks one voice (v29)', async ({ page }) => {
@@ -7770,7 +7775,8 @@ test('hides tiles of nothing and percents of fewer than three, and leads the sum
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   const stats = page.locator('#sum-stats');
   await expect(stats.locator('dt').filter({ hasText: '벌타' })).toHaveCount(0);
-  await expect(stats.locator('dt').filter({ hasText: '후반' })).toHaveCount(0);
+  await expect(page.locator('#sum-holes ol')).toHaveCount(1);
+  await expect(page.locator('#sum-holes .sum .sr-only')).toHaveText([/^전반 9타, 파 대비 /]);
   await expect(stats.locator('div', { hasText: '페어웨이 안착' }).locator('dd')).toHaveText('1/1');
   const insight = (await page.locator('#sum-insight').boundingBox())!;
   const marks = (await page.locator('#sum-marks').boundingBox())!;
@@ -8656,6 +8662,14 @@ test('분석 and 요약 lead an odd count of tiles with the first across the car
     }
   };
   paired(await spanOf(page, '#analysis .metrics:not(.three)'), await spansOf(page, '#analysis .metrics:not(.three) > div'), '분석');
+  // v64: the nines' totals left the summary's tiles for the holes' rows, so this round's are odd without its penalties (no 벌타 tile).
+  await page.evaluate((key) => {
+    const r = JSON.parse(localStorage.getItem(key)!);
+    for (const x of r.holes) Object.assign(x, { ob: 0, hazard: 0 });
+    localStorage.setItem(key, JSON.stringify(r));
+  }, STORAGE_KEY);
+  await page.reload();
+  await showCard(page);
   await page.locator('#finish-round').click();
   await page.getByRole('button', { name: '그대로 마치기' }).click();
   await expect(page.locator('#summary')).toBeVisible();
@@ -13158,5 +13172,169 @@ test.describe('지난번, the hole\'s last strokes (v63)', () => {
         expect(await oneLine(page, '#last-time .lt'), 'on one line').toEqual([true]);
       });
     }
+  }
+});
+
+// v64 (B23): the summary says which holes the strokes went on, each hole's score against par under its number, a nine a row.
+test.describe('the summary\'s holes against par (v64)', () => {
+  const OVER = [0, 1, 0, 1, 1, 0, 3, 1, 0, 1, -1, 1, 4, 1, 0, 2, 1, 1];
+  const SIGNED = (d: number) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '0');
+  const rows = (page: Page) => page.locator('#sum-holes ol');
+
+  /** Finishes the holes given (score against par, null leaves one empty) and opens the summary. */
+  async function summaryOf(page: Page, over: (number | null)[]) {
+    await page.evaluate(([key, list]) => {
+      const r = JSON.parse(localStorage.getItem(key)!);
+      r.holes.forEach((x: Record<string, number>, i: number) => {
+        const d = list[i];
+        if (d === null || d === undefined) return;
+        Object.assign(x, { driver: 1, approach: x.par + d - 2, putts: 1 });
+      });
+      r.current = list.length - 1;
+      r.lastEdited = Date.now();
+      localStorage.setItem(key, JSON.stringify(r));
+    }, [STORAGE_KEY, over] as const);
+    await page.reload();
+    await expect(page.locator('#entry')).toBeVisible();
+    await showCard(page);
+    await page.locator('#finish-top').click();
+    if (over.includes(null)) await page.locator('#check-finish').click();
+    await expect(page.locator('#summary')).toBeVisible();
+  }
+
+  test('gives every hole its score against par between where the strokes went and the counts, as the scorecard has them', async ({ page }) => {
+    await open(page);
+    await summaryOf(page, OVER);
+    await expect(rows(page)).toHaveCount(2);
+    expect(await page.locator('#sum-holes li:not(.sum) small').allTextContents()).toEqual(OVER.map((_, i) => String(i + 1)));
+    expect(await page.locator('#sum-holes li:not(.sum) b').allTextContents()).toEqual(OVER.map(SIGNED));
+    const [insight, holes, marks] = [await rect(page, '#sum-insight'), await rect(page, '#sum-holes'), await rect(page, '#sum-marks')];
+    expect(holes.y).toBeGreaterThanOrEqual(insight.y + insight.height);
+    expect(marks.y).toBeGreaterThanOrEqual(holes.y + holes.height);
+    // The scorecard's own columns say the same words: strokes and the golfer's name for them.
+    const spoken = await page.locator('#sum-holes li:not(.sum) .sr-only').allTextContents();
+    const card = await page.locator('#scorecard [data-hole]').evaluateAll((list) => list.map((el) => el.getAttribute('aria-label')!));
+    spoken.forEach((words, i) => expect(card[i]).toContain(words.replace(/^\d+번 홀, /, '')));
+    expect(spoken[6]).toMatch(/^7번 홀, \d+타 트리플 보기$/);
+    // Each row ends in its nine's total, the scorecard's own sums; no tile says them again.
+    const nines = await page.locator('#scorecard .ct-sum .c-score').allTextContents();
+    expect(await page.locator('#sum-holes .sum small').allTextContents()).toEqual(nines.map((n) => `${n}타`));
+    expect(await page.locator('#sum-holes .sum b').allTextContents()).toEqual(['+7', '+10']);
+    expect(await page.locator('#sum-holes .sum .sr-only').allTextContents()).toEqual([`전반 ${nines[0]}타, 파 대비 +7`, `후반 ${nines[1]}타, 파 대비 +10`]);
+    await expect(page.locator('#sum-stats dt').filter({ hasText: /전반|후반/ })).toHaveCount(0);
+    // Read as two named lists, the figures the eye gets not read twice.
+    await expect(rows(page).nth(0)).toHaveAccessibleName('전반 홀별 파 대비');
+    await expect(rows(page).nth(1)).toHaveAccessibleName('후반 홀별 파 대비');
+    expect(await page.locator('#sum-holes :is(small, b):not([aria-hidden="true"])').count()).toBe(0);
+  });
+
+  test('is read, not pressed: a press on a hole leaves the summary open', async ({ page }) => {
+    await open(page);
+    await summaryOf(page, OVER);
+    expect(await page.locator('#sum-holes').locator('button, a, [tabindex], [role="button"]').count()).toBe(0);
+    await page.locator('#sum-holes li').nth(6).click();
+    await expect(page.locator('#summary')).toBeVisible();
+    await expect(page.locator('#card-view')).toBeVisible();
+  });
+
+  test('leaves an empty hole blank in its place, a nine with nothing out, and everything out with no hole recorded', async ({ page }) => {
+    await open(page);
+    await summaryOf(page, [0, null, 2, ...Array.from({ length: 15 }, () => null)]);
+    await expect(rows(page)).toHaveCount(1);
+    expect(await page.locator('#sum-holes li:not(.sum) b').allTextContents()).toEqual(['0', '', '+2', '', '', '', '', '', '']);
+    await expect(page.locator('#sum-holes li .sr-only').nth(1)).toHaveText('2번 홀, 기록 없음');
+    await page.locator('#sum-close').click();
+    await page.evaluate((key) => {
+      const r = JSON.parse(localStorage.getItem(key)!);
+      r.holes = r.holes.map((x: { par: number }) => ({ par: x.par, driver: 0, approach: 0, putts: 0, ob: 0, hazard: 0, mulligan: 0 }));
+      localStorage.setItem(key, JSON.stringify(r));
+    }, STORAGE_KEY);
+    await page.reload();
+    await showCard(page);
+    await page.locator('#finish-round').click();
+    if (await page.locator('#check').isVisible()) await page.locator('#check-finish').click();
+    await expect(page.locator('#summary')).toBeVisible();
+    await expect(page.locator('#sum-holes')).toBeHidden();
+  });
+
+  test('its figures read at 4.5:1 on their tile, in 대비 높게 too, and under par is not told by colour alone', async ({ page }) => {
+    await open(page);
+    await summaryOf(page, OVER);
+    await expect(page.locator('#sum-holes li:not(.sum) b').nth(10)).toHaveText('−1');
+    for (const contrast of ['no-preference', 'more'] as const) {
+      await page.emulateMedia({ contrast });
+      await settled(page);
+      // A number, a par, one over and one under.
+      const sels = ['ol:first-child li:nth-child(1) small', 'ol:first-child li:nth-child(1) b', 'ol:first-child li:nth-child(2) b', 'ol:last-child li:nth-child(2) b'];
+      for (const r of await contrastOf(page, sels.map((s) => ({ sel: `#sum-holes ${s}`, min: 4.5 })))) {
+        expect(r.ratio, `${contrast} ${r.sel}`).not.toBeNull();
+        expect(r.ratio!, `${contrast} ${r.sel}`).toBeGreaterThanOrEqual(r.min);
+      }
+    }
+  });
+
+  for (const [width, height] of [[320, 568], [360, 740], [375, 667], [390, 844], [195, 422]] as const) {
+    for (const big of [false, true]) {
+      test(`keeps the holes in even columns inside the summary at ${width}×${height}${big ? ' in 큰 글씨' : ''}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await setBig(page, big);
+        await page.getByRole('button', { name: '이 코스로 시작' }).click();
+        await expect(page.locator('#picker')).toBeHidden();
+        // Two figures over par: the widest a hole says.
+        await summaryOf(page, OVER.map((d, i) => (i === 12 ? 10 : d)));
+        expect(await sideScroll(page)).toBe(0);
+        const body = page.locator('#sum-body');
+        expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scroll in the sheet').toBeLessThanOrEqual(0);
+        const [insight, marks] = [await rect(page, '#sum-insight'), await rect(page, '#sum-marks')];
+        const at = await page.locator('#sum-holes ol').evaluateAll((list) => list.map((ol) => {
+          const box = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+          const words = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return box(range as unknown as Element); };
+          return { row: box(ol), sum: { li: box(ol.querySelector('.sum')!), d: words(ol.querySelector('.sum b')!), n: words(ol.querySelector('.sum small')!) }, holes: [...ol.querySelectorAll('li:not(.sum)')].map((li) => ({ li: box(li), n: words(li.querySelector('small')!), d: words(li.querySelector('b')!) })) };
+        }));
+        expect(at).toHaveLength(2);
+        // 200%: nine columns would be narrower than their figures, so each nine is three by three.
+        const columns = width === 195 ? 3 : 9;
+        for (const { row, holes } of at) {
+          within1px(row.x, insight.x, 'on the line above\'s left edge');
+          within1px(row.x + row.w, marks.x + marks.width, 'on the counts\' right edge');
+          for (const [k, { li, n, d }] of holes.entries()) {
+            within1px(li.w, holes[0].li.w, `column ${k + 1} as wide as the first`);
+            within1px(n.x + n.w / 2, li.x + li.w / 2, `number ${k + 1} centred`);
+            within1px(d.x + d.w / 2, li.x + li.w / 2, `score ${k + 1} centred`);
+            const first = holes[k - (k % columns)];
+            // By their middles: a two-figure score is a step smaller, so its box is shorter on the same line.
+            within1px(d.y + d.h / 2, first.d.y + first.d.h / 2, `score ${k + 1} on its row's line`);
+            if (k % columns) expect(d.x, `score ${k + 1} clear of the one before`).toBeGreaterThanOrEqual(holes[k - 1].d.x + holes[k - 1].d.w + 1);
+          }
+        }
+        for (const { row, sum, holes } of at) {
+          expect(sum.li.x + sum.li.w, 'the total inside its row').toBeLessThanOrEqual(row.x + row.w + 0.5);
+          for (const words of [sum.n, sum.d]) {
+            expect(words.x, 'the total inside its column').toBeGreaterThanOrEqual(sum.li.x);
+            expect(words.x + words.w, 'the total inside its column').toBeLessThanOrEqual(sum.li.x + sum.li.w);
+          }
+          if (columns === 9) {
+            within1px(sum.d.y, holes[0].d.y, 'the total on the scores\u2019 line');
+            expect(sum.li.x, 'past the last hole').toBeGreaterThanOrEqual(holes[8].d.x + holes[8].d.w + 1);
+          }
+        }
+        // The two rows share their columns, and the round buttons stay on screen whatever scrolls above them.
+        at[0].holes.forEach((h, k) => within1px(at[1].holes[k].li.x, h.li.x, `column ${k + 1} under itself`));
+        const keep = await rect(page, '#sum-archive');
+        expect(keep.y + keep.height).toBeLessThanOrEqual(height + 0.5);
+      });
+    }
+  }
+
+  // The promise the summary has kept since v23, now with every hole on it: nothing to scroll on a short phone.
+  for (const [width, height] of [[360, 640], [375, 667], [390, 844]] as const) {
+    test(`a whole 18-hole round shows with nothing to scroll at ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await summaryOf(page, OVER);
+      await expect(rows(page)).toHaveCount(2);
+      expect(await page.locator('#sum-body').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    });
   }
 });
