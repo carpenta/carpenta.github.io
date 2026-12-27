@@ -8,8 +8,8 @@ export const experience: Experience[] = [
     role: { ko: '플랫폼 리드', en: 'Platform Lead' },
     period: { ko: '2025 ~ 현재', en: '2025 – Present' },
     summary: {
-      ko: 'AI 기반 물류 자동화 플랫폼 개발',
-      en: 'AI-powered logistics automation platform',
+      ko: 'AI 기반 물류 자동화 플랫폼 개발, Snowflake 기반 물류 데이터 레이크 설계·구축, 운송 관리(TMS)·창고 관리(WMS) 시스템 설계·구현',
+      en: 'AI-powered logistics automation platform, a Snowflake-based data lake for logistics data, and transportation (TMS) and warehouse (WMS) management systems, from design to implementation',
     },
     stack: [],
     achievements: [],
