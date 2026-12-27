@@ -1,0 +1,291 @@
+/* A small rack photographed on a white table: brushed aluminium fronts between black posts, black glass wherever there is
+   something to read. Lights, screws, scales and vents are each drawn as the real part is built. Everything is drawn finely enough to be looked at closely.
+   Colour belongs to the lights and to trouble. The dark theme is the same rack in its space-black finish. */
+:root {
+  color-scheme: light dark;
+  --page: #fff;
+  --ink: #101315;
+  --quiet: #596067;
+  --hair: #e2e5e7;
+  --panel: #f5f6f7;
+  --frame: #1a1c1f;
+  --post: #2a2d31;
+  --hole: #08090a;
+  --face: linear-gradient(#fcfcfd, #eceef0 9%, #e1e4e6 62%, #d3d7da);
+  --grain: 0.55;
+  --mini: 0.92;
+  --hood: rgba(0, 0, 0, 0.16);
+  --plate: #b9bfc4;
+  --chamfer-dark: #7d848a;
+  --chamfer-lit: #fff;
+  --lit-edge: #fff;
+  --dark-edge: #8f959b;
+  --on-face: #131618;
+  --on-face-quiet: #495056;
+  --vent: #5d646a;
+  --vent-lip: rgba(255, 255, 255, 0.95);
+  --tray: #e6e9eb;
+  --glass: #0c0f11;
+  --trace: #e9f1f5;
+  --good: #2ed46f;
+  --warn: #ffab24;
+  --down: #ff4d40;
+  --warn-ink: #854500;
+  --down-ink: #a5120a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1113;
+    --ink: #f3f5f6;
+    --quiet: #9ea6ad;
+    --hair: #2a2e32;
+    --panel: #1a1d20;
+    --frame: #050607;
+    --post: #17191b;
+    --hole: #000;
+    --face: linear-gradient(#4c5054, #35383b 9%, #2c2f32 62%, #222427);
+    --grain: 0.11;
+    --mini: 0.66;
+    --hood: rgba(0, 0, 0, 0.45);
+    --plate: #33383c;
+    --chamfer-dark: #0c0e0f;
+    --chamfer-lit: #5d6469;
+    --lit-edge: #6a6f74;
+    --dark-edge: #101113;
+    --on-face: #f3f5f6;
+    --on-face-quiet: #bfc5ca;
+    --vent: #0a0b0c;
+    --vent-lip: rgba(255, 255, 255, 0.16);
+    --tray: #1f2224;
+    --glass: #07090a;
+    --warn-ink: #ffc061;
+    --down-ink: #ffb0a9;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+}
+html:lang(ko) body { word-break: keep-all; }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; font: inherit; }
+ul { list-style: none; }
+button { font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+svg { display: block; }
+
+.top, .racks { width: min(100% - 24px, 1120px); margin-inline: auto; }
+
+/* ---------- lights ---------- */
+.defs { position: absolute; width: 0; height: 0; }
+.led { --lamp: var(--good); position: relative; flex: none; width: 20px; height: 20px; }
+.led svg { position: relative; width: 100%; height: 100%; }
+.lens { fill: var(--lamp); }
+/* The light it throws on the metal around it. */
+.led::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp) 60%, transparent) 50%, color-mix(in srgb, var(--lamp) 18%, transparent) 72%, transparent); opacity: 0.7; }
+[data-level='warn'] .led { --lamp: var(--warn); }
+[data-level='down'] .led { --lamp: var(--down); }
+/* Trouble never goes dark: the lamp stays lit and its glow swells. */
+[data-level='down'] .led::before { animation: swell 1.8s ease-in-out infinite; }
+@keyframes swell { 50% { opacity: 1; transform: scale(1.18); } }
+[data-level='idle'] .led, [data-level='unknown'] .led, .silent .led { --lamp: #454c52; }
+:is([data-level='idle'], [data-level='unknown'], .silent) .led::before, :is([data-level='idle'], [data-level='unknown'], .silent) .core { display: none; }
+/* Off because nobody could tell, not because it is resting. */
+[data-level='unknown'] .led { outline: 1.5px dashed var(--on-face-quiet); outline-offset: 1px; border-radius: 50%; }
+
+/* ---------- the answer ---------- */
+.top { padding-top: 20px; }
+.bar { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.bar a { padding-block: 10px; margin-block: -10px; color: inherit; text-decoration: none; }
+.bar a:hover { color: var(--ink); }
+#clock { margin-left: auto; }
+.answer { margin-top: 44px; }
+h1 { display: flex; align-items: center; gap: 11px; padding-left: 3px; font-size: 17px; font-weight: 600; color: var(--quiet); }
+.verdict { margin-top: 6px; font-size: clamp(34px, 9.4vw, 60px); line-height: 1.16; font-weight: 600; letter-spacing: -0.04em; }
+.unread { margin-top: 12px; color: var(--quiet); }
+.problems { margin-top: 20px; border-top: 1px solid var(--hair); }
+.problems:empty { display: none; }
+.problems button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--hair); background: none; text-align: left; }
+.problems strong { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.problems button span { color: var(--quiet); }
+.problems button:hover span { color: var(--ink); }
+
+[data-source='live'] :is(.back, .demo) { display: none; }
+.demo { margin-top: 36px; padding: 18px 20px 8px; border-radius: 12px; background: var(--panel); }
+.demo h2 { font-weight: 600; }
+.demo p { margin-top: 2px; font-size: 15px; color: var(--quiet); }
+.faults { margin-top: 10px; }
+/* Each fault is a switch: off, or on. */
+.faults button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--hair); background: none; text-align: left; font-size: 15px; }
+.faults button::after { content: ''; width: 40px; height: 24px; border-radius: 12px; background: radial-gradient(circle at 12px 50%, #fff 9.5px, rgba(0, 0, 0, 0.18) 10px, transparent 11.5px), #868e95; transition: background-position 0.16s ease-out, background-color 0.16s ease-out; }
+.faults button[aria-pressed='true']::after { background-position: 16px 0; background-color: var(--down); background-repeat: no-repeat; }
+
+/* ---------- the racks ---------- */
+.racks { display: grid; gap: 40px 36px; padding-block: 44px 88px; }
+.racks h2 { margin-bottom: 12px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.rack {
+  --post-width: 11px;
+  --ear: 19px;
+  --who: 86px;
+  --what: 80px;
+  --pad: 10px;
+  display: grid;
+  /* One set of columns for the whole rack: the longest reading makes room in every unit, so the fronts line up. */
+  grid-template-columns: calc(var(--ear) + var(--pad) + 20px) var(--who) minmax(0, 1fr) minmax(calc(var(--what) + var(--pad) + var(--ear)), auto);
+  gap: 2px 12px;
+  padding: 9px var(--post-width);
+  border-radius: 7px;
+  /* Square holes down both posts, as on a real rack. */
+  background:
+    repeating-linear-gradient(transparent 0 4px, var(--hole) 4px 9px, rgba(255, 255, 255, 0.28) 9px 9.7px, transparent 9.7px 12px) 3px 0 / 5px 100% no-repeat,
+    repeating-linear-gradient(transparent 0 4px, var(--hole) 4px 9px, rgba(255, 255, 255, 0.28) 9px 9.7px, transparent 9.7px 12px) calc(100% - 3px) 0 / 5px 100% no-repeat,
+    linear-gradient(90deg, var(--post), var(--frame) var(--post-width), var(--frame) calc(100% - var(--post-width)), var(--post));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -1px rgba(0, 0, 0, 0.6), 0 2px 3px rgba(12, 16, 20, 0.2), 0 24px 40px -22px rgba(12, 16, 20, 0.5);
+}
+#services { --who: 118px; }
+
+.unit { position: relative; scroll-margin: 12px; border-radius: 1.5px; background: var(--face); box-shadow: inset 0 1px var(--lit-edge), inset 0 -1px var(--dark-edge); }
+/* The grain left by brushing, under everything on the front. */
+.face::before { content: ''; position: absolute; inset: 0 0 auto; height: 74px; z-index: -1; background: url('./brushed.svg') 0 0 / 480px 144px; opacity: var(--grain); }
+.unit { isolation: isolate; }
+.unit:nth-child(even) .face::before { background-position: 210px 70px; }
+/* The ears that bolt to the posts: a groove, and two socket screws each. */
+.unit::before, .unit::after {
+  content: '';
+  position: absolute;
+  inset-block: 1px;
+  width: var(--ear);
+  pointer-events: none;
+  background: url('./screw.svg') 50% 9px / 13px 13px no-repeat, url('./screw.svg') 50% 51px / 13px 13px no-repeat;
+}
+.unit::before { left: 0; box-shadow: inset -1px 0 rgba(0, 0, 0, 0.17), 1px 0 var(--vent-lip); }
+.unit::after { right: 0; box-shadow: inset 1px 0 rgba(0, 0, 0, 0.17), -1px 0 var(--vent-lip); }
+
+.unit, .unit h3, .face { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.tray { grid-column: 1 / -1; }
+.face {
+  align-items: center;
+  width: 100%;
+  min-height: 74px;
+  padding: 0 calc(var(--ear) + var(--pad));
+  border: 0;
+  background: none;
+  color: var(--on-face);
+  text-align: left;
+}
+.face:hover { background: rgba(255, 255, 255, 0.16); }
+@media (prefers-color-scheme: dark) { .face:hover { background: rgba(255, 255, 255, 0.04); } }
+.who, .what { display: grid; min-width: 0; line-height: 1.32; }
+.what { justify-items: end; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--on-face-quiet); font-variant-numeric: tabular-nums; }
+.open .name { white-space: normal; }
+.sub:empty { display: none; }
+.reading { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flag { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.flag:empty { display: none; }
+[data-level='idle'] .reading, [data-level='unknown'] .reading { font-weight: 400; color: var(--on-face-quiet); }
+[data-level='warn'] .what { color: var(--warn-ink); }
+[data-level='down'] .what { color: var(--down-ink); }
+
+/* ---------- fronts ---------- */
+.front { position: relative; display: block; height: 44px; min-width: 0; }
+.front > svg { width: 100%; height: 100%; overflow: hidden; }
+.lip { fill: var(--vent-lip); }
+.hood { fill: var(--hood); }
+.plate { fill: var(--plate); }
+.seam { stroke: #000; stroke-width: 1; opacity: 0.6; }
+.ribs { stroke: var(--vent); stroke-width: 1; opacity: 0.7; }
+
+/* An opening cut into the front: a chamfer that is dark above and lit below, then a black gasket. */
+.glass, .window, .bay { overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px #0a0c0d, 0 -0.5px 0 2px var(--chamfer-dark), 0 1px 0 2px var(--chamfer-lit); }
+.window { background: var(--plate); }
+.window::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 0.5px rgba(0, 0, 0, 0.6); }
+
+.glass {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 5px;
+  gap: 3px;
+  padding: 5px 7px 4px;
+  color: var(--trace);
+  background:
+    radial-gradient(90% 120% at 50% 130%, color-mix(in srgb, currentColor 17%, transparent), transparent),
+    linear-gradient(var(--glass), #14191c);
+}
+/* What the room leaves on the glass: a soft window, a bright upper edge and the shade of the frame. */
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(163deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.035) 38%, transparent 38.4%);
+  box-shadow: inset 0 0.5px 0 0.5px rgba(255, 255, 255, 0.14), inset 0 3px 6px rgba(0, 0, 0, 0.75);
+}
+.glass svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.plot { position: relative; min-height: 0; }
+.hour path, .hour polyline { fill: none; stroke: currentColor; vector-effect: non-scaling-stroke; }
+.hour .levels { stroke-width: 0.5; stroke-dasharray: 1 3; opacity: 0.4; }
+.hour .above { stroke-width: var(--hair-stroke, 0.7px); opacity: 0.5; }
+.hour .below { stroke-width: var(--hair-stroke, 0.7px); opacity: 0.34; }
+.hour .line { stroke-width: 1.15; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px currentColor); }
+.now { position: absolute; left: 100%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent), 0 0 6px 1.5px currentColor; }
+.marks { min-height: 0; }
+.used { fill: currentColor; opacity: 0.86; }
+.edge { fill: #fff; opacity: 0.55; }
+.free { fill: currentColor; opacity: 0.15; }
+.scale line { stroke: currentColor; stroke-width: 0.6; opacity: 0.42; }
+.scale .tenth { stroke-width: 0.8; opacity: 0.85; }
+[data-level='warn'] .glass { color: var(--warn); }
+[data-level='down'] .glass { color: var(--down); }
+
+.slit { width: calc(100% - 46px); }
+.flap { width: calc(100% - 48px); fill: #22272a; stroke: #3d4449; stroke-width: 0.5; }
+
+/* The Mac mini sits in a bay the size of any other unit. */
+.bay { display: grid; place-items: end center; padding-bottom: 2px; background: linear-gradient(#040506, #15181a 72%, #2b3034 73%, #1b1f22); }
+.front > .mini { width: auto; height: 34px; overflow: visible; filter: brightness(var(--mini)); }
+.bay::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 4px 7px rgba(0, 0, 0, 0.8); }
+
+/* ---------- drawers ---------- */
+.tray { display: grid; grid-template-rows: 0fr; margin-inline: var(--ear); transition: grid-template-rows 0.2s ease-out; }
+.open .tray { grid-template-rows: 1fr; }
+.inside { overflow: hidden; min-height: 0; padding-inline: 12px; background: var(--tray); color: var(--on-face); box-shadow: inset 0 5px 6px -5px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+.inside > :first-child { padding-top: 14px; }
+.inside > :last-child { padding-bottom: 10px; }
+.inside dl { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 10px; font-size: 15px; }
+.inside dl:empty { margin-top: 0; }
+.inside dt, .inside dd { padding-block: 6px; border-top: 1px solid rgba(127, 134, 140, 0.28); }
+.inside dt { padding-right: 16px; color: var(--on-face-quiet); }
+.inside dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.inside figure { padding-top: 12px; }
+.inside .glass { --hair-stroke: 1px; height: 128px; padding: 9px 9px 6px; }
+.axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--on-face-quiet); font-variant-numeric: tabular-nums; }
+figcaption { margin-top: 2px; font-size: 14px; color: var(--on-face-quiet); }
+
+/* No news: every light is out, because nobody knows. */
+.silent .rack { filter: saturate(0) brightness(0.86); }
+.silent .glow { opacity: 0; }
+
+@media (min-width: 900px) {
+  .top { padding-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; }
+  .bar { grid-column: 1 / -1; }
+  .top > :not(.bar, .demo) { grid-column: 1; }
+  .answer { margin-top: 64px; }
+  .demo { grid-column: 2; grid-row: 2 / span 4; align-self: start; margin-top: 56px; }
+  .racks { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding-top: 60px; }
+}
+@media (max-width: 480px) {
+  .face .between { display: none; }
+  .rack { --post-width: 9px; --ear: 16px; --who: 74px; --what: 70px; --pad: 6px; column-gap: 9px; }
+  #services { --who: 104px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
