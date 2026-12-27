@@ -1,0 +1,33 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const path = (relative: string) => fileURLToPath(new URL(`../../${relative}`, import.meta.url));
+const read = (relative: string) => readFileSync(path(relative), 'utf8');
+
+describe('font pieces', () => {
+  const css = read('src/styles/pretendard.css');
+  const faces = css.match(/@font-face\s*{[^}]*}/g) ?? [];
+  const urls = faces.map((face) => face.match(/url\(([^)]+)\)/)?.[1] ?? '');
+
+  it('declares every shipped piece once and ships every declared piece', () => {
+    expect(faces.length).toBeGreaterThan(50);
+    expect(new Set(urls).size).toBe(urls.length);
+    const shipped = readdirSync(path('public/fonts/pretendard')).map((file) => `/fonts/pretendard/${file}`);
+    expect([...urls].sort()).toEqual(shipped.sort());
+  });
+
+  it('limits every piece to its own characters', () => {
+    for (const face of faces) expect(face).toMatch(/unicode-range:\s*U\+/);
+  });
+
+  it('is the only font source of the site and the résumé, and keeps its license', () => {
+    for (const file of ['src/styles/global.css', 'src/styles/resume.css']) {
+      expect(read(file), file).toContain("@import './pretendard.css';");
+      expect(read(file), file).not.toContain('@font-face');
+    }
+    expect(existsSync(path('public/fonts/PretendardVariable.woff2'))).toBe(false);
+    expect(read('public/fonts/LICENSE.txt')).toContain('SIL OPEN FONT LICENSE');
+    for (const url of urls) expect(statSync(path(`public${url}`)).size, url).toBeLessThan(100_000);
+  });
+});

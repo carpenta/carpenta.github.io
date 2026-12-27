@@ -30,6 +30,32 @@ test('the self-hosted font loads', async ({ page }) => {
   expect(loaded).toBe(true);
 });
 
+for (const path of ['/', '/en/']) {
+  test(`${path} downloads only the font pieces its text needs`, async ({ page }) => {
+    const fonts: import('@playwright/test').Response[] = [];
+    page.on('response', (response) => {
+      if (response.request().resourceType() === 'font') fonts.push(response);
+    });
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const statuses = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].map((f) => f.status);
+    });
+    expect(statuses).toContain('loaded');
+    expect(statuses).toContain('unloaded');
+    expect(statuses).not.toContain('error');
+    let bytes = 0;
+    for (const response of fonts) {
+      expect(new URL(response.url()).pathname).toMatch(/^\/fonts\/pretendard\//);
+      expect(response.status(), response.url()).toBe(200);
+      bytes += (await response.body()).length;
+    }
+    // 나누기 전 통파일은 2,057,688바이트였다.
+    expect(bytes).toBeGreaterThan(0);
+    expect(bytes).toBeLessThan(1_000_000);
+  });
+}
+
 test('korean home shows every employer and the section headings', async ({ page }) => {
   await page.goto('/');
   for (const name of ['호랑이얼굴', 'SK텔레콤', '카카오페이', '카카오', 'enSalt']) {
