@@ -11,8 +11,8 @@ export const highlights: Highlight[] = [
     period: '2023.01 ~ 2025.10',
     stack: ['Redis', 'Vector DB', 'Kafka', 'PySpark', 'SSE'],
     background: {
-      ko: '질의 분석, 검색·수집, 랭킹, LLM 스트리밍을 직렬로 처리하는 AI 검색 백엔드였습니다. 모든 질의가 외부 검색 API와 실시간 웹 수집을 거쳐 비용이 커졌고, 피크 시간에는 응답이 3초를 넘었습니다. 수집이 허용되지 않는 사이트가 파이프라인 뒤쪽까지 흘러가 병목을 만들었고, 게이트웨이와 수집 엔진의 타임아웃이 맞지 않아 499·504 오류가 발생했습니다.',
-      en: 'The AI search backend processed query analysis, retrieval and collection, ranking, and LLM streaming in series. Every query went through an external search API and live web collection, which drove cost up and pushed responses past three seconds at peak. Sites that could not be collected flowed deep into the pipeline and caused bottlenecks, and mismatched timeouts between the gateway and the collection engine produced 499 and 504 errors.',
+      ko: '질의 분석, 검색·수집, 랭킹, LLM 스트리밍을 이미 어느 정도 병렬로 처리하던 AI 검색 백엔드였습니다. 모든 질의가 외부 검색 API와 실시간 웹 수집을 거쳐 비용이 커졌고, 피크 시간에는 응답이 3초를 넘었습니다. 수집이 허용되지 않는 사이트가 파이프라인 뒤쪽까지 흘러가 병목을 만들었고, 게이트웨이와 수집 엔진의 타임아웃이 맞지 않아 499·504 오류가 발생했습니다.',
+      en: 'The AI search backend already ran query analysis, retrieval and collection, ranking, and LLM streaming partly in parallel. Every query went through an external search API and live web collection, which drove cost up and pushed responses past three seconds at peak. Sites that could not be collected flowed deep into the pipeline and caused bottlenecks, and mismatched timeouts between the gateway and the collection engine produced 499 and 504 errors.',
     },
     decisions: [
       {
