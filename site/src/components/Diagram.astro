@@ -8,17 +8,18 @@ const { locale, diagram } = Astro.props;
 ---
 <figure class="diagram">
   <figcaption>{diagram.caption[locale]}</figcaption>
-  <ol class="dia-rows">
+  <ol>
     {diagram.rows.map((row) => (
-      <li class="dia-row">
+      <li>
         {row.map((node) => (
-          <div class:list={['dia-node', { changed: node.changed }]}>
-            <span class="dia-label">{node.label[locale]}</span>
-            {node.note && <span class="dia-note">{node.note[locale]}</span>}
+          <div class:list={['node', { changed: node.changed }]}>
+            <b>{node.label[locale]}</b>
+            {node.note && <span>{node.note[locale]}</span>}
           </div>
         ))}
       </li>
     ))}
   </ol>
-  <p class="dia-legend">{ui.diagramChanged[locale]}</p>
+  <p>{ui.diagramChanged[locale]}</p>
+  {diagram.note && <p>{diagram.note[locale]}</p>}
 </figure>

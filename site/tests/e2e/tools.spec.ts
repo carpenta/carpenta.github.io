@@ -4,7 +4,7 @@ import registry from '../../src/data/tools.json' with { type: 'json' };
 test('the korean tools page lists every registered tool', async ({ page }) => {
   await page.goto('/tools/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  await expect(page.getByRole('heading', { level: 2, name: '도구', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '도구', exact: true })).toBeVisible();
   await expect(page.locator('a[data-tool]')).toHaveCount(registry.length);
   for (const tool of registry) {
     const link = page.locator(`a[data-tool="${tool.slug}"]`);
@@ -52,7 +52,7 @@ test('the language switch on the tools page stays on the tools page', async ({ p
   await expect(page).toHaveURL(/\/en\/tools\/$/);
 });
 
-test('the sidebar name returns to the home page', async ({ page }) => {
+test('the name in the menu returns to the home page', async ({ page }) => {
   await page.goto('/en/tools/');
   await page.getByRole('link', { name: 'Cho Il-hwan' }).click();
   await expect(page).toHaveURL(/\/en\/$/);

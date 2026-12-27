@@ -3,10 +3,12 @@ import type { L10n } from './types';
 export const profile = {
   name: { ko: '조일환', en: 'Cho Il-hwan' } satisfies L10n,
   role: { ko: 'Developer', en: 'Developer' } satisfies L10n,
-  tagline: {
-    ko: '카카오와 SK텔레콤에서 대용량 데이터 플랫폼과 검색·AI 서비스를 만들었고, 지금은 제가 직접 쓰는 제품과 도구를 만듭니다.',
-    en: 'At Kakao and SK Telecom, I built large-scale data platforms along with search and AI services. Now I build the products and tools I use myself.',
-  } satisfies L10n,
+  /** 첫 화면 이름 옆에 놓이는 세 분야. */
+  areas: [
+    { name: { ko: '데이터', en: 'Data' }, items: 'Spark, Kafka, HBase, Hadoop, Airflow' },
+    { name: { ko: '인프라', en: 'Infrastructure' }, items: 'Kubernetes, etcd, ArgoCD, Helm' },
+    { name: { ko: 'AI 검색', en: 'AI search' }, items: 'LLM Gateway, LangGraph, RAG, Vector DB' },
+  ] satisfies { name: L10n; items: string }[],
   headline: {
     ko: '대용량 분산 데이터 인프라와 LLM·검색 기반 AI 서비스를 다뤄 온 개발자입니다.',
     en: 'A developer who works on large-scale distributed data infrastructure and LLM- and search-based AI services.',

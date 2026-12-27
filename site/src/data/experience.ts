@@ -3,7 +3,6 @@ import type { Experience } from './types';
 export const experience: Experience[] = [
   {
     id: 'tigerface',
-    logo: '/logos/tigerface.png',
     company: { ko: '호랑이얼굴', en: 'Tigerface' },
     role: { ko: '플랫폼 리드', en: 'Platform Lead' },
     period: { ko: '2025 ~ 현재', en: '2025 – Present' },
@@ -16,7 +15,6 @@ export const experience: Experience[] = [
   },
   {
     id: 'skt',
-    logo: '/logos/skt.png',
     company: { ko: 'SK텔레콤', en: 'SK Telecom' },
     team: { ko: '검색 인프라팀', en: 'Search Infrastructure Team' },
     role: { ko: '데이터 플랫폼 아키텍트', en: 'Data Platform Architect' },
@@ -61,7 +59,6 @@ export const experience: Experience[] = [
   },
   {
     id: 'kakaopay',
-    logo: '/logos/kakaopay.png',
     company: { ko: '카카오페이', en: 'KakaoPay' },
     team: { ko: '페이팀', en: 'Payment Team' },
     role: { ko: '백엔드 개발자', en: 'Backend Developer' },
@@ -90,7 +87,6 @@ export const experience: Experience[] = [
   },
   {
     id: 'kakao',
-    logo: '/logos/kakao.png',
     company: { ko: '카카오', en: 'Kakao' },
     team: { ko: '검색스팸팀', en: 'Search Spam Team' },
     role: { ko: '소프트웨어 개발자', en: 'Software Developer' },

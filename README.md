@@ -38,10 +38,11 @@ python3 -m http.server 4400 --directory dist
 |---|---|
 | `profile.ts` | 이름, 소개, 연락처 |
 | `experience.ts` | 경력 |
+| `story.ts` | 첫 화면의 경력 이야기(제목, 성과, 그림 설명) |
 | `education.ts` | 학력, 자격증 |
 | `skills.ts` | 기술 스택 |
 | `projects.ts` | 프로젝트 |
-| `highlights.ts` | 이력서의 Project Highlights |
+| `highlights.ts` | 이력서의 Project Highlights, 첫 화면의 기술 설명 |
 | `tools.json` | 도구 등록부 |
 
 ## 이력서

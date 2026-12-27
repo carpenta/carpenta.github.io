@@ -1,20 +1,21 @@
 ---
 import type { Locale } from '../lib/paths';
 import { tools } from '../data/tools';
-import { ui } from '../data/ui';
 
-interface Props { locale: Locale }
-const { locale } = Astro.props;
+interface Props {
+  locale: Locale;
+  /** 카드 제목의 단계. 놓이는 화면의 제목 바로 아래 단계를 준다. */
+  heading: 'h2' | 'h3';
+}
+const { locale, heading: Heading } = Astro.props;
 ---
 <ul class="tool-cards">
   {tools.map((tool) => (
     <li>
-      <a class="tool-card" href={`/tools/${tool.slug}/`} data-tool={tool.slug}>
-        <img class="tool-shot" src={`/shots/${tool.slug}.webp`} alt={tool.imageAlt[locale]} width="720" height="450" loading="lazy" decoding="async" />
-        <h3>{tool.title[locale]}</h3>
+      <a href={`/tools/${tool.slug}/`} data-tool={tool.slug}>
+        <img src={`/shots/${tool.slug}.webp`} alt={tool.imageAlt[locale]} width="720" height="450" loading="lazy" decoding="async" />
+        <Heading>{tool.title[locale]}</Heading>
         <p>{tool.description[locale]}</p>
-        <ul class="chips">{tool.tags.map((tag) => <li>{tag}</li>)}</ul>
-        <span class="tool-open">{ui.openTool[locale]} →</span>
       </a>
     </li>
   ))}

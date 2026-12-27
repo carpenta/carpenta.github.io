@@ -1,0 +1,48 @@
+---
+import type { Locale } from '../lib/paths';
+import { routeAcross, routeDown } from '../lib/drawings';
+import { experience } from '../data/experience';
+import { chapters } from '../data/story';
+import { ui } from '../data/ui';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+
+const stops = experience.toReversed().map((job) => {
+  const own = chapters.filter((chapter) => chapter.job === job.id);
+  return {
+    job,
+    year: job.period.ko.slice(0, 4),
+    // 역에는 한 가지만 적는다: 팀, 없으면 직책의 앞부분.
+    post: (job.team ?? job.role)[locale].split(' · ')[0],
+    pictures: own.map((chapter) => ({
+      id: chapter.id,
+      title: chapter.title[locale].replace('|', ''),
+      href: own.length > 1 ? `#${chapter.id}` : `#${job.id}`,
+    })),
+  };
+});
+---
+<div class="route">
+  <svg class="weave across" viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true" set:html={routeAcross} />
+  <svg class="weave down" viewBox="0 0 100 500" preserveAspectRatio="none" aria-hidden="true" set:html={routeDown} />
+  <ol class="stops" aria-label={ui.routeLabel[locale]}>
+    {stops.map(({ job, year, post, pictures }, i) => (
+      <li class:list={['stop', { now: i === stops.length - 1 }]} style={pictures.length > 1 ? `grid-column: span ${pictures.length}` : undefined}>
+        <div class="thumbs">
+          {pictures.map((picture) => (
+            <a class={`thumb pic-${picture.id}`} href={picture.href} aria-label={picture.title}>
+              <svg viewBox="0 0 720 450" aria-hidden="true"><use href={`#drawing-${picture.id}`} /></svg>
+            </a>
+          ))}
+        </div>
+        <a class="go" href={`#${job.id}`}>
+          <span class="dot"></span>
+          <span class="year">{year}</span>
+          <span class="name">{job.company[locale]}</span>
+          <span class="post">{post}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</div>
