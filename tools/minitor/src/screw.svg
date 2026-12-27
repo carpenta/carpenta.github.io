@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <radialGradient id="seat"><stop offset=".78" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>
+    <linearGradient id="head" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#b9bfc4"/><stop offset="1" stop-color="#5b6268"/></linearGradient>
+    <linearGradient id="dish" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#8b9298"/><stop offset=".5" stop-color="#cdd2d6"/><stop offset="1" stop-color="#f4f6f7"/></linearGradient>
+    <linearGradient id="socket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050607"/><stop offset=".7" stop-color="#23272a"/><stop offset="1" stop-color="#596067"/></linearGradient>
+    <clipPath id="face"><circle cx="24" cy="24" r="16.4"/></clipPath>
+  </defs>
+  <circle cx="24" cy="25" r="23" fill="url(#seat)"/>
+  <circle cx="24" cy="24" r="20" fill="url(#head)"/>
+  <circle cx="24" cy="24" r="19.4" fill="none" stroke="#2c3135" stroke-width="1" opacity=".55"/>
+  <circle cx="24" cy="24" r="16.4" fill="url(#dish)"/>
+  <g clip-path="url(#face)">
+    <path d="M24 24L2 12V2h12zM24 24l22 12v10H34z" fill="#fff" opacity=".6"/>
+    <path d="M24 24L46 12V2H34zM24 24L2 36v10h12z" fill="#3d4348" opacity=".28"/>
+    <g fill="none" stroke-width=".6"><g stroke="#33393e" opacity=".38"><circle cx="24" cy="24" r="15"/><circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="11"/></g><g stroke="#fff" opacity=".7"><circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="12"/></g></g>
+  </g>
+  <path d="M24 15.4l7.6 4.4v8.8L24 33l-7.6-4.4v-8.8z" fill="#fff" opacity=".85" transform="translate(0 .9)"/>
+  <path d="M24 15.4l7.6 4.4v8.8L24 33l-7.6-4.4v-8.8z" fill="url(#socket)" stroke="#16191b" stroke-width=".8"/>
+  <path d="M17.4 28.4L24 32.2l6.6-3.8" fill="none" stroke="#aeb5ba" stroke-width=".8" opacity=".8"/>
+</svg>

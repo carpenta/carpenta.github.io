@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- data-source: the public page is a demo. agent/server.ts serves the same page with "live" on the Mac it watches. -->
+<html lang="ko" data-source="demo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="집에 둔 맥 미니를 서버로 늘 켜 둘 때, 휴대폰으로 열어 보면 모두 잘 돌고 있는지 바로 아는 상태판입니다." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Minitor — 맥 미니 상태판</title>
+  </head>
+  <body>
+    <header class="top">
+      <p class="bar"><a class="back" href="../../">carpenta.github.io</a><span id="clock"></span></p>
+      <div class="answer" id="answer">
+        <h1><span id="host">맥 미니</span></h1>
+        <p class="verdict" id="verdict" role="status"></p>
+      </div>
+      <ul class="problems" id="problems"></ul>
+      <p class="unread" id="unread" hidden></p>
+      <section class="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">체험판입니다</h2>
+        <p>고장을 하나 내 보면, 어디를 봐야 하는지 랙이 알려 줍니다.</p>
+        <div class="faults" id="faults"></div>
+      </section>
+    </header>
+    <main class="racks">
+      <section aria-labelledby="machine-title">
+        <h2 id="machine-title">본체</h2>
+        <ul class="rack" id="machine"></ul>
+      </section>
+      <section aria-labelledby="services-title">
+        <h2 id="services-title">서비스</h2>
+        <ul class="rack" id="services"></ul>
+      </section>
+    </main>
+    <noscript>이 상태판은 자바스크립트로 움직입니다.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
