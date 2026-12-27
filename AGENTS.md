@@ -178,12 +178,14 @@ python3 -m http.server 4400 --directory dist
   "kind": "built",
   "title": { "ko": "도구 이름", "en": "Tool name" },
   "description": { "ko": "한 줄 설명", "en": "One-line description" },
-  "tags": ["CSV", "Parquet"]
+  "tags": ["CSV", "Parquet"],
+  "imageAlt": { "ko": "카드 그림에 보이는 것", "en": "What the card picture shows" }
 }
 ```
 
 - `slug`는 `^[a-z0-9]+(-[a-z0-9]+)*$`를 만족하고, 빌드 도구면 `tools/<slug>/` 폴더 이름과 같아야 합니다.
 - `title`·`description`은 한/영 모두 채웁니다. `tags`는 언어 구분 없는 문자열 배열입니다(형식명 등).
+- 카드 그림은 `site/public/shots/<slug>.webp`(720×450, 60KB 미만)에 둡니다. 도구를 지어낸 예시 내용으로 채워 찍고, 개인 정보가 보이지 않는지 눈으로 확인합니다. `imageAlt`는 그림에 보이는 것을 한/영으로 적습니다.
 
 ### 파일 하나짜리 (`kind: "static"`)
 

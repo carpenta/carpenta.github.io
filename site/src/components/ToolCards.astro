@@ -10,6 +10,7 @@ const { locale } = Astro.props;
   {tools.map((tool) => (
     <li>
       <a class="tool-card" href={`/tools/${tool.slug}/`} data-tool={tool.slug}>
+        <img class="tool-shot" src={`/shots/${tool.slug}.webp`} alt={tool.imageAlt[locale]} width="720" height="450" loading="lazy" decoding="async" />
         <h3>{tool.title[locale]}</h3>
         <p>{tool.description[locale]}</p>
         <ul class="chips">{tool.tags.map((tag) => <li>{tag}</li>)}</ul>

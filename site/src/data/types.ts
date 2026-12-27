@@ -76,4 +76,6 @@ export interface Tool {
   title: L10n;
   description: L10n;
   tags: string[];
+  /** 카드에 넣는 화면 그림(public/shots/<slug>.webp, 720×450)의 대체 글. */
+  imageAlt: L10n;
 }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { tools } from '../../src/data/tools';
 
 const path = (relative: string) => fileURLToPath(new URL(`../../${relative}`, import.meta.url));
 const read = (relative: string) => readFileSync(path(relative), 'utf8');
@@ -29,5 +30,16 @@ describe('font pieces', () => {
     expect(existsSync(path('public/fonts/PretendardVariable.woff2'))).toBe(false);
     expect(read('public/fonts/LICENSE.txt')).toContain('SIL OPEN FONT LICENSE');
     for (const url of urls) expect(statSync(path(`public${url}`)).size, url).toBeLessThan(100_000);
+  });
+});
+
+describe('pictures', () => {
+  it('has one small screenshot for every tool, described in both languages, and none left over', () => {
+    expect(readdirSync(path('public/shots')).sort()).toEqual(tools.map((tool) => `${tool.slug}.webp`).sort());
+    for (const tool of tools) {
+      expect(tool.imageAlt?.ko, tool.slug).toMatch(/[가-힣]/);
+      expect(tool.imageAlt?.en, tool.slug).toMatch(/^[^가-힣]+$/);
+      expect(statSync(path(`public/shots/${tool.slug}.webp`)).size, tool.slug).toBeLessThan(60_000);
+    }
   });
 });

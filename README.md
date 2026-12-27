@@ -61,7 +61,7 @@ npm run preview                    # http://127.0.0.1:4321/resume/
 - **파일 하나짜리**: `site/public/tools/<slug>/index.html`을 추가합니다.
 - **빌드가 필요한 것**: `tools/<slug>/`에 독립 패키지로 두고, 워크플로에 잡을 추가합니다.
 
-어느 쪽이든 `site/src/data/tools.json`에 등록합니다.
+어느 쪽이든 카드 그림을 `site/public/shots/<slug>.webp`(720×450)에 넣고 `site/src/data/tools.json`에 등록합니다.
 
 ```json
 {
@@ -69,7 +69,8 @@ npm run preview                    # http://127.0.0.1:4321/resume/
   "kind": "static",
   "title": { "ko": "도구 이름", "en": "Tool name" },
   "description": { "ko": "한 줄 설명", "en": "One-line description" },
-  "tags": ["PDF"]
+  "tags": ["PDF"],
+  "imageAlt": { "ko": "카드 그림에 보이는 것", "en": "What the card picture shows" }
 }
 ```
 
