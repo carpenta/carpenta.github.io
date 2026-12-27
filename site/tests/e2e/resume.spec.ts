@@ -43,6 +43,8 @@ test('the résumé renders korean text in the self-hosted font', async ({ page }
     return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Pretendard Variable' && f.status === 'loaded');
   });
   expect(loaded).toBe(true);
+  // 글꼴이 조각으로 나뉘어 있으므로, 받다 실패한 조각이 하나도 없어야 한다.
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'error').length)).toBe(0);
 });
 
 test('both pdf files are downloadable', async ({ request }) => {

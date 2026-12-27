@@ -28,7 +28,7 @@
 - **이력서는 로컬 전용 기능입니다.** `/resume/` 페이지와 PDF는 공개 사이트에서 링크하지 않고 배포하지 않습니다. `assemble.mjs`의 `PRIVATE`가 결과물에서 지우고, 남아 있으면 검증이 실패합니다. CI는 아티팩트 업로드 전에 이 경로를 삭제합니다. 이 장치들을 제거하지 않습니다.
 - **모든 표시 문구는 `site/src/data/`에서 옵니다.** 컴포넌트에 본문을 직접 쓰지 않습니다. 문자열은 `{ ko, en }` 쌍(`L10n`)이고 둘 다 채워야 합니다.
 - **도구는 사이트에 의존하지 않습니다.** 사이트의 레이아웃·스타일·스크립트를 가져다 쓰지 않고, 서버나 저장소 없이 브라우저에서만 동작해야 합니다.
-- 외부 CDN을 쓰지 않습니다. 사이트 글꼴은 `site/public/fonts/`의 Pretendard Variable 하나입니다.
+- 외부 CDN을 쓰지 않습니다. 사이트 글꼴은 Pretendard Variable 하나이고, 공식 다이나믹 서브셋(1.3.9)의 조각을 `site/public/fonts/pretendard/`에, 선언을 `site/src/styles/pretendard.css`에 둡니다.
 - 테스트를 건너뛰거나(`.skip`, `.only`) 기대값을 느슨하게 바꿔서 통과시키지 않습니다. 실패를 고칠 수 없으면 그대로 보고합니다.
 
 ## 작업 순서
@@ -84,6 +84,7 @@ npm run dev          # http://127.0.0.1:4321
 npm test             # 단위 테스트 (데이터 무결성)
 npm run build        # astro check + astro build → site/dist
 npm run resume       # 이력서 PDF → site/dist/resume/ (Playwright Chromium 필요)
+npm run og           # 링크 공유용 그림 → public/og/ (커밋함. 이름·회사·profile.share를 바꾸면 다시 만듦)
 npm run test:pdf     # PDF 내용 검사
 npm run test:e2e     # Playwright
 ```
@@ -139,7 +140,8 @@ python3 -m http.server 4400 --directory dist
 - `src/data/` — 콘텐츠. `types.ts`에 타입, `ui.ts`에 UI 문구, `tools.json`이 도구 등록부(`tools.ts`가 타입을 붙여 다시 내보냄).
 - `src/lib/paths.ts` — `Locale`, `localePath(locale, path)`, `altLocale(locale)`.
 - `src/components/Head.astro` — 모든 페이지의 `<head>`. canonical, hreflang, Open Graph를 여기서만 만듭니다. `noindex`를 주면 canonical·alternate·`og:url`을 빼고 robots 메타를 넣습니다.
-- `src/layouts/` — `SiteLayout`(다크, `global.css`), `ResumeLayout`(인쇄용 라이트, `resume.css`, 항상 `noindex`).
+- `src/lib/drawings.ts` — 첫 화면의 노선과 경력 그림. 빌드할 때 SVG로 그리며, 씨앗이 고정돼 있어 결과가 늘 같습니다. 그림 설명에 적은 수량(점 하나 = 1건 등)은 `tests/unit/drawings.test.ts`가 셉니다.
+- `src/layouts/` — `SiteLayout`(밝은·어두운 테마, `global.css`. 첫 화면만 `story.css`를 더 씀), `ResumeLayout`(인쇄용 라이트, `resume.css`, 항상 `noindex`).
 - `src/views/` — 페이지 본체. `src/pages/`의 파일은 `locale`만 넘기는 얇은 껍데기입니다. 새 페이지는 한국어와 `/en/` 양쪽에 만듭니다.
 - 모든 내부 링크는 `/`로 끝납니다(`trailingSlash: 'always'`). 로케일 경로는 `localePath`로 만듭니다.
 - 도구 링크는 두 언어 모두 `/tools/<slug>/`입니다. 도구 페이지는 하나뿐입니다.
@@ -178,12 +180,14 @@ python3 -m http.server 4400 --directory dist
   "kind": "built",
   "title": { "ko": "도구 이름", "en": "Tool name" },
   "description": { "ko": "한 줄 설명", "en": "One-line description" },
-  "tags": ["CSV", "Parquet"]
+  "tags": ["CSV", "Parquet"],
+  "imageAlt": { "ko": "카드 그림에 보이는 것", "en": "What the card picture shows" }
 }
 ```
 
 - `slug`는 `^[a-z0-9]+(-[a-z0-9]+)*$`를 만족하고, 빌드 도구면 `tools/<slug>/` 폴더 이름과 같아야 합니다.
 - `title`·`description`은 한/영 모두 채웁니다. `tags`는 언어 구분 없는 문자열 배열입니다(형식명 등).
+- 카드 그림은 `site/public/shots/<slug>.webp`(720×450, 60KB 미만)에 둡니다. 도구를 지어낸 예시 내용으로 채워 찍고, 개인 정보가 보이지 않는지 눈으로 확인합니다. `imageAlt`는 그림에 보이는 것을 한/영으로 적습니다.
 
 ### 파일 하나짜리 (`kind: "static"`)
 

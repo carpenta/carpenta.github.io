@@ -1,0 +1,91 @@
+---
+import type { Locale } from '../lib/paths';
+import type { Chapter, Experience } from '../data/types';
+import { drawing } from '../lib/drawings';
+import { highlights } from '../data/highlights';
+import { ui } from '../data/ui';
+import Diagram from './Diagram.astro';
+import Rope from './Rope.astro';
+
+interface Props {
+  locale: Locale;
+  chapter: Chapter;
+  job: Experience;
+  /** 한 회사의 여러 장 가운데 하나라 노선에 따로 선다. */
+  branch: boolean;
+  last: boolean;
+}
+
+const { locale, chapter, job, branch, last } = Astro.props;
+const title = chapter.title[locale];
+const detail = highlights.find((h) => h.id === chapter.highlight);
+if (chapter.highlight && !detail) throw new Error(`story.ts: no highlight "${chapter.highlight}"`);
+
+// "48시간 → 5분"은 숫자를 크게, 단위를 작게 쓴다. 숫자로 시작하지 않으면 글로 다룬다.
+const result = chapter.result[locale];
+const amounts = result.split(' → ').map((part) => part.match(/^([\d.]+)(.*)$/));
+---
+<article class:list={['chapter', { branch }]} id={branch ? chapter.id : undefined}>
+  {branch && <Rope name={chapter.id} class={last ? 'last' : undefined} />}
+  <div class="chapter-head">
+    {branch && chapter.period && <p class="when">{chapter.period[locale]}</p>}
+    <h3>{title.split('|').map((part) => <Fragment>{part.startsWith(' ') && ' '}<span>{part.trim()}</span></Fragment>)}</h3>
+    <p class="stack">{(chapter.stack ?? job.stack).join(', ')}</p>
+  </div>
+  <figure class="chapter-figure">
+    <div class={`pic pic-${chapter.id}`}>
+      <svg viewBox="0 0 720 450" role="img" aria-label={chapter.drawing.alt[locale]}>
+        <g id={`drawing-${chapter.id}`} fill="none" set:html={drawing(chapter.id, chapter.drawing.labels.map((label) => label[locale]))} />
+      </svg>
+    </div>
+    <figcaption>
+      {chapter.drawing.caption[locale]}
+      {chapter.id === 'ai' && <button type="button" class="pill watch-wait">{ui.watchWait[locale]}</button>}
+    </figcaption>
+  </figure>
+  <div class="chapter-body">
+    <p class="result">
+      <strong>
+        {amounts.every((amount) => amount !== null)
+          ? amounts.map((amount, i) => <Fragment>{i > 0 && <Fragment><span class="to" aria-hidden="true">→</span><span class="sr-only">{ui.resultTo[locale]}</span></Fragment>}{amount[1]}<small>{amount[2]}</small></Fragment>)
+          : <span class="words">{result}</span>}
+      </strong>
+      <span>{chapter.resultLabel[locale]}</span>
+    </p>
+    <p class="summary">{chapter.summary[locale]}</p>
+  </div>
+  <details>
+    <summary>{ui.showDetails[locale]}<span class="sr-only">: {title.replace('|', '')}</span></summary>
+    {detail ? (
+      <div class="deep">
+        <div>
+          <h4>{ui.background[locale]}</h4>
+          <p>{detail.background[locale]}</p>
+          <h4>{ui.decisions[locale]}</h4>
+          <ul>{detail.decisions.map((decision) => <li>{decision[locale]}</li>)}</ul>
+          <h4>{ui.result[locale]}</h4>
+          <p>{detail.result[locale]}</p>
+          {chapter.alsoUsed && <Fragment><h4>{ui.alsoUsed[locale]}</h4><p>{chapter.alsoUsed.join(', ')}</p></Fragment>}
+        </div>
+        <Diagram locale={locale} diagram={detail.diagram} />
+      </div>
+    ) : (
+      <div class="deep">
+        {job.achievements.map((achievement) => (
+          <div><h4>{achievement.title[locale]}</h4><p>{achievement.detail[locale]}</p></div>
+        ))}
+      </div>
+    )}
+  </details>
+</article>
+
+<script>
+  document.querySelector('.watch-wait')?.addEventListener('click', (event) => {
+    const figure = (event.currentTarget as HTMLElement).closest('figure');
+    if (!figure) return;
+    figure.classList.remove('waiting');
+    // 위치를 한 번 읽어야 같은 애니메이션이 처음부터 다시 돈다.
+    void figure.offsetWidth;
+    figure.classList.add('waiting');
+  });
+</script>
