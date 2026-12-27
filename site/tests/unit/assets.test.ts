@@ -42,4 +42,13 @@ describe('pictures', () => {
       expect(statSync(path(`public/shots/${tool.slug}.webp`)).size, tool.slug).toBeLessThan(60_000);
     }
   });
+
+  it('has a 1200×630 share picture for each language', () => {
+    for (const locale of ['ko', 'en']) {
+      const png = readFileSync(path(`public/og/${locale}.png`));
+      expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+      expect(png.length, locale).toBeLessThan(300_000);
+    }
+  });
 });

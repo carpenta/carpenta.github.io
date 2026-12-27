@@ -158,6 +158,30 @@ test('the 404 page is noindex and does not claim to be the home page', async ({ 
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
 
+for (const { path, image } of [
+  { path: '/', image: 'ko' }, { path: '/tools/', image: 'ko' },
+  { path: '/en/', image: 'en' }, { path: '/en/tools/', image: 'en' },
+]) {
+  test(`${path} is shared with a large picture in its own language`, async ({ page, request }) => {
+    await page.goto(path);
+    const meta = (key: string) => page.locator(`meta[property="${key}"], meta[name="${key}"]`);
+    await expect(meta('og:image')).toHaveAttribute('content', `https://carpenta.github.io/og/${image}.png`);
+    await expect(meta('og:image:type')).toHaveAttribute('content', 'image/png');
+    await expect(meta('og:image:width')).toHaveAttribute('content', '1200');
+    await expect(meta('og:image:height')).toHaveAttribute('content', '630');
+    await expect(meta('og:image:alt')).toHaveAttribute('content', image === 'ko' ? /^조일환, .*[가-힣]/ : /^Cho Il-hwan, [^가-힣]+$/);
+    await expect(meta('twitter:card')).toHaveAttribute('content', 'summary_large_image');
+    const response = await request.get(`/og/${image}.png`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('image/png');
+  });
+}
+
+test('the 404 page offers no share picture', async ({ page }) => {
+  await page.goto('/404.html');
+  await expect(page.locator('meta[property^="og:image"], meta[name^="twitter:"]')).toHaveCount(0);
+});
+
 test('the language switch is a labelled navigation landmark', async ({ page }) => {
   await page.goto('/');
   const link = page.getByRole('navigation', { name: '언어' }).getByRole('link', { name: 'English' });

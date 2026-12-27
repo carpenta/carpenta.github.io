@@ -84,6 +84,7 @@ npm run dev          # http://127.0.0.1:4321
 npm test             # 단위 테스트 (데이터 무결성)
 npm run build        # astro check + astro build → site/dist
 npm run resume       # 이력서 PDF → site/dist/resume/ (Playwright Chromium 필요)
+npm run og           # 링크 공유용 그림 → public/og/ (커밋함. 이름·회사·profile.share를 바꾸면 다시 만듦)
 npm run test:pdf     # PDF 내용 검사
 npm run test:e2e     # Playwright
 ```

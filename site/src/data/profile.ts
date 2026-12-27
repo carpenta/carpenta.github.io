@@ -19,6 +19,14 @@ export const profile = {
     ko: '조일환의 프로필, 경력, 프로젝트, 그리고 브라우저에서 바로 쓰는 도구 모음.',
     en: 'Profile, experience and projects of Cho Il-hwan, plus a set of tools that run in the browser.',
   } satisfies L10n,
+  /** 링크 공유용 그림(public/og/)에 찍히는 문구. 바꾸면 `npm run og`로 그림을 다시 만든다. */
+  share: {
+    role: { ko: '데이터 · 인프라 엔지니어', en: 'Data & infrastructure engineer' } satisfies L10n,
+    line: {
+      ko: '데이터를 안정적으로 모으고 분석하고 처리하는 시스템을 15년간 만들어 왔습니다.',
+      en: 'Fifteen years building systems that reliably collect, analyze, and process data.',
+    } satisfies L10n,
+  },
   email: 'carpenta.dev@gmail.com',
   github: 'https://github.com/carpenta',
   resumePdf: {
