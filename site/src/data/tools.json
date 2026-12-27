@@ -82,5 +82,19 @@
       "ko": "Math Note의 소수 단원. 길게 누른 영어 문장이 노랗게 칠해지고, 그 아래 쪽지에 한국어 해석이 보입니다.",
       "en": "The prime numbers chapter in Math Note: a long-pressed English sentence is highlighted, with its Korean reading in a note below."
     }
+  },
+  {
+    "slug": "minitor",
+    "kind": "built",
+    "title": { "ko": "Minitor — 맥 미니 상태판", "en": "Minitor — Mac mini status panel" },
+    "description": {
+      "ko": "집에 둔 맥 미니를 서버로 늘 켜 둘 때 편합니다. 모니터를 연결하거나 원격으로 접속하지 않아도, 휴대폰으로 열어 보면 멈춘 컨테이너나 꽉 찬 디스크, 밀린 백업이 있는지 바로 압니다.",
+      "en": "Handy when a Mac mini at home is always on as your server. Without plugging in a monitor or logging in remotely, one look on your phone tells you whether a container has stopped, the disk is full or a backup is overdue."
+    },
+    "tags": ["macOS", "Docker", "Home server"],
+    "imageAlt": {
+      "ko": "Minitor의 본체 랙. 맥 미니, CPU, 메모리, 네트워크 칸에는 초록 불이, 97% 찬 디스크 칸에는 빨간 불과 '확인 필요'라는 글이 보입니다.",
+      "en": "The machine rack in Minitor: green lights on the Mac mini, CPU, memory and network units, and a red light with a warning in Korean on a disk that is 97% full."
+    }
   }
 ]
