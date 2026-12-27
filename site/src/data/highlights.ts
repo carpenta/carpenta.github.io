@@ -16,8 +16,16 @@ export const highlights: Highlight[] = [
     },
     decisions: [
       {
-        ko: '수집 엔진 앞단에 Redis 2단계 캐시를 두어 반복되는 실시간 질의가 외부 API를 다시 호출하지 않도록 했습니다.',
-        en: 'Placed a two-tier Redis cache in front of the collection engine so repeated real-time queries no longer hit the external API.',
+        ko: '처리 흐름을 살펴 병렬화할 수 있는 구간을 더 찾아 함께 처리했습니다.',
+        en: 'Went through the processing flow, found more stages that could run in parallel, and ran them together.',
+      },
+      {
+        ko: '처리 도중에 남은 단계를 건너뛸 수 있는지 판단해, 가능한 구간은 지름길(shortcut)로 처리했습니다.',
+        en: 'Judged during processing whether the remaining steps could be skipped, and took a shortcut where they could.',
+      },
+      {
+        ko: '캐시할 수 있는 부분을 미리 파악해 최대한 캐시로 처리했습니다. 수집 엔진 앞단에는 Redis 2단계 캐시를 두어 반복되는 실시간 질의가 외부 API를 다시 호출하지 않도록 했습니다.',
+        en: 'Worked out in advance what could be cached and served as much as possible from cache. A two-tier Redis cache in front of the collection engine keeps repeated real-time queries from hitting the external API again.',
       },
       {
         ko: '수집 불가 도메인 검증을 파이프라인 맨 앞으로 옮겨, 관리 콘솔의 정책으로 조기에 거부하고 도메인별 TPS를 제어했습니다.',
@@ -38,6 +46,10 @@ export const highlights: Highlight[] = [
     },
     diagram: {
       caption: { ko: 'AI 검색 요청 처리 흐름', en: 'AI search request flow' },
+      note: {
+        ko: '주요 단계만 순서대로 줄여 그렸습니다. 병렬로 처리하는 구간은 표시하지 않았습니다.',
+        en: 'Only the main steps are drawn, in order. Stages that run in parallel are not marked.',
+      },
       rows: [
         [{ label: { ko: '사용자 질의', en: 'User query' } }],
         [{ label: { ko: '게이트웨이', en: 'Gateway' }, note: { ko: '타임아웃 4.5s · Exponential Backoff', en: '4.5s timeout · exponential backoff' }, changed: true }],

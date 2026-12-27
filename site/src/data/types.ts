@@ -56,6 +56,8 @@ export interface DiagramNode {
 export interface Diagram {
   caption: L10n;
   rows: DiagramNode[][];
+  /** 그림이 실제와 다르게 줄인 부분이 있으면 여기에 밝힌다. */
+  note?: L10n;
 }
 
 export interface Highlight {
