@@ -3,22 +3,20 @@ import type { Experience } from './types';
 export const experience: Experience[] = [
   {
     id: 'tigerface',
-    logo: '/logos/tigerface.png',
     company: { ko: '호랑이얼굴', en: 'Tigerface' },
     role: { ko: '플랫폼 리드', en: 'Platform Lead' },
     period: { ko: '2025 ~ 현재', en: '2025 – Present' },
     summary: {
-      ko: 'AI 기반 물류 자동화 플랫폼 개발',
-      en: 'AI-powered logistics automation platform',
+      ko: 'AI 기반 물류 자동화 플랫폼 개발, Snowflake 기반 물류 데이터 레이크 설계·구축, 운송 관리(TMS)·창고 관리(WMS) 시스템 설계·구현',
+      en: 'AI-powered logistics automation platform, a Snowflake-based data lake for logistics data, and transportation (TMS) and warehouse (WMS) management systems, from design to implementation',
     },
     stack: [],
     achievements: [],
   },
   {
     id: 'skt',
-    logo: '/logos/skt.png',
     company: { ko: 'SK텔레콤', en: 'SK Telecom' },
-    team: { ko: '검색인프라팀 / PaaS TF', en: 'Search Infrastructure Team / PaaS Task Force' },
+    team: { ko: '검색 인프라팀', en: 'Search Infrastructure Team' },
     role: { ko: '데이터 플랫폼 아키텍트', en: 'Data Platform Architect' },
     period: { ko: '2018.05 ~ 2025.10', en: 'May 2018 – Oct 2025' },
     summary: {
@@ -61,9 +59,8 @@ export const experience: Experience[] = [
   },
   {
     id: 'kakaopay',
-    logo: '/logos/kakaopay.png',
     company: { ko: '카카오페이', en: 'KakaoPay' },
-    team: { ko: '페이먼트팀', en: 'Payment Team' },
+    team: { ko: '페이팀', en: 'Payment Team' },
     role: { ko: '백엔드 개발자', en: 'Backend Developer' },
     period: { ko: '2017.06 ~ 2018.05', en: 'Jun 2017 – May 2018' },
     summary: {
@@ -90,9 +87,8 @@ export const experience: Experience[] = [
   },
   {
     id: 'kakao',
-    logo: '/logos/kakao.png',
     company: { ko: '카카오', en: 'Kakao' },
-    team: { ko: '검색팀 검색스팸셀', en: 'Search Team, Search Spam Cell' },
+    team: { ko: '검색스팸팀', en: 'Search Spam Team' },
     role: { ko: '소프트웨어 개발자', en: 'Software Developer' },
     period: { ko: '2012.10 ~ 2017.06', en: 'Oct 2012 – Jun 2017' },
     summary: {
@@ -123,8 +119,8 @@ export const experience: Experience[] = [
     role: { ko: 'Co-Founder · 서버 사이드 개발', en: 'Co-Founder · Server-side Developer' },
     period: { ko: '2010.09 ~ 2011.10', en: 'Sep 2010 – Oct 2011' },
     summary: {
-      ko: '초기 스타트업 멤버, 웹 서비스 아키텍처 설계와 핵심 엔진 개발',
-      en: 'Early startup member; web service architecture and core engine',
+      ko: '웹 서비스 아키텍처 설계와 핵심 엔진 개발',
+      en: 'Web service architecture and core engine development',
     },
     stack: [],
     achievements: [

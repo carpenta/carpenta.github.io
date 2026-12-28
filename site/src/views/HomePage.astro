@@ -1,12 +1,14 @@
 ---
+import '../styles/story.css';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import Sidebar from '../components/Sidebar.astro';
-import ExperienceList from '../components/ExperienceList.astro';
-import SkillsGrid from '../components/SkillsGrid.astro';
-import ProjectList from '../components/ProjectList.astro';
+import TopBar from '../components/TopBar.astro';
+import RouteMap from '../components/RouteMap.astro';
+import Career from '../components/Career.astro';
 import ToolCards from '../components/ToolCards.astro';
 import { localePath, type Locale } from '../lib/paths';
 import { profile } from '../data/profile';
+import { projects } from '../data/projects';
+import { skills } from '../data/skills';
 import { ui } from '../data/ui';
 
 interface Props { locale: Locale }
@@ -20,33 +22,55 @@ const nav = [
 ];
 ---
 <SiteLayout locale={locale} title={ui.siteTitle[locale]} description={profile.description[locale]} path="/">
-  <div class="shell">
-    <Sidebar locale={locale} path="/" nav={nav} />
-    <main class="main">
-      <nav class="mobile-nav" aria-label={locale === 'ko' ? '섹션' : 'Sections'}>
-        <ul>{nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}</ul>
-      </nav>
-      <section class="section intro">
-        <p class="lead">{profile.headline[locale]}</p>
-        <p>{profile.intro[locale]}</p>
-      </section>
-      <section class="section" id="experience">
-        <h2 class="section-title">{ui.navExperience[locale]}</h2>
-        <ExperienceList locale={locale} />
-      </section>
-      <section class="section" id="skills">
-        <h2 class="section-title">{ui.navSkills[locale]}</h2>
-        <SkillsGrid locale={locale} />
-      </section>
-      <section class="section" id="projects">
-        <h2 class="section-title">{ui.navProjects[locale]}</h2>
-        <ProjectList locale={locale} />
-      </section>
-      <section class="section" id="tools">
-        <h2 class="section-title">{ui.navTools[locale]}</h2>
-        <ToolCards locale={locale} />
-        <p class="more"><a class="card-link" href={localePath(locale, '/tools/')}>{ui.allTools[locale]}</a></p>
-      </section>
-    </main>
-  </div>
+  <TopBar locale={locale} path="/" nav={nav} />
+  <main>
+    <div class="hero">
+      <div class="who">
+        <div>
+          <h1>{profile.name[locale]}</h1>
+          <p class="role">{profile.share.role[locale]}</p>
+        </div>
+        <dl class="areas">
+          {profile.areas.map((area) => <div><dt>{area.name[locale]}</dt><dd>{area.items}</dd></div>)}
+        </dl>
+      </div>
+      <RouteMap locale={locale} />
+    </div>
+
+    <Career locale={locale} />
+
+    <section class="more" id="skills">
+      <h2>{ui.navSkills[locale]}</h2>
+      <div class="skills">
+        {skills.map((group) => (
+          <div>
+            <h3>{group.name[locale]}</h3>
+            <ul>{group.items.map((item) => <li>{item}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="more" id="projects">
+      <h2>{ui.navProjects[locale]}</h2>
+      {projects.map((project) => (
+        <div class="project">
+          <h3>{project.url ? <a href={project.url} rel="noopener">{project.name}</a> : project.name} <span>{project.status[locale]}</span></h3>
+          <p>{project.stack.join(', ')}</p>
+          <p>{project.description[locale]}</p>
+        </div>
+      ))}
+    </section>
+
+    <section class="more" id="tools">
+      <h2>{ui.navTools[locale]}</h2>
+      <ToolCards locale={locale} heading="h3" />
+      <p class="all-tools"><a class="text-link" href={localePath(locale, '/tools/')}>{ui.allTools[locale]}</a></p>
+    </section>
+  </main>
+  <footer class="more contact">
+    <h2>{ui.contact[locale]}</h2>
+    <p><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
+    <p><a href={profile.github} rel="me noopener">{profile.github.replace('https://', '')}</a></p>
+  </footer>
 </SiteLayout>

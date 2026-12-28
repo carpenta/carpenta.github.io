@@ -1,0 +1,35 @@
+---
+import type { Locale } from '../lib/paths';
+import { experience } from '../data/experience';
+import { chapters } from '../data/story';
+import { ui } from '../data/ui';
+import Chapter from './Chapter.astro';
+import Rope from './Rope.astro';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+
+const jobs = experience.toReversed().map((job) => ({ job, own: chapters.filter((chapter) => chapter.job === job.id) }));
+---
+<section class="career" id="experience" aria-label={ui.navExperience[locale]}>
+  {jobs.map(({ job, own }, i) => {
+    const now = i === jobs.length - 1;
+    // 장이 여럿인 회사는 노선이 장마다 멈춘다.
+    const branches = own.length > 1;
+    return (
+      <section class:list={['job', { now }]} id={job.id}>
+        {i === 0 && <Rope name="head" class="head" />}
+        {!branches && (now ? <Rope name="tail" class="tail" /> : <Rope name={job.id} />)}
+        <div class="sign">
+          <h2>{job.company[locale]}</h2>
+          <div class="facts">
+            <p><b>{(job.team ?? job.role)[locale]}</b> <span>{job.period[locale]}</span></p>
+            {own.length === 0 && <p class="one">{job.summary[locale]}</p>}
+          </div>
+          {branches && <Rope name={job.id} />}
+        </div>
+        {own.map((chapter, n) => <Chapter locale={locale} chapter={chapter} job={job} branch={branches} last={n === own.length - 1} />)}
+      </section>
+    );
+  })}
+</section>

@@ -11,13 +11,21 @@ export const highlights: Highlight[] = [
     period: '2023.01 ~ 2025.10',
     stack: ['Redis', 'Vector DB', 'Kafka', 'PySpark', 'SSE'],
     background: {
-      ko: '질의 분석, 검색·수집, 랭킹, LLM 스트리밍을 직렬로 처리하는 AI 검색 백엔드였습니다. 모든 질의가 외부 검색 API와 실시간 웹 수집을 거쳐 비용이 커졌고, 피크 시간에는 응답이 3초를 넘었습니다. 수집이 허용되지 않는 사이트가 파이프라인 뒤쪽까지 흘러가 병목을 만들었고, 게이트웨이와 수집 엔진의 타임아웃이 맞지 않아 499·504 오류가 발생했습니다.',
-      en: 'The AI search backend processed query analysis, retrieval and collection, ranking, and LLM streaming in series. Every query went through an external search API and live web collection, which drove cost up and pushed responses past three seconds at peak. Sites that could not be collected flowed deep into the pipeline and caused bottlenecks, and mismatched timeouts between the gateway and the collection engine produced 499 and 504 errors.',
+      ko: '질의 분석, 검색·수집, 랭킹, LLM 스트리밍을 이미 어느 정도 병렬로 처리하던 AI 검색 백엔드였습니다. 모든 질의가 외부 검색 API와 실시간 웹 수집을 거쳐 비용이 커졌고, 피크 시간에는 응답이 3초를 넘었습니다. 수집이 허용되지 않는 사이트가 파이프라인 뒤쪽까지 흘러가 병목을 만들었고, 게이트웨이와 수집 엔진의 타임아웃이 맞지 않아 499·504 오류가 발생했습니다.',
+      en: 'The AI search backend already ran query analysis, retrieval and collection, ranking, and LLM streaming partly in parallel. Every query went through an external search API and live web collection, which drove cost up and pushed responses past three seconds at peak. Sites that could not be collected flowed deep into the pipeline and caused bottlenecks, and mismatched timeouts between the gateway and the collection engine produced 499 and 504 errors.',
     },
     decisions: [
       {
-        ko: '수집 엔진 앞단에 Redis 2단계 캐시를 두어 반복되는 실시간 질의가 외부 API를 다시 호출하지 않도록 했습니다.',
-        en: 'Placed a two-tier Redis cache in front of the collection engine so repeated real-time queries no longer hit the external API.',
+        ko: '처리 흐름을 살펴 병렬화할 수 있는 구간을 더 찾아 함께 처리했습니다.',
+        en: 'Went through the processing flow, found more stages that could run in parallel, and ran them together.',
+      },
+      {
+        ko: '처리 도중에 남은 단계를 건너뛸 수 있는지 판단해, 가능한 구간은 지름길(shortcut)로 처리했습니다.',
+        en: 'Judged during processing whether the remaining steps could be skipped, and took a shortcut where they could.',
+      },
+      {
+        ko: '캐시할 수 있는 부분을 미리 파악해 최대한 캐시로 처리했습니다. 수집 엔진 앞단에는 Redis 2단계 캐시를 두어 반복되는 실시간 질의가 외부 API를 다시 호출하지 않도록 했습니다.',
+        en: 'Worked out in advance what could be cached and served as much as possible from cache. A two-tier Redis cache in front of the collection engine keeps repeated real-time queries from hitting the external API again.',
       },
       {
         ko: '수집 불가 도메인 검증을 파이프라인 맨 앞으로 옮겨, 관리 콘솔의 정책으로 조기에 거부하고 도메인별 TPS를 제어했습니다.',
@@ -38,6 +46,10 @@ export const highlights: Highlight[] = [
     },
     diagram: {
       caption: { ko: 'AI 검색 요청 처리 흐름', en: 'AI search request flow' },
+      note: {
+        ko: '주요 단계만 순서대로 줄여 그렸습니다. 병렬로 처리하는 구간은 표시하지 않았습니다.',
+        en: 'Only the main steps are drawn, in order. Stages that run in parallel are not marked.',
+      },
       rows: [
         [{ label: { ko: '사용자 질의', en: 'User query' } }],
         [{ label: { ko: '게이트웨이', en: 'Gateway' }, note: { ko: '타임아웃 4.5s · Exponential Backoff', en: '4.5s timeout · exponential backoff' }, changed: true }],

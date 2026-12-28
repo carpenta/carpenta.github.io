@@ -8,9 +8,10 @@ import { education, certificates } from '../../src/data/education';
 import { skills } from '../../src/data/skills';
 import { projects } from '../../src/data/projects';
 import { highlights } from '../../src/data/highlights';
+import { chapters } from '../../src/data/story';
 import { tools } from '../../src/data/tools';
 
-const all = { ui, profile, experience, education, certificates, skills, projects, highlights, tools };
+const all = { ui, profile, experience, education, certificates, skills, projects, highlights, chapters, tools };
 
 // Optional local list of strings that must never appear in public data (untracked, see README).
 const LIST_PATH = fileURLToPath(new URL('./forbidden.local.json', import.meta.url));
@@ -90,6 +91,25 @@ describe('content data', () => {
   it('has three project highlights with decisions and a result', () => {
     expect(highlights).toHaveLength(3);
     for (const h of highlights) expect(h.decisions.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('tells the career in chapters that follow the employers and the highlights', () => {
+    const timeline = experience.map((job) => job.id).reverse();
+    const order = chapters.map((chapter) => timeline.indexOf(chapter.job));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(chapters.flatMap((chapter) => chapter.highlight ?? []).sort()).toEqual(highlights.map((h) => h.id).sort());
+    for (const chapter of chapters) {
+      const highlight = highlights.find((h) => h.id === chapter.highlight);
+      if (highlight) expect(chapter.period?.ko, chapter.id).toBe(highlight.period);
+      const job = experience.find((e) => e.id === chapter.job);
+      expect((chapter.stack ?? job?.stack ?? []).length, chapter.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('never says the AI search backend used to run in series', () => {
+    const aiSearch = [highlights.find((h) => h.id === 'ai-search'), chapters.find((chapter) => chapter.id === 'ai')];
+    expect(JSON.stringify(aiSearch)).not.toMatch(/직렬|serial|sequential/i);
   });
 
   it('registers tools with unique url-safe slugs', () => {

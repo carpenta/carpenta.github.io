@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="인도어 연습장에서 클럽마다 공 수와 방향을 탭으로 세고, 느낌·막힌 것·다음 연습과 스윙 큐를 남겨 골프 일지용 한 줄로 복사하는 연습 노트." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#33373d" />
+    <meta name="color-scheme" content="dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="연습장 노트" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Range Note — 연습장 노트</title>
+  </head>
+  <body>
+    <!-- v14: the tee-up machine at the bay, not a painted range. The page is the machine's body; nothing is drawn under it. -->
+    <div class="app" id="app">
+      <header class="top">
+        <!-- Before a session, the app's icon and name, as Fairway Note's picker; in one, the place and the time. -->
+        <div class="heading">
+          <img class="mark" id="app-mark" src="./favicon.svg" alt="" width="22" height="22" />
+          <div class="heading-text">
+            <h1 id="title">Range Note</h1>
+            <p id="subtitle"></p>
+          </div>
+        </div>
+        <!-- 마치기 as a stop key (v21), its name for screen readers; the 홈 key that stood on the left went into 메뉴. -->
+        <button class="btn finish" id="finish-btn" type="button" aria-haspopup="dialog" aria-label="연습 마치기" hidden><svg data-icon="stop" data-size="ctl"></svg></button>
+      </header>
+
+      <main class="views" id="views">
+        <section class="view" id="view-practice" role="tabpanel" aria-labelledby="tab-practice"></section>
+        <section class="view" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden></section>
+        <section class="view" id="view-cues" role="tabpanel" aria-labelledby="tab-cues" hidden></section>
+      </main>
+
+      <!-- The counters, at the thumb while a session is open on 연습: the tee-up machine (v14), its display over its
+           keys. Every row of keys stands on the same three columns (v4), so each key's edges line up with the ones above
+           and below it; the display spans all three. -->
+      <div class="dock" id="dock" hidden>
+        <!-- The display: the club in hand (a tap changes it) and the day's balls, the club's count in seven-segment
+             digits (src/led.ts; a tap fixes it), and how its balls went. -->
+        <div class="lcd" id="lcd">
+          <button class="club-btn" id="club-btn" type="button" aria-haspopup="dialog"><span class="glyph" id="club-glyph"></span><span class="name" id="club-name"></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
+          <p class="day">오늘 <b id="total">0</b>구</p>
+          <button class="count-btn" id="count-btn" type="button" aria-haspopup="dialog"><span class="led" id="count-led" aria-hidden="true"></span><b class="sr" id="count">0</b><span class="unit" id="count-unit">구</span></button>
+          <!-- A routine's step (v26): a cell a ball and the balls left, lit as the count is, read at a glance from the swing.
+               Beside the count on a tall phone, in the day's place on a short one. The strip above says it in words. -->
+          <div class="step-lights" id="step-lights" aria-hidden="true" hidden><div class="step-bar led" id="step-bar"></div><p class="step-left"><b id="step-left">0</b>구 남음</p></div>
+          <dl class="split" id="split" aria-label="지금 클럽의 공">
+            <div><dt>왼쪽</dt><dd id="split-left">0</dd></div>
+            <div><dt>가운데</dt><dd id="split-center">0</dd></div>
+            <div><dt>오른쪽</dt><dd id="split-right">0</dd></div>
+            <div><dt>실수</dt><dd id="split-miss">0</dd></div>
+          </dl>
+        </div>
+        <div class="row dirs" role="group" aria-label="방향 체크: 누를 때마다 공 하나와 그 방향">
+          <button class="btn" id="dir-left" type="button" aria-label="왼쪽으로 간 공 하나 더하기"><svg data-icon="left" data-size="nav"></svg><span>왼쪽</span></button>
+          <button class="btn" id="dir-center" type="button" aria-label="가운데로 간 공 하나 더하기"><svg data-icon="center" data-size="nav"></svg><span>가운데</span></button>
+          <button class="btn" id="dir-right" type="button" aria-label="오른쪽으로 간 공 하나 더하기"><span>오른쪽</span><svg data-icon="right" data-size="nav"></svg></button>
+        </div>
+        <!-- Mishits (v4): each tap a ball and what went wrong with it, as a direction is. -->
+        <div class="row misses" role="group" aria-label="실수 체크: 누를 때마다 공 하나와 그 실수">
+          <button class="btn" id="miss-fat" type="button" aria-label="뒤땅 친 공 하나 더하기">뒤땅</button>
+          <button class="btn" id="miss-top" type="button" aria-label="탑볼 친 공 하나 더하기">탑볼</button>
+          <button class="btn" id="miss-shank" type="button" aria-label="생크 친 공 하나 더하기">생크</button>
+        </div>
+        <div class="row adds">
+          <!-- 되돌리기 as its arrow, with a word under it for what it would take back (v26), and +1 share the first column;
+               +10 spans two. -->
+          <div class="pair">
+            <button class="btn" id="undo-btn" type="button" aria-label="되돌리기" disabled><svg data-icon="undo" data-size="nav"></svg><span class="undo-word" id="undo-word" hidden></span></button>
+            <button class="btn" id="add-1" type="button" aria-label="공 1개 더하기">+1</button>
+          </div>
+          <button class="btn primary" id="add-10" type="button" aria-label="공 10개 더하기">+10</button>
+        </div>
+      </div>
+
+      <!-- The three views and 메뉴, on the lid under the machine (v20); with no machine, the lid's top. -->
+      <nav class="tabbar" aria-label="화면">
+        <div class="tabs" role="tablist">
+          <button class="tab" id="tab-practice" role="tab" type="button" aria-selected="true" aria-controls="view-practice"><span class="ti"><svg data-icon="tee" data-size="nav"></svg></span><span class="tab-label">연습</span></button>
+          <button class="tab" id="tab-history" role="tab" type="button" aria-selected="false" aria-controls="view-history" tabindex="-1"><span class="ti"><svg data-icon="history" data-size="nav"></svg></span><span class="tab-label">지난 연습</span></button>
+          <button class="tab" id="tab-cues" role="tab" type="button" aria-selected="false" aria-controls="view-cues" tabindex="-1"><span class="ti"><svg data-icon="cue" data-size="nav"></svg></span><span class="tab-label">스윙 큐</span></button>
+        </div>
+        <button class="bar-menu" id="menu-btn" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="ti"><svg data-icon="menu" data-size="nav"></svg></span><span class="tab-label">메뉴</span></button>
+      </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <dialog class="sheet" tabindex="-1" id="club-sheet" aria-labelledby="club-sheet-title">
+      <header class="sheet-head"><h2 id="club-sheet-title">클럽 바꾸기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="club-sheet-hint"></p>
+        <div class="clubs" id="club-grid"></div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="count-sheet" aria-labelledby="count-sheet-title">
+      <header class="sheet-head"><h2 id="count-sheet-title">공 수 고치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span id="count-label"></span><input id="count-input" type="number" inputmode="numeric" min="0" max="999" step="1" enterkeyhint="done" /></label>
+        <p class="hint" id="count-hint" aria-live="polite"></p>
+        <div class="actions">
+          <button class="btn" type="button" data-close>취소</button>
+          <button class="btn primary" id="count-save" type="button">확인</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="finish-sheet" aria-labelledby="finish-sheet-title">
+      <header class="sheet-head"><h2 id="finish-sheet-title">연습 마치기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="title" id="finish-summary"></p>
+        <p class="hint" id="finish-goal" hidden></p>
+        <p class="hint" id="finish-round" hidden></p>
+        <!-- A routine read back (v22): a line a step, the step that went best and the one to look at next time. -->
+        <div class="field" id="f-routine-row" hidden><span id="f-routine-title"></span><ol class="step-rows box" id="f-routine"></ol><p class="hint" id="f-routine-best" hidden></p><p class="hint" id="f-routine-work" hidden></p></div>
+        <div class="field" id="f-notes-row" hidden><span>연습 중 메모</span><ol class="note-list box" id="f-notes"></ol></div>
+        <div class="pair">
+          <label class="field"><span>시작</span><input id="f-start" type="time" /></label>
+          <label class="field"><span>끝</span><input id="f-end" type="time" /></label>
+        </div>
+        <label class="field"><span>장소</span><input id="f-place" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" /></label>
+        <label class="field"><span>몸의 느낌</span><textarea id="f-feel" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>막힌 것</span><textarea id="f-stuck" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>다음 연습</span><textarea id="f-next" rows="2" maxlength="400"></textarea></label>
+        <label class="field"><span>오늘 찾은 큐</span><textarea id="f-cue" rows="2" maxlength="400" placeholder="예: 어드레스 견고히 → 힘 빼기 → 꼬임 만들기"></textarea></label>
+        <div class="keep-cue" id="f-keep-row" hidden>
+          <label class="check"><input id="f-keep" type="checkbox" checked /><span>스윙 큐에 추가</span></label>
+          <!-- A button, not a select element: WebKit logs a CSP error for each select under style-src 'self' (docs/WEBKIT-QA.md). -->
+          <button class="btn pick" id="f-keep-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button>
+        </div>
+      </div>
+      <!-- The foot stays in view under the fields, so 저장하고 마치기 and what stops it are always at the thumb. -->
+      <footer class="sheet-foot">
+        <p class="hint error" id="finish-error" role="alert" hidden></p>
+        <button class="btn danger" id="discard-btn" type="button">버리기</button>
+        <button class="btn primary" id="finish-save" type="button">저장하고 마치기</button>
+      </footer>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="detail-sheet" aria-labelledby="detail-title">
+      <header class="sheet-head"><h2 id="detail-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <!-- The ask for a backup file as the practice is saved (v23): at the first one kept, five on from the last backup,
+             or thirty days on; then how to bring the file back. Its keys are 메뉴's, in gunmetal: the sheet's one silver
+             key stays 일지용 복사. -->
+        <section class="box group backup-ask" id="keep-card" aria-labelledby="keep-title" hidden>
+          <div class="backup-head"><h3 id="keep-title">백업 파일을 저장해 두세요</h3><button class="btn small" id="keep-later" type="button">나중에</button></div>
+          <p class="hint" id="keep-text"></p>
+          <div class="actions" id="keep-keys">
+            <button class="btn" id="keep-save" type="button">파일로 저장</button>
+            <button class="btn" id="keep-share" type="button" hidden>파일 공유</button>
+          </div>
+        </section>
+        <dl class="facts" id="detail-facts"></dl>
+        <ol class="blocks box" id="detail-blocks"></ol>
+        <label class="field"><span>골프 일지 '연습 기록 요약' 표에 붙일 한 줄</span><textarea id="detail-export" rows="4" readonly></textarea></label>
+        <div class="actions">
+          <button class="btn primary" id="copy-btn" type="button"><svg data-icon="copy" data-size="ctl"></svg><span>일지용 복사</span></button>
+          <button class="btn" id="share-btn" type="button" hidden><svg data-icon="share" data-size="ctl"></svg><span>공유</span></button>
+        </div>
+        <button class="btn danger" id="delete-btn" type="button"><svg data-icon="trash" data-size="ctl"></svg><span>이 연습 지우기</span></button>
+      </div>
+    </dialog>
+
+    <!-- The home screen's steps for this phone (v23, after Fairway Note's v52), from the start screen's line: the
+         iPhone's with its note on its own records, the Android's, or both. 알겠어요 puts the line away for good. -->
+    <dialog class="sheet" tabindex="-1" id="home-sheet" aria-labelledby="home-title" aria-describedby="hs-why">
+      <header class="sheet-head"><h2 id="home-title">홈 화면에 추가해 두세요</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="hs-why">브라우저는 오래 열지 않은 사이트의 기록을 지울 수 있어요. iPhone Safari는 7일이에요. 홈 화면에서 열면 기록이 더 오래 남아요.</p>
+        <ul class="box home-steps">
+          <li id="hs-ios"><b>iPhone</b>Safari의 공유 메뉴에서 홈 화면에 추가를 고르세요.</li>
+          <li id="hs-android"><b>Android</b>Chrome 메뉴에서 홈 화면에 추가를 고르세요.</li>
+        </ul>
+        <p class="hint" id="hs-then">iPhone의 홈 화면 앱은 Safari와 기록을 따로 둬요. Safari에서 남긴 기록은 메뉴에서 파일로 저장한 뒤, 홈 화면 앱의 메뉴에서 불러오면 옮겨져요.</p>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn primary" id="hs-ok" type="button">알겠어요</button>
+      </footer>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="cue-sheet" aria-labelledby="cue-sheet-title">
+      <header class="sheet-head"><h2 id="cue-sheet-title">스윙 큐</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span>제목</span><input id="c-title" type="text" maxlength="40" autocomplete="off" placeholder="예: 드라이버 정타" /></label>
+        <div class="field"><span id="c-club-label">클럽 (그 클럽을 칠 때 연습 화면에 보여요)</span><button class="btn pick" id="c-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button></div>
+        <label class="field"><span>단계 (한 줄에 하나, 또는 → 로 나누기)</span><textarea id="c-steps" rows="5" maxlength="800"></textarea></label>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="cue-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="cue-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- 느낀 점 or 고칠 점, written while practising (v3): kept with the club in hand and the time. -->
+    <dialog class="sheet" tabindex="-1" id="note-sheet" aria-labelledby="note-title">
+      <header class="sheet-head"><h2 id="note-title">느낀 점</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <div class="field"><span id="note-hint"></span><textarea id="note-text" rows="3" maxlength="400" aria-labelledby="note-title note-hint"></textarea></div>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="note-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="note-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- Preset routines (v5), chosen as a treadmill's programs are. -->
+    <dialog class="sheet" tabindex="-1" id="routine-sheet" aria-labelledby="routine-sheet-title">
+      <header class="sheet-head"><h2 id="routine-sheet-title">연습 루틴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">고르면 첫 클럽부터 시작해요. 클럽마다 정한 공을 다 치면 그 클럽 메모를 남기고 다음 클럽으로 넘어가요.</p>
+        <button class="btn" id="routine-new" type="button" aria-haspopup="dialog"><svg data-icon="plus" data-size="ctl"></svg><span>내 루틴 만들기</span></button>
+        <section class="routine-group" id="my-routines" aria-labelledby="my-routines-title" hidden><h3 class="label" id="my-routines-title">내 루틴</h3><ol class="routine-list" id="my-routine-list"></ol></section>
+        <section class="routine-group" aria-labelledby="presets-title"><h3 class="label" id="presets-title">프리셋</h3><ol class="routine-list" id="routine-list"></ol></section>
+      </div>
+    </dialog>
+
+    <!-- A routine made on the phone (v8): a name, then its steps, each a club, its balls and what to work on. -->
+    <dialog class="sheet" tabindex="-1" id="routine-edit-sheet" aria-labelledby="routine-edit-title">
+      <header class="sheet-head"><h2 id="routine-edit-title">내 루틴 만들기</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <label class="field"><span>이름</span><input id="r-title" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="예: 웨지 거리감 60구" /></label>
+        <section class="step-edits" aria-labelledby="r-steps-title">
+          <h3 class="label" id="r-steps-title">단계 ― 클럽 · 공 · 할 것</h3>
+          <ol class="step-edit-list" id="r-steps"></ol>
+        </section>
+        <button class="btn" id="r-add-step" type="button"><svg data-icon="plus" data-size="ctl"></svg><span>단계 더하기</span></button>
+        <p class="hint" id="r-total"></p>
+        <button class="btn danger" id="r-delete" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>이 루틴 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="r-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="r-save" type="button">저장</button>
+      </footer>
+    </dialog>
+
+    <!-- One goal for the session (v9): fewer mishits or more to the middle, for a club or every club. -->
+    <dialog class="sheet" tabindex="-1" id="goal-sheet" aria-labelledby="goal-title">
+      <header class="sheet-head"><h2 id="goal-title">오늘의 목표</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">하나만 정해요. 연습하는 동안 지금 비율이 보이고, 마치기와 일지 복사에 결과가 남아요.</p>
+        <div class="kind" role="group" aria-label="목표 종류">
+          <button class="btn" id="goal-miss" type="button" aria-pressed="true">실수 줄이기</button>
+          <button class="btn" id="goal-center" type="button" aria-pressed="false">가운데 늘리기</button>
+        </div>
+        <div class="field"><span id="goal-club-label">클럽</span><button class="btn pick" id="goal-club" type="button" aria-haspopup="dialog" data-club=""><span></span><svg data-icon="chevron-down" data-size="pill"></svg></button></div>
+        <label class="field"><span id="goal-target-label">실수 비율, 이 % 이하로</span><input id="goal-target" type="number" inputmode="numeric" min="0" max="100" step="1" enterkeyhint="done" /></label>
+        <button class="btn danger" id="goal-clear" type="button" hidden><svg data-icon="trash" data-size="ctl"></svg><span>목표 지우기</span></button>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="goal-error" role="alert" hidden></p>
+        <button class="btn" type="button" data-close>취소</button>
+        <button class="btn primary" id="goal-save" type="button">정하기</button>
+      </footer>
+    </dialog>
+
+    <!-- The tempo sound (v11): three beeps a swing, the backswing's start, its top and impact, 3:1 or 2:1. -->
+    <dialog class="sheet" tabindex="-1" id="tempo-sheet" aria-labelledby="tempo-title">
+      <header class="sheet-head"><h2 id="tempo-title">템포</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint">삐, 삐, 삐 ― 첫 소리에 백스윙을 시작하고, 두 번째에 탑, 세 번째에 임팩트예요. 소리가 안 나면 무음 모드를 확인해 주세요.</p>
+        <div class="kind" role="group" aria-label="스윙">
+          <button class="btn" id="tempo-3" type="button" aria-pressed="true">풀스윙 3:1</button>
+          <button class="btn" id="tempo-2" type="button" aria-pressed="false">숏게임 2:1</button>
+        </div>
+        <div class="kind three" role="group" aria-label="빠르기">
+          <button class="btn" id="tempo-fast" type="button" aria-pressed="false">빠르게</button>
+          <button class="btn" id="tempo-mid" type="button" aria-pressed="true">보통</button>
+          <button class="btn" id="tempo-slow" type="button" aria-pressed="false">느리게</button>
+        </div>
+        <div class="kind three" role="group" aria-label="반복">
+          <button class="btn" id="tempo-every-0" type="button" aria-pressed="false">한 번</button>
+          <button class="btn" id="tempo-every-5" type="button" aria-pressed="false">5초마다</button>
+          <button class="btn" id="tempo-every-10" type="button" aria-pressed="true">10초마다</button>
+        </div>
+        <!-- The tempo before it starts (v24): a silent swing at the tempo chosen, again and again. -->
+        <div class="meter bare" id="tempo-preview" aria-hidden="true"></div>
+        <p class="step-next" id="tempo-detail"></p>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn" id="tempo-close" type="button" data-close>닫기</button>
+        <button class="btn" id="tempo-stop" type="button" hidden>멈추기</button>
+        <button class="btn primary" id="tempo-start" type="button">시작</button>
+      </footer>
+    </dialog>
+
+    <!-- A routine's step done (v5): a note on the club that ended, then the next club. -->
+    <dialog class="sheet" tabindex="-1" id="step-sheet" aria-labelledby="step-title">
+      <header class="sheet-head"><h2 id="step-title"></h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="step-hint"></p>
+        <p class="hint" id="step-check" hidden></p>
+        <!-- The step read back (v22): its balls in a line and one hint, by its routine and how they went. -->
+        <section class="review" id="step-review" aria-label="이번 단계">
+          <p class="review-line" id="step-review-line"></p>
+          <p class="review-hint" id="step-review-hint"></p>
+        </section>
+        <div class="kind" role="group" aria-label="메모 종류">
+          <button class="btn" id="step-feel" type="button" aria-pressed="true">느낀 점</button>
+          <button class="btn" id="step-fix" type="button" aria-pressed="false">고칠 점</button>
+        </div>
+        <div class="field"><span id="step-label">이 클럽 메모 (비워 두어도 돼요)</span><textarea id="step-text" rows="3" maxlength="400" aria-labelledby="step-title step-label"></textarea></div>
+        <p class="step-next" id="step-next"></p>
+        <p class="hint" id="step-why" hidden></p>
+      </div>
+      <footer class="sheet-foot">
+        <p class="hint error" id="step-error" role="alert" hidden></p>
+        <button class="btn" id="step-skip" type="button">메모 없이 다음</button>
+        <button class="btn primary" id="step-save" type="button">저장하고 다음</button>
+      </footer>
+    </dialog>
+
+    <!-- 메뉴 as a card in the middle of the screen (Fairway Note v39), the screen dimmed behind it. -->
+    <dialog class="sheet menu-sheet" tabindex="-1" id="menu-sheet" aria-labelledby="menu-title">
+      <header class="sheet-head"><h2 id="menu-title">메뉴</h2><button class="icon-btn" type="button" data-close aria-label="닫기"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <section class="group" aria-labelledby="backup-title">
+          <h3 id="backup-title">백업과 복원</h3>
+          <p class="hint" id="backup-status"></p>
+          <div class="actions">
+            <button class="btn primary" id="backup-save" type="button">파일로 저장</button>
+            <button class="btn" id="backup-share" type="button" hidden>파일 공유</button>
+            <button class="btn" id="backup-load" type="button">불러오기</button>
+          </div>
+          <input id="backup-file" type="file" accept="application/json,.json" hidden />
+        </section>
+        <section class="group" aria-labelledby="about-title">
+          <h3 id="about-title">앱 정보</h3>
+          <p class="hint">서버도 계정도 없이 이 휴대폰 브라우저에만 저장해요.</p>
+          <p class="hint">연습장 노트 <span id="version"></span> · 글꼴 Pretendard (SIL Open Font License 1.1, <a href="./assets/Pretendard-LICENSE.txt">라이선스</a>)</p>
+        </section>
+        <!-- The way back to the site, at every width (AGENTS.md): in 메뉴 since v21, when the user had the top bar's 홈 key taken off. -->
+        <section class="group">
+          <a class="btn" id="home-link" href="../../"><svg data-icon="home" data-size="ctl"></svg><span>carpenta.github.io 홈으로</span></a>
+        </section>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

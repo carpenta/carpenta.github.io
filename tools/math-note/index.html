@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="A study note for Korean middle-school math, read in English. Twenty-seven chapters that dig into why each idea works, a note for each chapter, and a Korean reading of any sentence when you press and hold it. Notes stay on this device." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#1d2b4c" />
+    <meta name="color-scheme" content="only light" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Math Note" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Math Note — middle-school math in English</title>
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <!-- A school notebook bound in navy cloth: the cloth is the page's ground and its bars, the lesson a leaf of graph
+         paper on it. Press and hold a sentence and a highlighter runs across it; a navy slip under it gives its Korean. -->
+    <div class="app" id="app">
+      <header class="top" id="top">
+        <button class="top-back" id="back-btn" type="button" hidden><svg data-icon="back" data-size="ctl"></svg><span class="sr">Back</span></button>
+        <span class="top-title" id="top-title"></span>
+        <span class="top-status" id="top-status" role="status"></span>
+      </header>
+
+      <main class="leaf" id="leaf"></main>
+
+      <nav class="tabbar" id="tabbar" aria-label="Views">
+        <a class="tab" id="tab-chapters" href="#/"><svg data-icon="chapters" data-size="nav"></svg><span>Chapters</span></a>
+        <a class="tab" id="tab-notes" href="#/notes"><svg data-icon="notes" data-size="nav"></svg><span>Notes</span></a>
+        <a class="tab" id="tab-words" href="#/words"><svg data-icon="words" data-size="nav"></svg><span>Words</span></a>
+        <button class="tab" id="menu-btn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg data-icon="menu" data-size="nav"></svg><span>Menu</span></button>
+      </nav>
+    </div>
+
+    <!-- The Korean slip, opened by a long press on a sentence (src/gloss.ts). -->
+    <div class="gloss" id="gloss" role="dialog" aria-label="Korean reading" tabindex="-1" hidden>
+      <p class="gloss-ko" id="gloss-ko" lang="ko"></p>
+      <ul class="gloss-words" id="gloss-words" aria-label="Key words"></ul>
+      <div class="gloss-foot">
+        <button class="gloss-btn" id="gloss-keep" type="button" aria-pressed="false"><svg data-icon="keep" data-size="pill"></svg><span>Keep</span></button>
+        <button class="gloss-btn" id="gloss-close" type="button"><svg data-icon="close" data-size="pill"></svg><span>Close</span></button>
+      </div>
+    </div>
+
+    <p class="toast" id="toast" role="status" hidden></p>
+
+    <dialog class="sheet" tabindex="-1" id="menu-sheet" aria-labelledby="menu-title">
+      <header class="sheet-head"><h2 id="menu-title">Menu</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <section class="menu-part" aria-labelledby="m-backup">
+          <h3 class="h2" id="m-backup">Backup</h3>
+          <p class="hint" id="backup-status"></p>
+          <div class="row">
+            <button class="btn" id="backup-save" type="button"><svg data-icon="download" data-size="ctl"></svg>Save backup file</button>
+            <button class="btn" id="backup-share" type="button" hidden><svg data-icon="share" data-size="ctl"></svg>Share backup file</button>
+            <button class="btn" id="backup-load" type="button"><svg data-icon="upload" data-size="ctl"></svg>Load backup file</button>
+          </div>
+          <input id="backup-file" type="file" accept="application/json,.json" hidden />
+        </section>
+        <section class="menu-part" aria-labelledby="m-more">
+          <h3 class="h2" id="m-more">More</h3>
+          <div class="row">
+            <button class="btn" id="home-open" type="button" aria-haspopup="dialog"><svg data-icon="phone" data-size="ctl"></svg>Keep notes on your phone</button>
+            <button class="btn" id="about-open" type="button" aria-haspopup="dialog"><svg data-icon="info" data-size="ctl"></svg>About and sources</button>
+            <a class="btn" id="home-link" href="../../"><svg data-icon="home" data-size="ctl"></svg>Back to the site</a>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="home-sheet" aria-labelledby="home-title" aria-describedby="hs-why">
+      <header class="sheet-head"><h2 id="home-title">Keep your notes on this phone</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body">
+        <p class="hint" id="hs-why">A browser may clear the data of a site you have not opened for a while; Safari on iPhone does after seven days. Opened from the home screen, Math Note keeps its notes for longer.</p>
+        <ul class="steps">
+          <li><b>iPhone</b>In Safari, tap Share, then Add to Home Screen.</li>
+          <li><b>Android</b>In Chrome, open the menu, then Add to Home screen.</li>
+        </ul>
+        <p class="hint">On iPhone the home-screen app keeps its notes apart from Safari. To move them, save a backup file in one and load it in the other.</p>
+      </div>
+      <footer class="sheet-foot">
+        <button class="btn primary" id="hs-ok" type="button">Got it</button>
+      </footer>
+    </dialog>
+
+    <dialog class="sheet" tabindex="-1" id="about-sheet" aria-labelledby="about-title">
+      <header class="sheet-head"><h2 id="about-title">About and sources</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg data-icon="close" data-size="ctl"></svg></button></header>
+      <div class="sheet-body" id="about-body">
+        <p><b>Math Note</b> <span id="version"></span></p>
+        <p class="hint">Twenty-seven chapters in the order of the Korean middle-school curriculum (2022), written in plain English. Each digs into why an idea works, and each sentence has a Korean reading: press and hold it, or reach it with the arrow keys and press Enter.</p>
+        <p class="hint">Your notes stay in this browser's storage. There is no server, no account and no analytics; nothing leaves the device unless you save or share a backup file.</p>
+        <div class="credits" id="credits"></div>
+        <p class="hint">Fonts: Pretendard and Noto Serif KR (SIL Open Font License 1.1). <a class="wl" href="./assets/Pretendard-LICENSE.txt">Pretendard licence</a>, <a class="wl" href="./assets/NotoSerifKR-LICENSE.txt">Noto Serif KR licence</a></p>
+      </div>
+    </dialog>
+  </body>
+</html>

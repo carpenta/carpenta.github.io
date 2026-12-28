@@ -10,8 +10,6 @@ export interface Achievement {
 export interface Experience {
   id: string;
   company: L10n;
-  /** public/ 기준 로고 경로. 없으면 회사명만 쓴다. */
-  logo?: string;
   team?: L10n;
   role: L10n;
   period: L10n;
@@ -56,6 +54,8 @@ export interface DiagramNode {
 export interface Diagram {
   caption: L10n;
   rows: DiagramNode[][];
+  /** 그림이 실제와 다르게 줄인 부분이 있으면 여기에 밝힌다. */
+  note?: L10n;
 }
 
 export interface Highlight {
@@ -70,10 +70,41 @@ export interface Highlight {
   diagram: Diagram;
 }
 
+export type DrawingId = 'spam' | 'pay' | 'data' | 'infra' | 'ai';
+
+/** 첫 화면에서 경력을 이야기하는 단위. 한 회사에 여러 장이 있을 수 있다. */
+export interface Chapter {
+  /** 그림(lib/drawings.ts)과 앵커의 이름을 겸한다. */
+  id: DrawingId;
+  /** experience.ts의 id */
+  job: string;
+  /** highlights.ts의 id. 없으면 회사의 업무 설명을 펼쳐 보여 준다. */
+  highlight?: string;
+  /** 한 회사에 장이 여럿일 때만 적는다. */
+  period?: L10n;
+  /** `|`는 줄을 바꿔도 되는 자리다. */
+  title: L10n;
+  /** 없으면 회사의 기술 목록을 쓴다. */
+  stack?: string[];
+  alsoUsed?: string[];
+  /** `전 → 후`로 적으면 화살표를 작게 그린다. */
+  result: L10n;
+  resultLabel: L10n;
+  summary: L10n;
+  drawing: {
+    alt: L10n;
+    caption: L10n;
+    /** 그림 안에 찍는 글자. 순서는 lib/drawings.ts가 정한다. */
+    labels: L10n[];
+  };
+}
+
 export interface Tool {
   slug: string;
   kind: 'static' | 'built';
   title: L10n;
   description: L10n;
   tags: string[];
+  /** 카드에 넣는 화면 그림(public/shots/<slug>.webp, 720×450)의 대체 글. */
+  imageAlt: L10n;
 }
