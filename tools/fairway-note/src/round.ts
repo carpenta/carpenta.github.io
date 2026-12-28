@@ -1,4 +1,6 @@
 export const HOLE_COUNT = 18;
+/** A round is 18 holes, or 9 when one nine is played on its own (v11). */
+export const HOLE_COUNTS: readonly number[] = [9, HOLE_COUNT];
 export const DEFAULT_PAR = 4;
 export const PARS = [3, 4, 5] as const;
 export type Par = (typeof PARS)[number];
@@ -32,8 +34,16 @@ export function courseLabel(c: RoundCourse): string {
   return nines ? `${c.name} ${nines}` : c.name;
 }
 
-/** Counted items on a hole. OB adds one penalty stroke each; mulligans are noted but never counted. */
-export const COUNTERS = ['driver', 'approach', 'putts', 'ob', 'mulligan'] as const;
+/** The course label of a round, with "9홀" after it for a round of one nine: "에버리스 골프리조트 새별 9홀". */
+export function roundLabel(round: Pick<Round, 'course'> & { holes: ArrayLike<unknown> }): string {
+  const label = courseLabel(roundCourse(round));
+  return round.holes.length === 9 ? `${label} 9홀` : label;
+}
+
+/** Counted items on a hole. OB and hazard add one penalty stroke each; mulligans and bunkers are noted but never counted. */
+export const COUNTERS = ['driver', 'approach', 'putts', 'ob', 'hazard', 'mulligan', 'bunker'] as const;
+/** Penalties: each adds one stroke. */
+export const PENALTIES = ['ob', 'hazard'] as const;
 export type Counter = (typeof COUNTERS)[number];
 export const MAX_COUNT = 15;
 
@@ -43,17 +53,34 @@ export type Tagged = (typeof TAGGED)[number];
 
 /** Detail chips per counter, in display order. Stored values; labels are in TAG_LABELS. */
 export const SHOT_TAGS = {
-  driver: ['fairway', 'left', 'right', 'ob-left', 'ob-right', 'whiff', 'mishit'],
-  approach: ['green', 'short', 'long', 'left', 'right', 'bunker', 'hazard', 'whiff'],
+  // far-left, far-right, long and short came with the tee-shot pad of the 상세 card.
+  driver: ['fairway', 'left', 'right', 'far-left', 'far-right', 'long', 'short', 'ob-left', 'ob-right', 'whiff', 'mishit'],
+  // close (붙음), in (칩인) and mishit came with 상세's 어프로치 (v28): the short shots of the same list.
+  approach: ['green', 'short', 'long', 'left', 'right', 'bunker', 'hazard', 'whiff', 'close', 'in', 'mishit'],
   putts: ['in', 'short', 'long', 'left', 'right'],
 } as const satisfies Record<Tagged, readonly string[]>;
 export type ShotTag<K extends Tagged = Tagged> = (typeof SHOT_TAGS)[K][number];
 
 export const TAG_LABELS: { [K in Tagged]: Record<ShotTag<K>, string> } = {
-  driver: { fairway: '페어웨이', left: '좌', right: '우', 'ob-left': '좌 OB', 'ob-right': '우 OB', whiff: '헛스윙', mishit: '뒤땅/토핑' },
-  approach: { green: '온그린', short: '짧음', long: '김', left: '좌', right: '우', bunker: '벙커', hazard: '해저드', whiff: '헛스윙' },
-  putts: { in: '들어감', short: '짧음', long: '김', left: '좌', right: '우' },
+  driver: {
+    fairway: '페어웨이', left: '좌', right: '우', 'far-left': '많이 좌', 'far-right': '많이 우', long: '길게', short: '짧게',
+    'ob-left': '좌 OB', 'ob-right': '우 OB', whiff: '헛스윙', mishit: '뒤땅/토핑',
+  },
+  approach: {
+    green: '온그린', short: '짧게', long: '길게', left: '좌', right: '우', bunker: '벙커', hazard: '해저드', whiff: '헛스윙',
+    close: '붙음', in: '칩인', mishit: '뒤땅/토핑',
+  },
+  putts: { in: '들어감', short: '짧게', long: '길게', left: '좌', right: '우' },
 };
+
+/**
+ * 상세's two parts of the middle count (v28). 세컨: the full shots toward the green after the tee shot, layups too.
+ * 어프로치: the short shots around the green (chips, pitches, bunker shots). 기본 counts both as 그린까지.
+ */
+export const PARTS = ['second', 'short'] as const;
+export type Part = (typeof PARTS)[number];
+export const PART_LABELS: Record<Part, string> = { second: '세컨', short: '어프로치' };
+export const isPart = (key: string): key is Part => (PARTS as readonly string[]).includes(key);
 
 const OB_TAGS: readonly string[] = ['ob-left', 'ob-right'];
 
@@ -66,11 +93,20 @@ export interface Hole {
   approach: number;
   putts: number;
   ob: number;
+  /** Penalty area drops, one penalty stroke each. Rounds saved before it existed read as 0. */
+  hazard: number;
   mulligan: number;
+  /** Times in a bunker (상세, v14): noted, never a stroke. Rounds saved before it existed read as 0. */
+  bunker: number;
   /** Optional shot details. Missing when nothing is tagged, and in rounds saved before tags existed. */
   tags?: ShotTags;
   /** How many of the OB penalties were added by choosing an OB tag, so clearing the tag can take them back. */
   obByTag?: number;
+  /**
+   * The 어프로치 part of `approach` (v28), once the hole's split is known: entered or touched in 상세 (or said). 세컨 is
+   * the rest. Missing on a hole entered in 기본 and in rounds saved before v28: the split is not known. 0 … approach.
+   */
+  short?: number;
 }
 
 export interface Round {
@@ -83,10 +119,20 @@ export interface Round {
   lastEdited?: number;
   /** Missing in rounds saved before courses could be chosen: those are DEFAULT_COURSE. */
   course?: RoundCourse;
+  /**
+   * Set by 라운드 마치기: the player has moved on from the hole being played, as 다음 홀 does on the other holes, so it
+   * counts without a putt (a chip-in on the last hole). Recording on that hole again, or going to another, clears it.
+   */
+  closed?: true;
+  /**
+   * A past round entered as strokes per hole only (v44, 지난 라운드 넣기): each hole's strokes are kept in `approach`,
+   * with no clubs, putts or penalties, so its stats count strokes and results only.
+   */
+  entered?: true;
 }
 
 export function emptyHole(par: Par = DEFAULT_PAR): Hole {
-  return { par, driver: 0, approach: 0, putts: 0, ob: 0, mulligan: 0 };
+  return { par, driver: 0, approach: 0, putts: 0, ob: 0, hazard: 0, mulligan: 0, bunker: 0 };
 }
 
 export function localDate(now = new Date()): string {
@@ -96,6 +142,30 @@ export function localDate(now = new Date()): string {
 
 export function newRound(now = new Date(), setup: { course: RoundCourse; pars: readonly Par[] } = { course: DEFAULT_COURSE, pars: COURSE_PARS }): Round {
   return { version: 1, date: localDate(now), current: 0, holes: setup.pars.map((par) => emptyHole(par)), course: { ...setup.course } };
+}
+
+/**
+ * A past round entered as strokes per hole (v44): finished on every hole with strokes, dated `date`, on `setup`'s
+ * course. v49: 0 is a hole left empty (not remembered), kept as a hole with no strokes, so it is not finished and counts
+ * nowhere, as a hole skipped while recording; at least one hole has strokes. v50 (B1): `puttsPerHole` too, kept in the
+ * hole's putts and the strokes before them in `approach`, so the saved form is as it was; 0 is no putts entered (as on
+ * every entered round before v50), so a chip-in stays unknown. Putts are fewer than the hole's strokes: the tee shot is
+ * no putt.
+ */
+export function enteredRound(date: string, setup: { course: RoundCourse; pars: readonly Par[] }, strokesPerHole: readonly number[], puttsPerHole: readonly number[] = setup.pars.map(() => 0)): Round {
+  if (strokesPerHole.length !== setup.pars.length || puttsPerHole.length !== setup.pars.length) throw new Error('one count per hole');
+  if (strokesPerHole.some((n) => !Number.isInteger(n) || n < 0 || n > 15)) throw new Error('0 to 15 strokes a hole');
+  if (strokesPerHole.every((n) => n === 0)) throw new Error('strokes on at least one hole');
+  if (puttsPerHole.some((n, i) => !Number.isInteger(n) || n < 0 || (n > 0 && n >= strokesPerHole[i]))) throw new Error('putts fewer than the strokes');
+  return {
+    version: 1,
+    date,
+    current: setup.pars.length - 1,
+    holes: setup.pars.map((par, i) => ({ ...emptyHole(par), approach: strokesPerHole[i] - puttsPerHole[i], putts: puttsPerHole[i] })),
+    course: { ...setup.course },
+    closed: true,
+    entered: true,
+  };
 }
 
 export function isTagged(key: Counter): key is Tagged {
@@ -153,7 +223,82 @@ export function setTag<K extends Tagged>(hole: Hole, key: K, index: number, tag:
   return withTags(hole, key, list, ob, link);
 }
 
+/** The tee shot's result on the 상세 pad: the first drive's tag. */
+export function teeTag(hole: Hole): ShotTag<'driver'> | null {
+  return tagAt(hole, 'driver', 0);
+}
+
+/** Sets the tee shot's result (null clears it). A result with no drive counted yet counts the tee shot first. */
+export function setTeeTag(hole: Hole, tag: ShotTag<'driver'> | null): Hole {
+  if (tag === null) return hole.driver ? setTag(hole, 'driver', 0, null) : hole;
+  return setTag(hole.driver ? hole : bump(hole, 'driver', 1), 'driver', 0, tag);
+}
+
+/* ---------- 세컨 and 어프로치 (v28): the middle count split in two on a hole ---------- */
+
+/** Whether the hole's split is known (see Hole.short). */
+export const isSplit = (h: Pick<Hole, 'short'>): boolean => h.short !== undefined;
+/** 어프로치: none on a hole whose split is not known. */
+export const shortOf = (h: Hole): number => h.short ?? 0;
+/** 세컨: the middle count less its 어프로치, so all of it on a hole whose split is not known. */
+export const secondOf = (h: Hole): number => h.approach - shortOf(h);
+export const partOf = (h: Hole, part: Part): number => (part === 'second' ? secondOf(h) : shortOf(h));
+
+/**
+ * The middle count's shots are one tag list, 세컨 first, then 어프로치. One shot more at `at` (untagged; the details
+ * after it move along with their shots), or the shot at `at` taken out with its detail.
+ */
+function withShot(h: Hole, at: number): Hole {
+  const list = h.tags?.approach ?? [];
+  const next = at < list.length ? [...list.slice(0, at), null, ...list.slice(at)] : list.slice();
+  return withTags({ ...h, approach: h.approach + 1 }, 'approach', next);
+}
+
+function withoutShot(h: Hole, at: number): Hole {
+  const list = h.tags?.approach ?? [];
+  return withTags({ ...h, approach: h.approach - 1 }, 'approach', [...list.slice(0, at), ...list.slice(at + 1)]);
+}
+
+/**
+ * One 세컨 or 어프로치 more or less (`delta` times). 세컨 changes the middle count only; 어프로치 changes both it and
+ * itself. A change records the hole's split, all of it 세컨 until then; with nothing changed the hole stays as it was.
+ */
+export function bumpPart(hole: Hole, part: Part, delta: number): Hole {
+  let h: Hole = isSplit(hole) ? hole : { ...hole, short: 0 };
+  let changed = false;
+  for (let d = delta; d !== 0; d -= Math.sign(d)) {
+    if (d > 0 ? h.approach >= MAX_COUNT : partOf(h, part) === 0) break;
+    if (part === 'second') h = d > 0 ? withShot(h, secondOf(h)) : withoutShot(h, secondOf(h) - 1);
+    else h = d > 0 ? { ...withShot(h, h.approach), short: shortOf(h) + 1 } : { ...withoutShot(h, h.approach - 1), short: shortOf(h) - 1 };
+    changed = true;
+  }
+  return changed ? h : hole;
+}
+
+/**
+ * Sets 세컨 or 어프로치 to `n` (the long press, a spoken number), within 15 on the middle count. On a hole whose split
+ * is not known it records it even when `n` is already the count: 어프로치 0 says all of it was 세컨.
+ */
+export function setPart(hole: Hole, part: Part, n: number): Hole {
+  const h: Hole = isSplit(hole) ? hole : { ...hole, short: 0 };
+  const other = part === 'second' ? shortOf(h) : secondOf(h);
+  const target = Math.max(0, Math.min(Math.round(n), MAX_COUNT - other));
+  // `h` itself when the count is already right: the hole as it was, or with its split now recorded.
+  return bumpPart(h, part, target - partOf(h, part));
+}
+
 export function bump(hole: Hole, key: Counter, delta: number): Hole {
+  // 기본's 그린까지 on a split hole (v28): a shot more or less is a 세컨, and once 세컨 is 0 a shot less is an 어프로치,
+  // so the middle count never drops below its 어프로치.
+  if (key === 'approach' && isSplit(hole)) {
+    let h = hole;
+    for (let d = delta; d !== 0; d -= Math.sign(d)) {
+      const next = d > 0 || secondOf(h) > 0 ? bumpPart(h, 'second', Math.sign(d)) : bumpPart(h, 'short', -1);
+      if (next === h) break;
+      h = next;
+    }
+    return h;
+  }
   const next = Math.min(MAX_COUNT, Math.max(0, hole[key] + delta));
   if (next === hole[key]) return hole;
   let out: Hole = { ...hole, [key]: next };
@@ -167,9 +312,9 @@ export function bump(hole: Hole, key: Counter, delta: number): Hole {
   return out;
 }
 
-/** Strokes on the card: every shot plus one penalty stroke per OB. */
+/** Strokes on the card: every shot plus one penalty stroke per OB and per hazard. */
 export function strokes(h: Hole): number {
-  return h.driver + h.approach + h.putts + h.ob;
+  return h.driver + h.approach + h.putts + h.ob + h.hazard;
 }
 
 /** A hole counts as played once a shot or penalty is entered. Mulligans alone do not. */
@@ -177,11 +322,6 @@ export function played(h: Hole): boolean {
   return strokes(h) > 0;
 }
 
-/**
- * A hole counts toward totals and analysis once it is finished: holed with a putt, or left for
- * another hole (a chip-in has no putt). The hole being played without a putt yet is in progress,
- * so a tee shot alone never shows as an eagle.
- */
 /** A round left untouched this long is offered to continue or replace on load. */
 export const STALE_MS = 12 * 60 * 60 * 1000;
 
@@ -192,14 +332,19 @@ export function isStale(round: Round, now = new Date()): boolean {
   return round.date !== localDate(now);
 }
 
+/**
+ * A hole counts toward totals and analysis once it is finished: holed with a putt, or left for another hole or by
+ * 라운드 마치기 (a chip-in has no putt). The hole being played without a putt yet is in progress, so a tee shot alone
+ * never shows as an eagle.
+ */
 export function finished(round: Round, index: number): boolean {
   const h = round.holes[index];
-  return played(h) && (h.putts > 0 || index !== round.current);
+  return played(h) && (h.putts > 0 || index !== round.current || round.closed === true);
 }
 
-/** Green in regulation: on the green (at least one putt) in par minus two shots. */
+/** Green in regulation: on the green (at least one putt) in par minus two strokes, penalty strokes included. */
 export function gir(h: Hole): boolean {
-  return h.putts > 0 && h.driver + h.approach + h.ob <= h.par - 2;
+  return h.putts > 0 && h.driver + h.approach + h.ob + h.hazard <= h.par - 2;
 }
 
 export interface Totals {
@@ -210,12 +355,13 @@ export interface Totals {
   driver: number;
   approach: number;
   ob: number;
+  hazard: number;
   mulligan: number;
 }
 
 /** Totals of the finished holes in [start, end). Mulligans count on every hole. */
 export function totals(round: Round, start = 0, end = round.holes.length): Totals {
-  const t: Totals = { holes: 0, par: 0, strokes: 0, putts: 0, driver: 0, approach: 0, ob: 0, mulligan: 0 };
+  const t: Totals = { holes: 0, par: 0, strokes: 0, putts: 0, driver: 0, approach: 0, ob: 0, hazard: 0, mulligan: 0 };
   for (let i = start; i < end; i++) {
     const h = round.holes[i];
     t.mulligan += h.mulligan;
@@ -227,6 +373,7 @@ export function totals(round: Round, start = 0, end = round.holes.length): Total
     t.driver += h.driver;
     t.approach += h.approach;
     t.ob += h.ob;
+    t.hazard += h.hazard;
   }
   return t;
 }
@@ -241,6 +388,30 @@ export const SCORE_LABELS: Record<ScoreName, string> = {
   triple: '트리플 이상',
 };
 
+/** A hole's score in the words golfers use, for the score badge: 홀인원, 알바트로스 … 쿼드러플 보기, then +n. */
+export function scoreWord(strokes: number, par: number): string {
+  if (strokes === 1) return '홀인원';
+  const d = strokes - par;
+  if (d <= -3) return '알바트로스';
+  const words: Record<number, string> = { [-2]: '이글', [-1]: '버디', 0: '파', 1: '보기', 2: '더블 보기', 3: '트리플 보기', 4: '쿼드러플 보기' };
+  return words[d] ?? `+${d}`;
+}
+
+/**
+ * The score badge's word under its number (v29): two syllables at most, so it fits the 60px ring at 13px and with 큰 글씨
+ * at 15px ("쿼드러플" spilled out, "트리플" and "알바트로스" touched or crossed it). 이글 to 더블 in words, 더블 without 보기
+ * as on the scorecard's marks; past them the score against par, as golfers write it on a card: −3, +3, +4 …
+ * 홀인원 the badge shows alone, in place of the number it already says (main.ts).
+ */
+export function badgeWord(strokes: number, par: number): string {
+  // v39: Ace and Par in golf's own words; every other score against par, as a card writes it (the user: the long English
+  // words broke the badge, "+2" is fine). The spoken name keeps the whole word (scoreWord).
+  if (strokes === 1) return 'Ace';
+  const d = strokes - par;
+  if (d === 0) return 'Par';
+  return d > 0 ? `+${d}` : `−${-d}`;
+}
+
 export function scoreName(toPar: number): ScoreName {
   if (toPar <= -2) return 'eagle';
   if (toPar === -1) return 'birdie';
@@ -251,20 +422,53 @@ export function scoreName(toPar: number): ScoreName {
 }
 
 export type Area = 'driver' | 'approach' | 'putts' | 'penalty';
-export const AREA_LABELS: Record<Area, string> = { driver: '티샷', approach: '어프로치', putts: '퍼트', penalty: 'OB 벌타' };
+/** The middle count is 그린까지 (v28; 아이언 in v20–v26, 어프로치 before): every shot after the tee shot until the green. */
+export const AREA_LABELS: Record<Area, string> = { driver: '티샷', approach: '그린까지', putts: '퍼트', penalty: '벌타' };
+
+/** Green in regulation by the split (v28): putted, no 어프로치, on in 티샷 + 세컨 (penalties too) ≤ Par−2. */
+export function splitGir(h: Hole): boolean {
+  return isSplit(h) && h.putts > 0 && shortOf(h) === 0 && h.driver + h.approach + h.ob + h.hazard <= h.par - 2;
+}
+
+/** An up and down (v28): one 어프로치, then one putt, or none when it went in. */
+export function upAndDown(h: Hole): boolean {
+  return isSplit(h) && shortOf(h) === 1 && h.putts <= 1;
+}
+
+/** What the split holes add to the analysis (v28). The combined numbers stay as they are. */
+export interface SplitStats {
+  /** Finished holes whose split is known. */
+  holes: number;
+  /** 세컨 and 어프로치 shots on them. */
+  second: number;
+  short: number;
+  /** Strokes over their own pattern, never offset by a better hole: 세컨 against Par−3, 어프로치 against none. */
+  lost: Record<Part, number>;
+  /** Greens in regulation by the split (splitGir). */
+  gir: number;
+  /** Holes with an 어프로치 (chances), and the up and downs among them. */
+  upDown: { made: number; chances: number };
+}
 
 export interface Analysis {
   totals: Totals;
   front: Totals;
   back: Totals;
   toPar: number;
+  /** An entered round (v44): only strokes and results count; putts, greens, penalties and areas are not known. */
+  entered: boolean;
+  /**
+   * Finished holes whose putts are known, over which putts and greens count: every finished hole of a round recorded
+   * hole by hole; on an entered round (v50, B1) those entered with putts.
+   */
+  puttHoles: number;
   puttsPerHole: number;
   onePutts: number;
   threePutts: number;
   girHoles: number;
   distribution: Record<ScoreName, number>;
   byPar: { par: Par; holes: number; average: number }[];
-  /** Strokes over a regulation pattern (one tee shot, par−3 approaches, two putts) per area, never offset by a better hole. */
+  /** Strokes over a regulation pattern (one tee shot, par−3 approaches, two putts) per area, never offset by a better hole. Penalties are OB and hazard strokes. */
   lost: Record<Area, number>;
   /** Areas with the most lost strokes; several when tied, empty when nothing was lost. */
   worstAreas: Area[];
@@ -272,25 +476,69 @@ export interface Analysis {
   worst: { hole: number; toPar: number } | null;
   /** Tag counts on finished holes; null when no finished hole has a tag. */
   details: Details | null;
+  /** The split holes' own numbers (v28). */
+  split: SplitStats;
 }
 
-export type Details = { [K in Tagged]: Partial<Record<ShotTag<K>, number>> };
+/**
+ * Tag counts by club. The middle count's: on a split hole under 세컨 or 어프로치 by which shot carries the tag, and
+ * under 그린까지 (`approach`) on a hole whose split is not known (v28).
+ */
+export type Details = { [K in Tagged]: Partial<Record<ShotTag<K>, number>> } & { [P in Part]: Partial<Record<ShotTag<'approach'>, number>> };
 
 function details(round: Round): Details | null {
-  const out: Details = { driver: {}, approach: {}, putts: {} };
+  const out: Details = { driver: {}, approach: {}, second: {}, short: {}, putts: {} };
   let any = false;
   for (const [i, h] of round.holes.entries()) {
     if (!finished(round, i)) continue;
     for (const key of TAGGED) {
-      const counts = out[key] as Record<string, number>;
-      for (const tag of h.tags?.[key] ?? []) {
+      for (const [k, tag] of (h.tags?.[key] ?? []).entries()) {
         if (tag === null) continue;
+        const bucket = key === 'approach' && isSplit(h) ? (k < secondOf(h) ? 'second' : 'short') : key;
+        const counts = out[bucket] as Record<string, number>;
         counts[tag] = (counts[tag] ?? 0) + 1;
         any = true;
       }
     }
   }
   return any ? out : null;
+}
+
+function splitStats(round: Round): SplitStats {
+  const s: SplitStats = { holes: 0, second: 0, short: 0, lost: { second: 0, short: 0 }, gir: 0, upDown: { made: 0, chances: 0 } };
+  for (const [i, h] of round.holes.entries()) {
+    if (!finished(round, i) || !isSplit(h)) continue;
+    s.holes += 1;
+    s.second += secondOf(h);
+    s.short += shortOf(h);
+    s.lost.second += Math.max(0, secondOf(h) - (h.par - 3));
+    s.lost.short += shortOf(h);
+    if (splitGir(h)) s.gir += 1;
+    if (shortOf(h) > 0) {
+      s.upDown.chances += 1;
+      if (upAndDown(h)) s.upDown.made += 1;
+    }
+  }
+  return s;
+}
+
+/** One hole of a nine as the summary's strip has it (v64): its number, and its strokes and score against par once finished. */
+export interface HoleToPar { hole: number; strokes: number | null; toPar: number | null }
+
+/**
+ * Every hole against its par, a nine at a time, for the summary's strip (v64). An unrecorded hole keeps its place with no
+ * score; a nine with nothing recorded is left out. `start` is the nine's first index.
+ */
+export function holesToPar(round: Round): { start: number; holes: HoleToPar[] }[] {
+  const nines: { start: number; holes: HoleToPar[] }[] = [];
+  for (let start = 0; start < round.holes.length; start += 9) {
+    const holes = round.holes.slice(start, start + 9).map((h, k): HoleToPar => {
+      if (!finished(round, start + k)) return { hole: start + k + 1, strokes: null, toPar: null };
+      return { hole: start + k + 1, strokes: strokes(h), toPar: strokes(h) - h.par };
+    });
+    if (holes.some((h) => h.strokes !== null)) nines.push({ start, holes });
+  }
+  return nines;
 }
 
 export function analyze(round: Round): Analysis {
@@ -314,7 +562,7 @@ export function analyze(round: Round): Analysis {
     lost.driver += Math.max(0, h.driver - 1);
     lost.approach += Math.max(0, h.approach - (h.par - 3));
     lost.putts += Math.max(0, h.putts - 2);
-    lost.penalty += h.ob;
+    lost.penalty += h.ob + h.hazard;
     if (!best || diff < best.toPar) best = { hole: i + 1, toPar: diff };
     if (!worst || diff > worst.toPar) worst = { hole: i + 1, toPar: diff };
   }
@@ -329,13 +577,18 @@ export function analyze(round: Round): Analysis {
 
   const most = Math.max(...Object.values(lost));
   const worstAreas = most > 0 ? (Object.keys(lost) as Area[]).filter((area) => lost[area] === most) : [];
+  // v50 (B1): an entered hole with no putts entered holds 0 (none known), so it is never a one- or three-putt or a green
+  // in regulation; only the holes with putts make the average.
+  const puttHoles = round.entered === true ? holes.filter((x, i) => finished(round, i) && x.putts > 0).length : all.holes;
 
   return {
     totals: all,
     front: totals(round, 0, 9),
     back: totals(round, 9),
     toPar: all.strokes - all.par,
-    puttsPerHole: all.holes ? all.putts / all.holes : 0,
+    entered: round.entered === true,
+    puttHoles,
+    puttsPerHole: puttHoles ? all.putts / puttHoles : 0,
     onePutts,
     threePutts,
     girHoles,
@@ -346,6 +599,7 @@ export function analyze(round: Round): Analysis {
     best: spread ? best : null,
     worst: spread ? worst : null,
     details: details(round),
+    split: splitStats(round),
   };
 }
 

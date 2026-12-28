@@ -25,15 +25,6 @@ const { locale, title, description, path, noindex = false } = Astro.props;
     </script>
   </head>
   <body>
-    <div class="spotlight" aria-hidden="true"></div>
     <slot />
-    <script>
-      if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        window.addEventListener('pointermove', (e: PointerEvent) => {
-          document.documentElement.style.setProperty('--mouse-x', `${e.clientX}px`);
-          document.documentElement.style.setProperty('--mouse-y', `${e.clientY}px`);
-        }, { passive: true });
-      }
-    </script>
   </body>
 </html>

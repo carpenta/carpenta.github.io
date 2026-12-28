@@ -86,7 +86,39 @@ jobs:
           path: tools/tabula/dist
           if-no-files-found: error
 
+  lector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/lector
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/lector/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lector-dist
+          path: tools/lector/dist
+          if-no-files-found: error
+
+  # The e2e suite (about 400 tests, one at a time) had grown to about 15 of the job's 20 minutes, so it runs in four
+  # shards at once, each on its own runner and still one test at a time. The first shard also runs the unit tests and
+  # uploads the build; assemble waits for all four. To add a shard, add its number to the matrix.
   fairway-note:
+    name: fairway-note (${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -94,17 +126,22 @@ jobs:
         working-directory: tools/fairway-note
     steps:
       - uses: actions/checkout@v7
+      # bun installs and runs the scripts; Vite, Vitest and Playwright still run on Node. Keep bun-version in step with
+      # packageManager in tools/fairway-note/package.json.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: tools/fairway-note/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --workers=1
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+        if: matrix.shard == 1
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
+        if: matrix.shard == 1
         with:
           name: fairway-note-dist
           path: tools/fairway-note/dist
@@ -134,10 +171,116 @@ jobs:
           path: tools/park-golf-note/dist
           if-no-files-found: error
 
+  # Fairway Note's set-up (bun installs and runs the scripts; Vite, Vitest and Playwright on Node), in one job: its e2e
+  # suite runs in under a minute. Keep bun-version in step with packageManager in tools/range-note/package.json.
+  range-note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/range-note
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: range-note-dist
+          path: tools/range-note/dist
+          if-no-files-found: error
+
+  # Range Note's set-up, in one job. Keep bun-version in step with packageManager in tools/quiet-note/package.json.
+  quiet-note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/quiet-note
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quiet-note-dist
+          path: tools/quiet-note/dist
+          if-no-files-found: error
+
+  # Quiet Note's set-up, in one job. Keep bun-version in step with packageManager in tools/math-note/package.json.
+  math-note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/math-note
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: math-note-dist
+          path: tools/math-note/dist
+          if-no-files-found: error
+
+  # Math Note's set-up, in one job. Keep bun-version in step with packageManager in tools/minitor/package.json. The unit
+  # tests cover the collector that runs on a Mac with recorded command output, so they need no Mac here.
+  minitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/minitor
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e --workers=1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: minitor-dist
+          path: tools/minitor/dist
+          if-no-files-found: error
+
   assemble:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [site, folio, tabula, fairway-note, park-golf-note]
+    needs: [site, folio, tabula, lector, fairway-note, park-golf-note, range-note, quiet-note, math-note, minitor]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -157,12 +300,32 @@ jobs:
           path: tools/tabula/dist
       - uses: actions/download-artifact@v8
         with:
+          name: lector-dist
+          path: tools/lector/dist
+      - uses: actions/download-artifact@v8
+        with:
           name: fairway-note-dist
           path: tools/fairway-note/dist
       - uses: actions/download-artifact@v8
         with:
           name: park-golf-note-dist
           path: tools/park-golf-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: range-note-dist
+          path: tools/range-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: quiet-note-dist
+          path: tools/quiet-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: math-note-dist
+          path: tools/math-note/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: minitor-dist
+          path: tools/minitor/dist
       - run: node --test scripts/assemble.test.mjs
       - run: node scripts/assemble.mjs
       - uses: actions/upload-pages-artifact@v5

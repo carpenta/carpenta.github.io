@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "test:e2e:webkit": "playwright test --config playwright.webkit.config.ts",
+    "typecheck": "tsc --noEmit",
+    "osm:holes": "node scripts/osm-holes.mjs",
+    "trace:holes": "bun scripts/trace-holes.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

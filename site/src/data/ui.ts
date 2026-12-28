@@ -1,7 +1,7 @@
 import type { L10n } from './types';
 
 export const ui = {
-  siteTitle: { ko: '조일환 · Developer', en: 'Cho Il-hwan · Developer' },
+  siteTitle: { ko: '조일환, 데이터 · 인프라 엔지니어', en: 'Cho Il-hwan, data & infrastructure engineer' },
   toolsTitle: { ko: '도구 · 조일환', en: 'Tools · Cho Il-hwan' },
   toolsDescription: {
     ko: '설치와 업로드 없이 브라우저에서 바로 쓰는 작은 도구 모음입니다.',
@@ -21,9 +21,7 @@ export const ui = {
   themeToLight: { ko: '밝은 화면으로 보기', en: 'Switch to light theme' },
   themeToDark: { ko: '어두운 화면으로 보기', en: 'Switch to dark theme' },
   langSwitchTo: { ko: 'English', en: '한국어' },
-  langSwitchCode: { ko: 'EN', en: 'KR' },
   allTools: { ko: '도구 전체 보기', en: 'All tools' },
-  openTool: { ko: '열기', en: 'Open' },
   downloadResume: { ko: '이력서 PDF', en: 'Résumé PDF' },
   resumeIntro: { ko: 'Introduction', en: 'Introduction' },
   resumeSkills: { ko: 'Skills', en: 'Skills' },
@@ -31,10 +29,17 @@ export const ui = {
   resumeEducation: { ko: 'Education', en: 'Education' },
   resumeCertificates: { ko: 'Certificates', en: 'Certificates' },
   resumeHighlights: { ko: 'Project Highlights', en: 'Project Highlights' },
-  flagshipProjects: { ko: '주요 프로젝트', en: 'Featured Highlights' },
-  sideProjects: { ko: '사이드 프로젝트', en: 'Side Projects' },
   background: { ko: '배경 및 해결 과제', en: 'Background and challenge' },
   decisions: { ko: '기술적 의사결정', en: 'Technical decisions' },
   result: { ko: '성과', en: 'Impact' },
+  navLabel: { ko: '섹션', en: 'Sections' },
+  langLabel: { ko: '언어', en: 'Language' },
+  routeLabel: { ko: '경력 노선도', en: 'Career route map' },
+  contact: { ko: '연락하기', en: 'Contact' },
+  /** 숫자 사이 화살표를 화면 낭독기가 읽을 말. */
+  resultTo: { ko: '에서', en: ' to ' },
+  showDetails: { ko: '기술 설명 보기', en: 'Show technical details' },
+  alsoUsed: { ko: '함께 쓴 데이터·인프라 기술', en: 'Data and infrastructure also used' },
+  watchWait: { ko: '3.2초와 0.85초 기다려 보기', en: 'Watch 3.2 s and 0.85 s pass' },
   diagramChanged: { ko: '강조한 칸이 이 프로젝트에서 새로 만들거나 바꾼 부분입니다.', en: 'Highlighted boxes are the parts this project built or changed.' },
 } satisfies Record<string, L10n>;

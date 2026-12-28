@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Quiet Note's icon: the white page itself. A passage's name as a bold line, three verses under it, each with its
+       number in 쪽빛 hanging in the margin. The master for scripts/make-icons.mjs and public/favicon.svg. -->
+  <rect id="ground" width="1024" height="1024" fill="#ffffff"/>
+  <g id="mark" transform="translate(0 0)">
+    <path d="M341 336h302" stroke="#1b1c1f" stroke-width="76" stroke-linecap="round"/>
+    <path d="M323 506h460M323 606h430M323 706h270" stroke="#1b1c1f" stroke-width="40" stroke-linecap="round"/>
+    <circle cx="243" cy="506" r="22" fill="#2b4a9e"/>
+    <circle cx="243" cy="606" r="22" fill="#2b4a9e"/>
+    <circle cx="243" cy="706" r="22" fill="#2b4a9e"/>
+  </g>
+</svg>

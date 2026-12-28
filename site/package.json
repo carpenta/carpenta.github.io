@@ -12,6 +12,7 @@
     "build": "astro check && astro build",
     "preview": "astro preview --host 127.0.0.1 --port 4321",
     "resume": "node scripts/render-resume.mjs",
+    "og": "node --experimental-strip-types scripts/render-og.mjs",
     "test": "vitest run tests/unit",
     "test:pdf": "vitest run tests/pdf",
     "test:e2e": "playwright test"

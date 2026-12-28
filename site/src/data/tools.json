@@ -7,7 +7,11 @@
       "ko": "HWP·HWPX·PPTX·XLSX·DOCX를 서버에 올리지 않고 브라우저에서 열어 보고 PDF로 저장합니다.",
       "en": "Open HWP, HWPX, PPTX, XLSX and DOCX files in your browser without uploading them, and save them as PDF."
     },
-    "tags": ["HWP", "PPTX", "XLSX", "DOCX", "PDF"]
+    "tags": ["HWP", "PPTX", "XLSX", "DOCX", "PDF"],
+    "imageAlt": {
+      "ko": "Folio에서 워드 문서를 연 화면. 도서관 이용 안내 글과 시간표가 보입니다.",
+      "en": "A Word document open in Folio, showing a library notice with its opening hours in a table."
+    }
   },
   {
     "slug": "tabula",
@@ -17,7 +21,25 @@
       "ko": "Parquet·Arrow·Avro 파일을 서버에 올리지 않고 브라우저에서 표로 열어 보고, 스키마와 row group 통계를 확인합니다.",
       "en": "Browse Parquet, Arrow and Avro files as tables in your browser without uploading them, and inspect schemas and row group stats."
     },
-    "tags": ["Parquet", "Arrow", "Avro"]
+    "tags": ["Parquet", "Arrow", "Avro"],
+    "imageAlt": {
+      "ko": "Tabula에서 샘플 데이터 파일을 연 화면. 열 이름과 형식 아래에 행이 표로 이어집니다.",
+      "en": "A sample data file open in Tabula, with rows listed in a table under each column's name and type."
+    }
+  },
+  {
+    "slug": "lector",
+    "kind": "built",
+    "title": { "ko": "Lector — 문서 글자 뽑기", "en": "Lector — text from documents" },
+    "description": {
+      "ko": "PDF와 문서 사진을 서버에 올리지 않고 브라우저에서 글자로 바꿉니다. 비스듬히 찍힌 사진을 펴고, 칸을 지정해 필요한 값만 표로 뽑을 수 있습니다.",
+      "en": "Turn PDFs and photos of documents into text in your browser without uploading them. Straighten a photo taken at an angle, or mark the boxes you need and get just those values as a table."
+    },
+    "tags": ["PDF", "OCR", "JPG", "PNG"],
+    "imageAlt": {
+      "ko": "Lector에서 샘플 거래명세서를 연 화면. 문서 위 초록 칸 네 개에서 뽑은 문서번호, 발행일자, 등록번호, 합계금액이 오른쪽 표에 보입니다.",
+      "en": "A sample Korean invoice open in Lector: four green boxes on the page, and the number, date, registration number and total read from them in a table on the right."
+    }
   },
   {
     "slug": "fairway-note",
@@ -27,7 +49,11 @@
       "ko": "골프장을 고르면 공식 Par로 시작하고, 라운드 중 홀마다 드라이버·어프로치·퍼트·OB·멀리건을 탭으로 세며 합계와 라운드 분석을 바로 봅니다.",
       "en": "Pick a course to start from its official pars, then tap to count drives, approaches, putts, OBs and mulligans on each hole, with live totals and a round analysis."
     },
-    "tags": ["Golf", "Scorecard"]
+    "tags": ["Golf", "Scorecard"],
+    "imageAlt": {
+      "ko": "Fairway Note의 1번 홀 화면. 위에서 내려다본 홀 그림 아래에 파 4, 핸디캡 3이 적혀 있습니다.",
+      "en": "Hole 1 in Fairway Note: the hole drawn from above, with par 4 and handicap 3 below it."
+    }
   },
   {
     "slug": "park-golf-note",
@@ -37,6 +63,66 @@
       "ko": "휴대폰 하나로 최대 4명의 홀별 타수와 벌타를 큰 버튼으로 적고, 코스별 합계·순위·홀인원을 바로 봅니다.",
       "en": "Record strokes and two-stroke penalties for up to four players on one phone with large buttons, with course totals, the ranking and hole-in-ones."
     },
-    "tags": ["Park golf", "Scorecard"]
+    "tags": ["Park golf", "Scorecard"],
+    "imageAlt": {
+      "ko": "파크골프 노트의 A코스 6번 홀. 세 사람의 타수 3, 1, 5가 크게 적혀 있고, 1타를 친 사람은 노란 칸에 홀인원으로 표시됩니다.",
+      "en": "Hole 6 of course A in Park Golf Note: three players with 3, 1 and 5 strokes in large figures, the single stroke marked as a hole-in-one on yellow."
+    }
+  },
+  {
+    "slug": "range-note",
+    "kind": "built",
+    "title": { "ko": "Range Note — 연습장 노트", "en": "Range Note — driving range log" },
+    "description": {
+      "ko": "인도어 연습장에서 클럽을 바꿔 가며 공 수와 방향을 탭으로 세고, 느낌·막힌 것·다음 연습과 스윙 큐를 남겨 골프 일지용 한 줄로 복사합니다.",
+      "en": "Count balls and where they went club by club at the driving range, note how it felt, what got stuck and what to practise next, keep swing cues, and copy the session as one line for a golf journal."
+    },
+    "tags": ["Golf", "Practice"],
+    "imageAlt": {
+      "ko": "Range Note로 연습하는 화면. 표시창에 7번 아이언으로 친 공 26개와 왼쪽 · 가운데 · 오른쪽으로 간 공 수가 보입니다.",
+      "en": "Practice in Range Note: the display shows 26 balls hit with a 7 iron and how many went left, center and right."
+    }
+  },
+  {
+    "slug": "quiet-note",
+    "kind": "built",
+    "title": { "ko": "Quiet Note — 묵상 노트", "en": "Quiet Note — devotional notes" },
+    "description": {
+      "ko": "아침 묵상의 본문을 정하면 그 구절이 개역한글·BSB·KJV 가운데 고른 역본으로 맨 위에 모두 나오고, 그 아래 묵상과 기도를 자유롭게 적으며, [[링크]]로 주제·기도·본문 페이지를 이어 옵시디언 보관함으로 내보냅니다.",
+      "en": "Pick the morning's passage and its verses appear in full at the top, in the Korean Revised Version, the BSB or the KJV; write your meditation and a prayer freely below, link topics, prayers and chapters with [[links]], and export them as an Obsidian vault."
+    },
+    "tags": ["Bible", "Notes", "Obsidian"],
+    "imageAlt": {
+      "ko": "Quiet Note의 하루 화면. 시편 23편 1절 아래에 짧은 묵상이 적혀 있습니다.",
+      "en": "A day in Quiet Note: Psalm 23:1 at the top and a short meditation written below it."
+    }
+  },
+  {
+    "slug": "math-note",
+    "kind": "built",
+    "title": { "ko": "Math Note — 영어로 읽는 중학 수학", "en": "Math Note — middle-school math in English" },
+    "description": {
+      "ko": "중학교 수학 27챕터를 영어로 읽으며 원리부터 파고들고, 모르는 문장은 길게 눌러 한국어 해석을 보며, 챕터마다 이해한 것을 내 말로 노트에 적습니다.",
+      "en": "Read Korean middle-school math in English, 27 chapters that dig into why each rule holds, long-press a sentence for its Korean reading, and write what you understood in a note for each chapter."
+    },
+    "tags": ["Math", "English", "Notes"],
+    "imageAlt": {
+      "ko": "Math Note의 소수 단원. 길게 누른 영어 문장이 노랗게 칠해지고, 그 아래 쪽지에 한국어 해석이 보입니다.",
+      "en": "The prime numbers chapter in Math Note: a long-pressed English sentence is highlighted, with its Korean reading in a note below."
+    }
+  },
+  {
+    "slug": "minitor",
+    "kind": "built",
+    "title": { "ko": "Minitor — 맥 미니 상태판", "en": "Minitor — Mac mini status panel" },
+    "description": {
+      "ko": "집에 둔 맥 미니를 서버로 늘 켜 둘 때 편합니다. 모니터를 연결하거나 원격으로 접속하지 않아도, 휴대폰으로 열어 보면 멈춘 컨테이너나 꽉 찬 디스크, 밀린 백업이 있는지 바로 압니다.",
+      "en": "Handy when a Mac mini at home is always on as your server. Without plugging in a monitor or logging in remotely, one look on your phone tells you whether a container has stopped, the disk is full or a backup is overdue."
+    },
+    "tags": ["macOS", "Docker", "Home server"],
+    "imageAlt": {
+      "ko": "Minitor의 본체 랙. 맥 미니, CPU, 메모리, 네트워크 칸에는 초록 불이, 97% 찬 디스크 칸에는 빨간 불과 '확인 필요'라는 글이 보입니다.",
+      "en": "The machine rack in Minitor: green lights on the Mac mini, CPU, memory and network units, and a red light with a warning in Korean on a disk that is 97% full."
+    }
   }
 ]

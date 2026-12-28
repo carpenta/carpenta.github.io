@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SHOT_TAGS, analyze, bump, emptyHole, newRound, setTag, strokes, tagAt, type Hole, type Round } from '../src/round';
-import { detailLines, reportText } from '../src/report';
+import { SHOT_TAGS, TAG_LABELS, analyze, bump, emptyHole, newRound, setTag, setTeeTag, strokes, tagAt, teeTag, type Hole, type Round } from '../src/round';
+import { analysisText, detailLines, reportText, roundCsv } from '../src/report';
 import { CORRUPT_PREFIX, STORAGE_KEY, loadRound, parseRound, preserveUnreadable, saveRound } from '../src/storage';
 
 function memory() {
@@ -81,10 +81,41 @@ describe('shot tags', () => {
     expect(setTag(noOb, 'driver', 0, null)).toEqual(shots(emptyHole(), 1));
   });
 
-  it('offers the agreed chips per counter', () => {
-    expect(SHOT_TAGS.driver).toEqual(['fairway', 'left', 'right', 'ob-left', 'ob-right', 'whiff', 'mishit']);
-    expect(SHOT_TAGS.approach).toEqual(['green', 'short', 'long', 'left', 'right', 'bunker', 'hazard', 'whiff']);
+  it('offers the agreed chips per counter, with the 상세 pad directions for drives', () => {
+    expect(SHOT_TAGS.driver).toEqual(['fairway', 'left', 'right', 'far-left', 'far-right', 'long', 'short', 'ob-left', 'ob-right', 'whiff', 'mishit']);
+    // 붙음, 칩인 and 뒤땅/토핑 came with 상세's 어프로치 panel (v28); the list is still the one middle count's.
+    expect(SHOT_TAGS.approach).toEqual(['green', 'short', 'long', 'left', 'right', 'bunker', 'hazard', 'whiff', 'close', 'in', 'mishit']);
     expect(SHOT_TAGS.putts).toEqual(['in', 'short', 'long', 'left', 'right']);
+    // 길게 and 짧게 (v32): "김" alone read as a family name, not as "long".
+    expect(TAG_LABELS.driver).toMatchObject({ 'far-left': '많이 좌', 'far-right': '많이 우', long: '길게', short: '짧게' });
+    for (const key of ['approach', 'putts'] as const) expect(TAG_LABELS[key]).toMatchObject({ long: '길게', short: '짧게' });
+  });
+});
+
+describe('tee shot on the 상세 pad', () => {
+  it('tags the first drive, counting the tee shot when none is counted yet', () => {
+    const right = setTeeTag(emptyHole(), 'right');
+    expect(right).toEqual({ ...shots(emptyHole(), 1), tags: { driver: ['right'] } });
+    expect(teeTag(right)).toBe('right');
+    expect(teeTag(emptyHole())).toBeNull();
+    // A second drive is not touched: the pad is about the tee shot.
+    const two = setTeeTag(shots(emptyHole(), 2), 'far-left');
+    expect(two.tags).toEqual({ driver: ['far-left'] });
+    expect(two.driver).toBe(2);
+  });
+
+  it('changes or clears the tee result without changing the count', () => {
+    const h = setTeeTag(emptyHole(), 'long');
+    expect(setTeeTag(h, 'whiff')).toEqual({ ...shots(emptyHole(), 1), tags: { driver: ['whiff'] } });
+    expect(setTeeTag(h, null)).toEqual(shots(emptyHole(), 1));
+    const untouched = emptyHole();
+    expect(setTeeTag(untouched, null)).toBe(untouched);
+  });
+
+  it('takes back an OB the tee shot tag added when the direction changes, as a chip would', () => {
+    const ob = setTag(shots(emptyHole(), 1), 'driver', 0, 'ob-right');
+    expect(ob.ob).toBe(1);
+    expect(setTeeTag(ob, 'right').ob).toBe(0);
   });
 });
 
@@ -140,9 +171,12 @@ describe('stored tags', () => {
 describe('detail analysis', () => {
   it('counts tags on finished holes only', () => {
     const a = analyze(tagged());
+    // 세컨 and 어프로치 count only split holes (v28); none of these is split.
     expect(a.details).toEqual({
       driver: { fairway: 1, left: 1, right: 1, 'ob-left': 1 },
       approach: {},
+      second: {},
+      short: {},
       putts: { short: 2 },
     });
   });
@@ -161,14 +195,26 @@ describe('detail analysis', () => {
     expect(detailLines(a)).toEqual([
       '티샷: 페어웨이 1 · 좌 1 · 우 1 · 좌 OB 1',
       '티샷 방향: 좌 2 (OB 1) · 우 1 (OB 0)',
-      '퍼트: 짧음 2',
+      '퍼트: 짧게 2',
       '퍼트가 짧았던 적이 2번, 길었던 적이 0번입니다. 홀을 지나가게 쳐 보세요.',
     ]);
     const text = reportText(tagged());
     expect(text).toContain('[샷 세부]');
     expect(text).toContain('- 티샷 방향: 좌 2 (OB 1) · 우 1 (OB 0)');
-    expect(text).toContain('1번 Par4: 4타 (E) 드1 어1 퍼2 · 드 좌 · 퍼 짧음');
-    expect(text).toContain('2번 Par4: 6타 (+2) 드2 어1 퍼2 OB 1 · 드 좌 OB, 페어웨이');
+    expect(text).toContain('1번 Par4: 4타 (E) 드1 그1 퍼2 · 드 좌 · 퍼 짧게');
+    expect(text).toContain('2번 Par4: 6타 (+2) 드2 그1 퍼2 OB 1 · 드 좌 OB, 페어웨이');
+  });
+
+  it('counts far left and far right with left and right in the tee direction', () => {
+    const r = newRound(new Date(2026, 10, 19));
+    r.holes[0] = setTeeTag(shots(emptyHole(), 1, 1, 2), 'far-left');
+    r.holes[1] = setTeeTag(shots(emptyHole(), 1, 1, 2), 'left');
+    r.holes[2] = setTeeTag(shots(emptyHole(), 1, 1, 2), 'far-right');
+    r.current = 3;
+    const lines = detailLines(analyze(r));
+    expect(lines).toContain('티샷: 좌 1 · 많이 좌 1 · 많이 우 1');
+    expect(lines).toContain('티샷 방향: 좌 2 (OB 0) · 우 1 (OB 0)');
+    expect(reportText(r)).toContain('1번 Par4: 4타 (E) 드1 그1 퍼2 · 드 많이 좌');
   });
 
   it('counts whiffs and misses in the report', () => {
@@ -178,7 +224,21 @@ describe('detail analysis', () => {
     r.current = 1;
     const lines = detailLines(analyze(r));
     expect(lines).toContain('티샷: 헛스윙 1');
-    expect(lines).toContain('어프로치: 벙커 1 · 헛스윙 1');
+    expect(lines).toContain('그린까지: 벙커 1 · 헛스윙 1');
     expect(lines).toContain('헛스윙 2번이 타수에 들어갔습니다.');
+  });
+
+  it('shows a round saved before the renames under 그린까지: the stored key and its tags stay `approach` (v20, v28)', () => {
+    const holes = Array.from({ length: 18 }, () => ({ par: 4, driver: 0, approach: 0, putts: 0, ob: 0, mulligan: 0 }));
+    holes[0] = { ...holes[0], driver: 1, approach: 2, putts: 1, tags: { approach: ['hazard', 'short'] } } as typeof holes[0];
+    const round = parseRound(JSON.stringify({ version: 1, date: '2026-11-19', current: 1, holes }))!;
+    expect(round.holes[0]).toMatchObject({ approach: 2, tags: { approach: ['hazard', 'short'] } });
+    const text = [...detailLines(analyze(round)), reportText(round), analysisText(round), roundCsv(round)].join('\n');
+    expect(text).toContain('그린까지: 짧게 1 · 해저드 1');
+    expect(text).toContain('드라이버,그린까지,퍼트');
+    expect(text).not.toContain('아이언');
+    // 세컨 and 어프로치 are the split's own columns (v28), left empty on a hole entered without it.
+    expect(roundCsv(round).split('\r\n')[1]).toBe('1,4,1,2,1,0,0,4,0,,');
+    expect(text).not.toMatch(/어프로치[:+]|어프로치는/);
   });
 });

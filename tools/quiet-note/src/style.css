@@ -1,0 +1,642 @@
+/* Quiet Note: a plain white page. Ink for the words, one colour, 쪽빛, for what you can press and where you are, and
+   the verses set in a serif, each on its own line with its number hanging in the margin. Nothing is drawn that is not
+   information: no cover, no gilt, no ribbons, no ruled lines. The bars, the page and the sheets keep one column, 28px
+   in from the screen's edge and never wider than 560px. Every colour, size and corner comes from this block
+   (tests/ui-rules.test.ts). */
+
+:root {
+  color-scheme: only light;
+
+  /* The page */
+  --paper: #ffffff;
+  --ink: #1b1c1f;
+  --ink-soft: #6f7278;
+  --rule: #e6e7ea;
+  --rule-strong: #8a8e95;
+  /* 쪽빛, the one colour: a verse's number, a link, the key that matters, the tab you are on, a written day */
+  --accent: #2b4a9e;
+  --accent-line: rgb(43 74 158 / .45);
+  --warn: #b3261e;
+  /* Shade, for what lies over the page */
+  --sheet-shadow: 0 -4px 20px rgb(27 28 31 / .12);
+  --backdrop: rgb(27 28 31 / .4);
+
+  /* Type: 11 (a verse's number), 13, 15, 17 (the verse, and what is written: iOS zooms into a field under 16), 28 (a
+     page's title) */
+  --t-xs: .6875rem; --t-s: .8125rem; --t-m: .9375rem; --t-l: 1.0625rem; --t-xl: 1.75rem;
+  --w-text: 400; --w-head: 600;
+  --f-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --f-serif: 'Noto Serif KR', serif;
+  --line: 28px;
+  --verse-line: 30px;
+
+  /* Corners: controls, sheets, the dot under a written day */
+  --r-ctl: 8px; --r-sheet: 14px; --r-dot: 50%;
+
+  /* The column: 28px in from the screen's edge, a verse's number hanging in that margin, never wider than 560px. The
+     bars of keys keep 12px from the edge, and the same width. */
+  --edge: 28px;
+  --measure: 560px;
+  --inline: max(var(--edge), calc((100% - var(--measure)) / 2));
+  --bar-inline: max(12px, calc((100% - var(--measure)) / 2));
+
+  /* Sizes */
+  --top-h: 44px;
+  --tab-h: 66px;
+  --bar-h: 52px;
+  --ic-pill: 16px; --ic-ctl: 20px; --ic-nav: 22px;
+  --ic-line: 1.6; --ic-detail: 1.2;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html, body { background: var(--paper); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--f-sans);
+  font-size: var(--t-m);
+  font-weight: var(--w-text);
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html:lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
+
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+svg[data-icon] { flex: none; stroke-width: var(--ic-line); }
+svg[data-icon] .ic-d { stroke-width: var(--ic-detail); }
+svg[data-icon] .ic-s { fill: currentColor; stroke: none; }
+svg[data-size='pill'] { width: var(--ic-pill); height: var(--ic-pill); }
+svg[data-size='ctl'] { width: var(--ic-ctl); height: var(--ic-ctl); }
+svg[data-size='nav'] { width: var(--ic-nav); height: var(--ic-nav); }
+
+/* ---------- The bars ---------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
+}
+
+body[data-writing] .app { padding-bottom: calc(var(--bar-h) + 160px); }
+body[data-writing] .tabbar { display: none; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--top-h);
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) var(--inline) 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: var(--t-s);
+  line-height: 20px;
+}
+
+/* The way back stands in the margin, its arrow just before the title, so the title keeps the column. */
+.top-back {
+  position: absolute;
+  left: calc(var(--inline) - var(--edge));
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: var(--top-h);
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.top-title { flex: 1; min-width: 0; }
+.top-status { flex: none; }
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px var(--bar-inline) calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.tab {
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  line-height: 14px;
+  text-decoration: none;
+}
+
+.tab[aria-current='page'], .tab[aria-expanded='true'] { color: var(--accent); font-weight: var(--w-head); }
+
+/* ---------- The page ---------- */
+
+.leaf {
+  flex: 1;
+  padding: 28px var(--inline) 32px;
+}
+
+.view { display: flex; flex-direction: column; gap: 20px; }
+
+.meta { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.hint { margin: 0; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.hint.error { color: var(--warn); }
+.hint.warn { color: var(--warn); }
+.snip { font-size: var(--t-m); line-height: 22px; color: var(--ink); }
+.snip b { font-weight: var(--w-head); }
+
+.h2 {
+  margin: 0;
+  font-size: var(--t-m);
+  line-height: 22px;
+  font-weight: var(--w-head);
+}
+
+.wl {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent-line);
+}
+
+.out { color: var(--ink-soft); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* A page's head: its title large, what it holds beneath. */
+.leaf-head { display: flex; flex-direction: column; gap: 2px; }
+.leaf-head h1 { margin: 0; font-size: var(--t-xl); line-height: 36px; font-weight: var(--w-head); letter-spacing: -.02em; }
+
+/* The day's passage as its head: the chapter large, the verses after it; pressed, it opens the passage sheet. */
+.passage-btn {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 0 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.ph-title { font-size: var(--t-xl); line-height: 36px; font-weight: var(--w-head); letter-spacing: -.02em; }
+.ph-verses { font-size: var(--t-m); line-height: 22px; color: var(--ink-soft); }
+
+.choose-passage { align-self: flex-start; }
+
+/* ---------- Writing ---------- */
+
+.part { display: flex; flex-direction: column; gap: 6px; }
+.part-head { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.part-label { font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); }
+.part-hint { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+
+.field { position: relative; }
+
+/* What is written: plain lines of the sans over one hairline. */
+.textbox {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--line);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--f-sans);
+  font-size: var(--t-l);
+  line-height: var(--line);
+  white-space: pre-wrap;
+}
+
+.write {
+  overflow: hidden;
+  resize: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.write:focus { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+.write::placeholder { color: var(--ink-soft); opacity: 1; }
+.read { cursor: text; }
+
+/* The passage: each verse its own paragraph in the serif, its number in 쪽빛 hanging in the margin, so the words keep
+   the column. The box holds a line while the book loads. */
+.verse-box { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.verse-text { min-height: var(--verse-line); font-family: var(--f-serif); font-size: var(--t-l); line-height: var(--verse-line); color: var(--ink); }
+.verse-text .hint { font-family: var(--f-sans); }
+.verse-run { display: flex; flex-direction: column; gap: 10px; }
+.verse { margin: 0; }
+.verse-gap { font-family: var(--f-sans); font-size: var(--t-s); color: var(--ink-soft); }
+
+.verse-no {
+  display: inline-block;
+  width: 20px;
+  margin: 0 7px 0 -27px;
+  text-align: right;
+  font-family: var(--f-sans);
+  font-size: var(--t-xs);
+  line-height: 1;
+  font-weight: var(--w-head);
+  color: var(--accent);
+}
+
+.verse-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-bottom: -12px;
+  font-size: var(--t-s);
+  line-height: 20px;
+}
+
+.verse-meta a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- The last seven days ---------- */
+
+.seven { margin-top: auto; padding-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wk li { position: relative; width: 24px; padding-bottom: 9px; text-align: center; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.wk li.on::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; translate: -50% 0; border-radius: var(--r-dot); background: var(--accent); }
+.wk li[aria-current] { color: var(--ink); font-weight: var(--w-head); }
+
+/* ---------- Notices ---------- */
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+}
+
+.notice p { margin: 0; font-size: var(--t-s); line-height: 20px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--t-m);
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.btn.line { border-color: var(--accent); background: none; color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+.icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: inherit;
+}
+
+.text-input {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  font-size: var(--t-l);
+}
+
+/* ---------- Lists ---------- */
+
+.list { margin: 0; padding: 0; list-style: none; }
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+.mention { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.mention .item { border-bottom: 0; padding-bottom: 0; }
+.mention .btn { align-self: flex-start; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: var(--t-m); line-height: 22px; }
+.tags a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.section { display: flex; flex-direction: column; gap: 10px; }
+.section > .list, .section > .tags { margin-top: -4px; }
+
+/* The week's days, a row each. */
+.toc li a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The weekday and its date side by side on every row, so the dates stand in one column with a note or without. */
+.day { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.day b { flex: none; width: var(--t-m); font-size: var(--t-m); line-height: 22px; font-weight: var(--w-head); color: var(--ink); }
+.toc li:not(.on) .day b { font-size: var(--t-s); line-height: 20px; font-weight: var(--w-text); color: var(--ink-soft); }
+.day .now { color: var(--accent); font-weight: var(--w-head); }
+.entry-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.week-nav { display: flex; justify-content: space-between; gap: 8px; }
+
+/* A prayer's state, three choices in a row. */
+.states { display: flex; flex-wrap: wrap; gap: 8px; }
+.state { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--paper); font-size: var(--t-m); }
+.state[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: var(--w-head); }
+
+.answers li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.answer-add { display: flex; flex-direction: column; gap: 8px; }
+.answer-add textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  font-size: var(--t-l);
+  line-height: var(--line);
+  resize: vertical;
+}
+
+/* ---------- Over the keyboard ---------- */
+
+.toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--kb, 0px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar-h);
+  box-sizing: border-box;
+  padding: 0 var(--bar-inline);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.tb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink);
+  font-size: var(--t-m);
+}
+
+.tb-done { height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-size: var(--t-m); font-weight: var(--w-head); }
+.grow { flex: 1; }
+
+/* What lies over the page (the places to link to, a sheet) spans the column and its margins. */
+.suggest {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--kb, 0px) + var(--bar-h));
+  z-index: 4;
+  max-width: calc(var(--measure) + 2 * var(--edge));
+  max-height: 40dvh;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 4px 0 6px;
+  background: var(--paper);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--sheet-shadow);
+}
+
+.suggest-head { margin: 0; padding: 8px var(--edge) 4px; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.suggest-list { margin: 0; padding: 0; list-style: none; }
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px var(--edge) 6px calc(var(--edge) - 3px);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.opt[aria-selected='true'] { border-left-color: var(--accent); }
+.opt-kind { flex: none; width: 44px; font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.opt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.opt-name { font-size: var(--t-l); line-height: 24px; }
+.opt-note { font-size: var(--t-s); line-height: 20px; color: var(--ink-soft); }
+.opt-new, .opt-new .opt-kind { color: var(--accent); }
+
+/* ---------- Sheets ---------- */
+
+dialog.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: auto;
+  max-width: calc(var(--measure) + 2 * var(--edge));
+  max-height: 88dvh;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--paper);
+  box-shadow: var(--sheet-shadow);
+  color: var(--ink);
+  outline: none;
+}
+
+dialog.sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet::backdrop { background: var(--backdrop); }
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px var(--edge);
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet-head h2 { margin: 0; font-size: var(--t-l); line-height: 24px; font-weight: var(--w-head); }
+.sheet-body { overflow-y: auto; padding: 18px var(--edge); display: flex; flex-direction: column; gap: 18px; }
+.sheet-body p { margin: 0; }
+.credits { padding: 0; list-style: none; }
+
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+
+.sheet-foot .hint { flex-basis: 100%; }
+
+.menu-part { display: flex; flex-direction: column; gap: 10px; }
+
+.steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.steps b { display: block; font-weight: var(--w-head); }
+
+/* The passage sheet's grids: books three across, chapters six. */
+.ps-step { display: flex; flex-direction: column; gap: 10px; }
+.ps-group { margin: 0; font-size: var(--t-s); line-height: 20px; font-weight: var(--w-head); color: var(--ink-soft); }
+.grid { display: grid; gap: 6px; }
+.books { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chapters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.versions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.pick {
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--t-m);
+  line-height: 20px;
+}
+
+.pick[aria-pressed='true'], .pick[aria-checked='true'] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: var(--w-head); }
+
+.back-step { align-self: flex-start; }
+.verses, .versions { display: flex; flex-direction: column; gap: 8px; }
+.verse-inputs { display: flex; align-items: center; gap: 8px; }
+
+.num {
+  width: 72px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  font-size: var(--t-l);
+  text-align: center;
+}
+
+/* ---------- Messages ---------- */
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom));
+  z-index: 5;
+  margin: 0 auto;
+  max-width: 480px;
+  padding: 12px 16px;
+  border-radius: var(--r-ctl);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--t-m);
+  line-height: 22px;
+}
+
+.update-prompt {
+  position: fixed;
+  top: calc(var(--top-h) + env(safe-area-inset-top) + 8px);
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  color: var(--accent);
+  font-size: var(--t-m);
+}
+
+@media (prefers-contrast: more) {
+  :root { --ink-soft: #1b1c1f; --rule: #8a8e95; }
+}

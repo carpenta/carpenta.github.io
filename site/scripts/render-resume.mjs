@@ -22,7 +22,9 @@ try {
     await page.goto(server.url + target.page, { waitUntil: 'networkidle' });
     const fontReady = await page.evaluate(async () => {
       await document.fonts.ready;
-      return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Pretendard Variable' && f.status === 'loaded');
+      // 글꼴이 조각으로 나뉘어 있어, 한 조각만 실패해도 그 글자들이 다른 글꼴로 찍힌다.
+      const pieces = [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === 'Pretendard Variable');
+      return pieces.some((f) => f.status === 'loaded') && pieces.every((f) => f.status !== 'error');
     });
     if (!fontReady) throw new Error(`Pretendard did not load for ${target.page}`);
     await page.pdf({ path: `${dist}resume/${target.file}`, format: 'A4', printBackground: true, preferCSSPageSize: true });

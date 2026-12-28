@@ -1,0 +1,24 @@
+---
+import { cable, type CableOptions } from '../lib/drawings';
+
+interface Props {
+  /** 회사나 장의 id. `head`와 `tail`은 첫 회사 앞과 마지막 회사 뒤로 흘러 나가는 가닥이다. */
+  name: string;
+  class?: string;
+}
+
+const { name, class: extra } = Astro.props;
+
+const ROPES: Record<string, CableOptions> = {
+  head: { seed: 743915608, waves: 0.6, gather: 0.5, open: 'top' },
+  ensalt: { seed: 1312695579, waves: 1, gather: 0.2 },
+  kakao: { seed: 663949048, waves: 2.4 },
+  kakaopay: { seed: 1678192525, waves: 2.4 },
+  skt: { seed: 483067658, waves: 0.8, gather: 0.3 },
+  data: { seed: 827113026, waves: 2 },
+  infra: { seed: 360245699, waves: 2 },
+  ai: { seed: 780072667, waves: 2 },
+  tail: { seed: 1918520704, waves: 0.7, gather: 0.4, open: 'bottom' },
+};
+---
+<svg class:list={['rope', extra]} viewBox="0 0 40 1000" preserveAspectRatio="none" aria-hidden="true" set:html={cable(ROPES[name] ?? { seed: 7, waves: 2 })} />
