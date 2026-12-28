@@ -121,13 +121,19 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 6px 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 4px;
   text-align: center;
   min-width: 0;
 }
-.stat .label { display: block; font-size: 15px; line-height: 1.25; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The name keeps a line of its own, so the summary's height does not change as the totals grow. */
+.stat .label { flex: 1 0 100%; min-width: 0; font-size: 15px; line-height: 1.25; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat b { font-size: 24px; line-height: 1.2; }
 .stat.holes b { font-size: 18px; }
-.stat .topar { margin-left: 4px; font-weight: 700; font-size: 16px; }
+.stat .topar { font-weight: 700; font-size: 16px; line-height: 1; }
 .topar.under { color: var(--birdie); }
 .topar.even { color: var(--par); }
 .topar.over { color: var(--triple); }
@@ -285,7 +291,7 @@ input::placeholder { color: #5b6a60; }
   grid-template-columns: 1fr 1.4fr;
   gap: 8px;
   padding: 10px max(12px, env(safe-area-inset-right), calc((100% - 616px) / 2)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left), calc((100% - 616px) / 2));
-  background: rgba(238, 243, 238, .97);
+  background: var(--bg);
   border-top: 1px solid var(--line);
 }
 .hole-move .btn { min-height: 56px; font-size: 18px; }
@@ -297,7 +303,10 @@ input::placeholder { color: #5b6a60; }
 .scorecard caption .course-chip { width: auto; height: 1.6em; font-size: 15px; }
 .par-note { display: block; margin-top: 4px; font-weight: 400; font-size: 15px; color: var(--muted); line-height: 1.4; }
 .scorecard th, .scorecard td { border: 1px solid var(--line); text-align: center; padding: 3px 0; height: 36px; }
-.scorecard th[scope='row'] { width: 4em; font-weight: 700; background: var(--bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+/* A fixed table takes its column widths from the first row: this one is the names' column, wide enough for three
+   syllables. A longer name goes on to the next line instead of being cut. */
+.scorecard thead th:first-child { width: 3.5em; }
+.scorecard th[scope='row'] { font-weight: 700; background: var(--bg); word-break: break-all; line-height: 1.15; padding: 0 2px; }
 .scorecard thead th { background: var(--green-soft); }
 .scorecard .sum { width: 2.6em; font-weight: 800; background: var(--bg); }
 .scorecard .par-row td { color: var(--muted); }
@@ -320,9 +329,9 @@ input::placeholder { color: #5b6a60; }
 .ranking li.first { background: var(--green-soft); font-weight: 800; }
 .card h3 .muted { font-size: 15px; font-weight: 400; }
 .analysis { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
-.analysis th, .analysis td { border-bottom: 1px solid var(--line); padding: 6px 2px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.analysis th[scope='row'] { width: 6em; text-align: left; font-weight: 700; color: var(--muted); white-space: normal; line-height: 1.25; }
-.analysis thead th { font-weight: 800; }
+.analysis th, .analysis td { border-bottom: 1px solid var(--line); padding: 6px 2px; text-align: center; line-height: 1.25; }
+.analysis th[scope='row'] { text-align: left; font-weight: 700; color: var(--muted); }
+.analysis thead th { font-weight: 800; word-break: break-all; }
 .insights { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 16px; }
 
 /* ---------- send, stale, footer ---------- */
@@ -379,18 +388,23 @@ input::placeholder { color: #5b6a60; }
 }
 .update-prompt:disabled { opacity: .7; cursor: default; }
 
-/* Short screens (iPhone SE with the browser bars, 375×553): a one-line summary and 48px buttons, so the
+/* Four players beside the count of holes leave no room for a total and its difference from par on a phone.
+   The hole tabs show the same progress. */
+@media (max-width: 480px) {
+  .summary:has(.stat:nth-child(5)) .stat.holes { display: none; }
+}
+
+/* Short screens (iPhone SE with the browser bars, 375×553): a lower summary and 48px buttons, so the
    title, par, four player rows and the keypad fit between the summary and the hole bar after moving holes. */
 @media (max-height: 700px) {
   .top { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; }
   .app-name { font-size: 19px; }
   .summary { padding: 4px; gap: 4px; }
-  /* Progress is on the hole tabs; dropping it keeps each player's name and total on one line. */
+  /* Progress is on the hole tabs. */
   .stat.holes { display: none; }
-  .stat { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 4px; padding: 3px 2px; }
-  .stat .label { display: inline; max-width: 100%; }
-  .stat b, .stat.holes b { font-size: 18px; line-height: 1.25; }
-  .stat .topar { margin-left: 0; font-size: 15px; }
+  .stat { padding: 3px 2px; }
+  .stat b { font-size: 18px; line-height: 1.25; }
+  .stat .topar { font-size: 15px; }
   .hole-card { padding-top: 10px; padding-bottom: 10px; }
   .hole-head h2 { font-size: 20px; }
   .par-pick button { min-height: 48px; padding: 6px 12px; }
@@ -412,15 +426,23 @@ input::placeholder { color: #5b6a60; }
   main { padding-top: 8px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
   .card { padding-left: 10px; padding-right: 10px; }
   .hole-card { padding-left: 8px; padding-right: 8px; }
+  /* Keeps the par choice beside the hole's title on a 360px screen. */
+  .par-pick button { padding-left: 11px; padding-right: 11px; }
   .player { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
   .player-pick { padding-left: 8px; padding-right: 8px; }
   /* Six equal columns keep every key at least 44px wide on a 320px screen. */
   .keypad { gap: 4px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* The clear key is two rows tall but as narrow as a number, so its three syllables run downwards. */
+  .key.clear { padding: 0 calc(50% - .8em); word-break: break-all; line-height: 1.2; }
   .seg, .letters { gap: 6px; }
   .tab-row { grid-template-columns: 2.2em 1fr; }
   .tab-row ol { gap: 2px; }
-  .scorecard th[scope='row'] { width: 3.4em; }
   .scorecard .sum { width: 2.3em; }
+}
+
+@media (max-width: 340px) {
+  .mark { min-width: 1.35em; }
+  .scorecard th, .scorecard td { letter-spacing: -.04em; }
 }
 
 /* Landscape phones: the sticky summary and the hole bar together would leave too little room. */

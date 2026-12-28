@@ -176,10 +176,73 @@ test('moves from the last hole of a course to the next course and jumps from the
   await page.locator('#next-hole').click();
   await expect(page.locator('#hole-title')).toHaveText('B코스 1번 홀');
   await page.getByRole('button', { name: 'B코스 9번 홀로 가기' }).click();
-  await expect(page.locator('#next-hole')).toBeDisabled();
   await page.getByRole('button', { name: 'A코스 1번 홀로 가기' }).click();
   await expect(page.locator('#prev-hole')).toBeDisabled();
 });
+
+test('leads from the setup to the first hole instead of past it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  const next = page.locator('#next-hole');
+  await expect(next).toHaveText('1번 홀 적기 ▶');
+  await players(page, 4, ['김영희', '박철수', '이민수', '최순자']);
+  await next.click();
+  await expect(page.locator('#hole-title')).toHaveText('A코스 1번 홀');
+  await expect(page.locator('#setup-body')).toBeHidden();
+  await expect(page.locator('#keypad')).toBeInViewport({ ratio: 1 });
+  // From here the same button moves on, scored or not.
+  await expect(next).toHaveText('2번 홀 ▶');
+  await next.click();
+  await expect(page.locator('#hole-title')).toHaveText('A코스 2번 홀');
+});
+
+test('leads from the last hole to the results', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '9홀', exact: true }).click();
+  await page.locator('#hole-tabs button[data-hole="8"]').click();
+  await key(page, 3);
+  const next = page.locator('#next-hole');
+  await expect(next).toHaveText('결과 보기 ▶');
+  await next.click();
+  await expect(page.locator('#results-title')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#hole-title')).toHaveText('A코스 9번 홀');
+  const summary = (await page.locator('.summary').boundingBox())!;
+  expect((await page.locator('#results-title').boundingBox())!.y).toBeGreaterThanOrEqual(summary.y + summary.height);
+});
+
+for (const [width, height] of [[320, 568], [360, 660], [360, 780], [412, 915]]) {
+  test(`keeps names, totals and keys inside their boxes at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    // Four Korean names of the usual three syllables and one longer, over 36 holes, so totals and par differences run to three and two digits.
+    await page.addInitScript(([storageKey, value]) => localStorage.setItem(storageKey, value), [STORAGE_KEY, JSON.stringify({
+      version: 1, date: '2026-12-28', venue: '', players: ['김영희', '박철수', '이민수', '최순자여사님'],
+      courses: ['A', 'B', 'C', 'D'].map((name) => ({ name, pars: [4, 3, 5, 3, 4, 3, 4, 3, 4] })),
+      scores: Array.from({ length: 36 }, () => [4, 5, 3, 5].map((shots) => ({ shots, penalties: 0 }))), current: 0, lastEdited: Date.now(),
+    })]);
+    await page.goto('/');
+    await expect(total(page, 1)).toHaveText('180');
+    await expect(toPar(page, 1)).toHaveText('+48');
+    // The drawn text against the box it belongs to. Only the summary cuts a name longer than three syllables (…), to keep its height.
+    const spills = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.stat[data-player], .key, .scorecard th, .scorecard td, .analysis th, .analysis td')].flatMap((box) => {
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const label = box.querySelector<HTMLElement>('.label');
+      if (label && label.textContent!.length > 3) range.setStartAfter(label);
+      const text = range.getBoundingClientRect();
+      const edge = box.getBoundingClientRect();
+      const out = text.left < edge.left - .5 || text.right > edge.right + .5 || text.top < edge.top - .5 || text.bottom > edge.bottom + .5;
+      return out || box.scrollWidth > box.clientWidth + 1 ? [`${box.className || box.tagName} ${box.textContent}`] : [];
+    }));
+    expect(spills).toEqual([]);
+    if (width >= 360) {
+      const title = (await page.locator('#hole-title').boundingBox())!;
+      const pars = (await page.locator('.par-pick').boundingBox())!;
+      expect(pars.y).toBeLessThan(title.y + title.height);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+}
 
 test('corrects a player out of turn and clears one score', async ({ page }) => {
   await page.goto('/');
@@ -394,6 +457,8 @@ test.describe('on a phone', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '4명', exact: true }).tap();
     await page.locator('#next-hole').tap();
+    await expect(page.locator('#hole-title')).toHaveText('A코스 1번 홀');
+    await page.locator('#next-hole').tap();
     await expect(page.locator('#hole-title')).toHaveText('A코스 2번 홀');
     const summary = (await page.locator('.summary').boundingBox())!;
     const bar = (await page.locator('.hole-move').boundingBox())!;
@@ -442,11 +507,16 @@ for (const [width, height] of [[375, 553], [390, 664]]) {
 
     test('shows the whole hole card for four players between the summary and the hole bar after moving holes', async ({ page }) => {
       await page.goto('/');
-      await page.getByRole('button', { name: '4명', exact: true }).tap();
+      await players(page, 4, ['김영희', '박철수', '이민수', '최순자']);
+      await page.locator('#next-hole').tap();
+      const empty = (await page.locator('.summary').boundingBox())!;
+      for (const shots of [5, 6, 7, 10]) await page.getByRole('button', { name: `${shots}타`, exact: true }).tap();
       await page.locator('#next-hole').tap();
       await expect(page.locator('#hole-title')).toHaveText('A코스 2번 홀');
       const summary = (await page.locator('.summary').boundingBox())!;
       const bar = (await page.locator('.hole-move').boundingBox())!;
+      // The totals keep their height as they grow, so the keypad does not move under the thumb.
+      expect(summary.height).toBe(empty.height);
       const below = summary.y + summary.height;
       expect((await page.locator('#hole-title').boundingBox())!.y).toBeGreaterThanOrEqual(below);
       for (const selector of holeControls) {

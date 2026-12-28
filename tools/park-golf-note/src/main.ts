@@ -151,9 +151,30 @@ function clearSelected(): void {
 function go(index: number): void {
   if (index < 0 || index >= holeCount(round) || index === round.current) return;
   selected = nextToEnter(round, index, -1);
+  // Choosing a hole before the first score means the setup is done.
+  if (settingUp()) setupOpen = false;
   update(goTo(round, index));
   showHoleCard();
   announce(`${holeLabel(round, index)}, 파${parOf(round, index)}`);
+}
+
+/** Before the first score, with the setup still open: the bar then leads to the hole card, not past it. */
+const settingUp = () => setupOpen && !hasRecords(round);
+const onLastHole = () => round.current === holeCount(round) - 1;
+
+/** The bar's main button: from the setup to the hole, from hole to hole, and from the last hole to the results. */
+function forward(): void {
+  if (settingUp()) {
+    setupOpen = false;
+    render();
+    showHoleCard();
+    announce(`${holeLabel(round, round.current)}, 파${parOf(round, round.current)}`);
+  } else if (onLastHole()) {
+    $('results').closest('section')!.scrollIntoView({ block: 'start' });
+    announce('결과');
+  } else {
+    go(round.current + 1);
+  }
 }
 
 /** Brings the whole hole card between the sticky summary and the fixed hole bar, if it is not already there. */
@@ -366,9 +387,8 @@ function renderHole(): void {
 
   $<HTMLButtonElement>('prev-hole').disabled = hole === 0;
   const next = $<HTMLButtonElement>('next-hole');
-  const last = hole === holeCount(round) - 1;
-  next.disabled = last;
-  if (last) setText(next, '마지막 홀');
+  if (settingUp()) setText(next, `${holeNumber(hole)}번 홀 적기 ▶`);
+  else if (onLastHole()) setText(next, '결과 보기 ▶');
   else if (holeNumber(hole + 1) === 1) setText(next, `${courseLabel(round.courses[c + 1], c + 1)} 1번 ▶`);
   else setText(next, `${holeNumber(hole + 1)}번 홀 ▶`);
 }
@@ -590,7 +610,7 @@ function bind(): void {
   });
 
   $('prev-hole').addEventListener('click', () => go(round.current - 1));
-  $('next-hole').addEventListener('click', () => go(round.current + 1));
+  $('next-hole').addEventListener('click', forward);
   for (const id of ['hole-tabs', 'scorecard']) {
     $(id).addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-hole]');

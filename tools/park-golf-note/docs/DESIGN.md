@@ -74,7 +74,7 @@ Most players are older, so the page is built for reading in sunlight and tapping
 - Light theme, system fonts, `word-break: keep-all` for Korean. Body text 18px; every label at least 15px and at least 7:1 against its background. Colour never carries meaning alone (score names and hole-in-ones are written out).
 - Buttons are at least 56px tall. On screens 700px tall or less they are 48px, and at 320px wide every key and row is still at least 44px. There is no long press, swipe or double tap. `touch-action: manipulation` and no text selection on buttons keep rapid taps from zooming.
 - Summary and hole tabs
-  - A sticky summary shows each player's total and score against par. On short screens it drops the holes count, which the hole tabs show, to stay on one line.
+  - A sticky summary shows each player's total and score against par. The name has its own line above the total, so the summary keeps its height as totals grow and the keypad never moves under the thumb. The count of finished holes, which the hole tabs also show, is dropped on short screens and, with four players, on phone widths. A name longer than four syllables is cut here only. In landscape the summary scrolls away to leave room for the hole card.
   - Hole tabs run one row per course, marked ✓ when every player has finished the hole.
 - The hole card
   - It holds the course chip and title, a par radio group with roving tabindex and arrow keys, and one row per player.
@@ -82,12 +82,14 @@ Most players are older, so the page is built for reading in sunlight and tapping
   - Below the rows sits a 2 × 6 keypad: 1–10 and a tall "지우기".
   - A number sets the selected player's shots and moves to the next player still to enter. Tapping a row selects that player for a correction.
 - Previous/next hole buttons sit in a fixed bottom bar padded for the home indicator. Moving across courses reads "B코스 1번 ▶".
+  - Before the first score, with the setup open, the main button reads "1번 홀 적기 ▶": it folds the setup and shows the hole, so nobody skips the first hole.
+  - On the last hole it reads "결과 보기 ▶" and scrolls to the results.
 - Changing hole scrolls the hole card just under the sticky summary when it is not fully visible. The offset follows the summary's measured height (`--summary-h`). At 375×553 (iPhone SE Safari) with four players, the title, par choice, every row and both keypad rows fit between the summary and the bar.
 - Setup card
   - It holds player count and names, venue, number of holes, and per-course A–D buttons and names.
-  - It folds into one line after the first score.
+  - It folds into one line when the player goes to a hole or enters the first score.
   - Reducing players or courses that have scores asks first.
-- The scorecard has one table per course and fits 360px without horizontal scrolling. Hole numbers jump to that hole. A course whose pars are not the standard layout gets a note to check them.
+- The scorecard has one table per course and fits 360px without horizontal scrolling. The names' column fits three syllables; longer names wrap. Hole numbers jump to that hole. A course whose pars are not the standard layout gets a note to check them.
 - One polite live region announces each entry ("A코스 3번 홀 김 3타", "… 홀인원") and each hole change. The page holds a Screen Wake Lock while visible; it is feature-detected, errors are ignored, and it is re-requested on `visibilitychange`.
 - The link back to the site (`../../`) is always visible but small and low in the header. A web app manifest and PNG icons let the page open standalone from the home screen.
 
@@ -100,11 +102,12 @@ Most players are older, so the page is built for reading in sunlight and tapping
   - The generated worker, run against a fake worker global, and the wake lock.
 - Playwright Chromium e2e
   - Recording a group by keypad with penalties and a hole-in-one; totals, ranking, scorecard and order of play.
-  - Setup, folding and confirmations; par choice with the standard-layout note and arrow keys; moving across courses and from the scorecard; corrections, clearing and a penalty noted before the shots.
+  - Setup, folding and confirmations; par choice with the standard-layout note and arrow keys; moving across courses and from the scorecard; from the setup to the first hole and from the last hole to the results; corrections, clearing and a penalty noted before the shots.
   - Saving: reload and a new round keeping the setup; broken or newer saved data kept aside; no save on open; storage failure; stale rounds and midnight; other tabs.
   - The live region, email, share and copy.
   - Phones and accessibility
     - 375×600, 375×553 and 390×664 with four players fit the hole card and bar; 320px wide.
+    - Names, totals, tables and keys stay inside their boxes at 320, 360 and 412px with four players over 36 holes, and the summary keeps its height.
     - Button heights, label size and 7:1 contrast, and disabled keys.
     - The wake lock with and without support, and the manifest.
   - Offline reload after the first visit, the built worker's precache list, and the update prompt.
