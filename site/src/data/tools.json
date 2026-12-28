@@ -28,6 +28,20 @@
     }
   },
   {
+    "slug": "lector",
+    "kind": "built",
+    "title": { "ko": "Lector — 문서 글자 뽑기", "en": "Lector — text from documents" },
+    "description": {
+      "ko": "PDF와 문서 사진을 서버에 올리지 않고 브라우저에서 글자로 바꿉니다. 비스듬히 찍힌 사진을 펴고, 칸을 지정해 필요한 값만 표로 뽑을 수 있습니다.",
+      "en": "Turn PDFs and photos of documents into text in your browser without uploading them. Straighten a photo taken at an angle, or mark the boxes you need and get just those values as a table."
+    },
+    "tags": ["PDF", "OCR", "JPG", "PNG"],
+    "imageAlt": {
+      "ko": "Lector에서 샘플 거래명세서를 연 화면. 문서 위 초록 칸 네 개에서 뽑은 문서번호, 발행일자, 등록번호, 합계금액이 오른쪽 표에 보입니다.",
+      "en": "A sample Korean invoice open in Lector: four green boxes on the page, and the number, date, registration number and total read from them in a table on the right."
+    }
+  },
+  {
     "slug": "fairway-note",
     "kind": "built",
     "title": { "ko": "Fairway Note — 골프 스코어 노트", "en": "Fairway Note — golf score notes" },

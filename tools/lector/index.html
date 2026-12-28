@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="PDF 문서와 카메라 촬영 문서를 서버에 올리지 않고 브라우저에서 글자로 바꾸는 도구." />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Lector — 문서 글자 뽑기</title>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./" aria-label="Lector 처음 화면">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 8V6a1 1 0 0 1 1-1h2M16 5h2a1 1 0 0 1 1 1v2M19 16v2a1 1 0 0 1-1 1h-2M8 19H6a1 1 0 0 1-1-1v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+          <line x1="7" y1="9" x2="17" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="7" y1="12" x2="14" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="7" y1="15" x2="16" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        lector
+      </a>
+      <div id="file-bar" class="file-bar" hidden>
+        <div class="file-title"><h1 id="file-name"></h1><span id="file-meta"></span></div>
+        <div class="file-actions">
+          <button id="open-other" class="btn" type="button">다른 문서</button>
+          <button id="close-file" class="btn icon" type="button" aria-label="문서 닫기" title="문서 닫기">✕</button>
+        </div>
+      </div>
+      <a class="home-link" href="../../">carpenta.github.io</a>
+    </header>
+
+    <main>
+      <section id="welcome" class="welcome">
+        <h1>PDF와 문서 사진을<br />글자로 바꿉니다</h1>
+        <p class="lede">문서는 이 기기를 떠나지 않습니다. 글자를 읽는 일도, 필요한 칸만 뽑는 일도 모두 이 브라우저 안에서 합니다.</p>
+        <div id="drop-zone" class="drop-zone">
+          <p class="drop-title">여기에 PDF나 이미지 파일을 놓으세요</p>
+          <div class="drop-actions">
+            <button id="choose-file" class="btn primary" type="button">파일 선택</button>
+            <button id="try-sample" class="btn" type="button">샘플 문서 열기</button>
+          </div>
+          <p class="formats">PDF (.pdf), 이미지 (.png, .jpg, .jpeg, .webp)</p>
+        </div>
+        <ul class="facts">
+          <li><b>올리지 않습니다.</b> 서버도 계정도 없습니다. 문서 내용이 네트워크를 타고 나가지 않습니다.</li>
+          <li><b>PDF는 원문 그대로.</b> 글자가 들어 있는 PDF는 그대로 꺼내고, 스캔한 쪽만 그림에서 읽습니다.</li>
+          <li><b>비스듬한 사진 펴기.</b> 종이의 네 모서리를 맞추면 정면에서 본 모양으로 폅니다.</li>
+          <li><b>필요한 칸만.</b> 번호나 금액이 적힌 칸을 지정하면 그 값만 표로 모읍니다. 칸의 자리는 저장해 두고 같은 양식에 다시 씁니다.</li>
+          <li><b>처음 읽을 때만 기다립니다.</b> 인식 엔진과 언어 데이터 약 6MB를 그때 내려받습니다.</li>
+        </ul>
+      </section>
+
+      <section id="workspace" class="workspace" hidden aria-label="문서 분석 작업 공간">
+        <!-- 좌측: 캔버스 작업 영역 -->
+        <div class="canvas-panel">
+          <div class="canvas-toolbar">
+            <div class="tool-group">
+              <button id="tool-view" class="btn tool active" type="button">기본 보기</button>
+              <button id="tool-warp" class="btn tool" type="button" title="네 모서리를 맞춰 비스듬한 사진 펴기">원근 보정</button>
+              <button id="tool-roi" class="btn tool" type="button" title="문서 위에서 끌어 뽑을 칸 지정하기">양식 박스</button>
+            </div>
+            <div id="page-nav" class="page-nav" hidden>
+              <button id="page-prev" class="btn icon" type="button" aria-label="이전 페이지">◀</button>
+              <span id="page-indicator">1 / 1</span>
+              <button id="page-next" class="btn icon" type="button" aria-label="다음 페이지">▶</button>
+            </div>
+            <div class="zoom-group">
+              <button id="zoom-fit" class="btn icon" type="button" aria-label="화면에 맞추기" title="화면에 맞추기">⛶</button>
+              <button id="zoom-in" class="btn icon" type="button" aria-label="확대" title="확대">+</button>
+              <button id="zoom-out" class="btn icon" type="button" aria-label="축소" title="축소">−</button>
+            </div>
+          </div>
+
+          <div id="canvas-container" class="canvas-container" tabindex="0" aria-label="문서 캔버스">
+            <div class="doc-stage">
+              <canvas id="doc-canvas"></canvas>
+              <div id="overlay-layer" class="overlay-layer"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 제어 및 추출 결과 패널 -->
+        <aside class="side-panel" aria-label="추출 결과 및 제어">
+          <div class="tabs" role="tablist">
+            <button id="tab-btn-text" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-pane-text">전체 텍스트</button>
+            <button id="tab-btn-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-template">양식 템플릿</button>
+            <button id="tab-btn-filters" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-filters">이미지 필터</button>
+          </div>
+
+          <!-- 탭 1: 전체 텍스트 -->
+          <div id="tab-pane-text" class="tab-pane active" role="tabpanel" aria-labelledby="tab-btn-text">
+            <div class="pane-actions">
+              <button id="run-full-ocr" class="btn primary" type="button">글자 읽기</button>
+              <div class="lang-select">
+                <label for="ocr-lang">언어:</label>
+                <select id="ocr-lang">
+                  <option value="kor+eng">한국어 + 영어</option>
+                  <option value="kor">한국어</option>
+                  <option value="eng">영어</option>
+                </select>
+              </div>
+            </div>
+            <p class="help-text">비슷하게 생긴 글자나 쉼표는 잘못 읽기도 합니다. 중요한 값은 문서와 맞춰 보세요.</p>
+            <div class="result-area">
+              <textarea id="full-text-output" aria-label="읽은 글자" placeholder="읽은 글자가 여기에 나옵니다." readonly></textarea>
+            </div>
+            <div class="export-actions">
+              <button id="copy-text" class="btn" type="button">클립보드 복사</button>
+              <button id="download-txt" class="btn" type="button">.TXT 저장</button>
+            </div>
+          </div>
+
+          <!-- 탭 2: 양식 템플릿 (ROI) -->
+          <div id="tab-pane-template" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-template" hidden>
+            <div class="pane-header">
+              <p class="help-text">'양식 박스'를 누르고 문서 위에서 끌어 뽑을 칸을 지정하세요.</p>
+              <div class="template-file-actions">
+                <button id="btn-save-template" class="btn" type="button">템플릿 저장 (JSON)</button>
+                <button id="btn-load-template" class="btn" type="button">템플릿 불러오기</button>
+                <input id="template-file-input" type="file" accept=".json" hidden />
+              </div>
+            </div>
+            <div class="roi-list-container">
+              <table id="roi-table" class="roi-table">
+                <thead>
+                  <tr>
+                    <th>칸 이름</th>
+                    <th>글자</th>
+                    <th>읽은 값</th>
+                    <th><span class="sr-only">지우기</span></th>
+                  </tr>
+                </thead>
+                <tbody id="roi-list-body">
+                  <tr class="empty-row"><td colspan="4">지정한 칸이 없습니다.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pane-actions">
+              <button id="run-template-ocr" class="btn primary" type="button">칸에서 값 읽기</button>
+            </div>
+            <div class="export-actions">
+              <button id="export-csv" class="btn" type="button">CSV로 저장</button>
+              <button id="export-json" class="btn" type="button">JSON으로 저장</button>
+            </div>
+          </div>
+
+          <!-- 탭 3: 이미지 필터 -->
+          <div id="tab-pane-filters" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-filters" hidden>
+            <div class="filter-controls">
+              <div class="control-row">
+                <label for="filter-grayscale">흑백 변환 (Grayscale)</label>
+                <input id="filter-grayscale" type="checkbox" />
+              </div>
+              <div class="control-row">
+                <label for="filter-contrast">대비 (Contrast): <span id="contrast-val">1.0</span></label>
+                <input id="filter-contrast" type="range" min="0.5" max="2.5" step="0.1" value="1.0" />
+              </div>
+              <div class="control-row">
+                <label for="filter-binarize">이진화 (Binarization)</label>
+                <input id="filter-binarize" type="checkbox" />
+              </div>
+              <div class="control-row" id="threshold-row" hidden>
+                <label for="filter-threshold">임계값: <span id="threshold-val">128</span></label>
+                <input id="filter-threshold" type="range" min="0" max="255" step="1" value="128" />
+                <button id="btn-otsu" class="btn" type="button">Otsu 자동 계산</button>
+              </div>
+              <div class="filter-buttons">
+                <button id="btn-apply-filters" class="btn primary" type="button">필터 적용</button>
+                <button id="btn-reset-filters" class="btn" type="button">초기화</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 진행률 표시줄 -->
+      <div id="progress" class="progress" hidden role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="progress-text">처리 중…</span>
+      </div>
+
+      <!-- 알림 -->
+      <div id="error-message" class="error" role="alert" hidden></div>
+      <div id="notice" class="notice" role="status" hidden></div>
+    </main>
+
+    <input id="file-input" type="file" accept="image/*,application/pdf" hidden />
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
