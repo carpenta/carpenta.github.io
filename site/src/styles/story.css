@@ -31,7 +31,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .weave.across { animation: draw-route 1.8s cubic-bezier(0.3, 0, 0.2, 1) both; }
 }
-@keyframes draw-route { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px -100vw -20px 0); } }
+@keyframes draw-route { from { clip-path: inset(-80px 100% -80px 0); } to { clip-path: inset(-80px -100vw -80px 0); } }
 
 .stops { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .stop { min-width: 0; text-align: center; }
@@ -52,9 +52,9 @@
 .career { --ring: 28px; --gap: 128px; --lead: 48px; --next: 88px; position: relative; max-width: 1248px; margin: 0 auto; padding: 56px 32px 40px; }
 .job { position: relative; padding-left: 72px; scroll-margin-top: 36px; }
 .job + .job { margin-top: var(--gap); }
-.job::before, .branch::before { content: ''; position: absolute; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 50%; background: var(--bg); }
-.job::before { left: 4.5px; top: calc(var(--ring) - 11px); }
-.job.now::before { background: var(--band); }
+.sign::before, .branch .stage::before { content: ''; position: absolute; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 50%; background: var(--bg); }
+.sign::before { left: -67.5px; top: calc(var(--ring) - 11px); }
+.now .sign::before { background: var(--band); }
 
 .rope { position: absolute; z-index: -1; width: 40px; fill: none; overflow: visible; }
 .rope path { stroke-width: 0.9; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -73,15 +73,17 @@
 .one { margin-top: 8px; max-width: 38em; font-size: 17px; line-height: 1.7; text-wrap: pretty; }
 
 /* ---------- 경력의 장 ---------- */
-.chapter { position: relative; margin-top: 28px; display: grid; grid-template: 'head figure' auto 'body figure' 1fr 'details details' auto / minmax(0, min(392px, 47%)) minmax(0, 1fr); gap: 0 56px; }
+.chapter, .stage { position: relative; }
+.sign + .panel { margin-top: 28px; }
+.panel { display: grid; grid-template: 'head figure' auto 'body figure' 1fr / minmax(0, min(392px, 47%)) minmax(0, 1fr); gap: 0 56px; }
 .chapter-head { grid-area: head; }
 .chapter-body { grid-area: body; padding-bottom: 48px; }
 /* 아래의 details가 위로 겹쳐 올라오므로, 그림 밑의 단추가 눌리려면 그림이 위에 있어야 한다. */
 .chapter-figure { grid-area: figure; position: relative; z-index: 1; }
-.chapter details { grid-area: details; min-width: 0; margin-top: -33px; }
+.chapter details { margin-top: -33px; }
 .branch { margin-top: var(--lead); scroll-margin-top: 28px; }
 .branch + .branch { margin-top: var(--next); }
-.branch::before { left: -64.5px; top: 4px; width: 16px; height: 16px; }
+.branch .stage::before { left: -64.5px; top: 4px; width: 16px; height: 16px; }
 .when { margin-bottom: 10px; font-size: 15px; line-height: 24px; font-weight: 500; color: var(--sub); }
 .chapter h3 { font-size: 28px; line-height: 1.42; font-weight: 600; letter-spacing: -0.035em; text-wrap: pretty; }
 .chapter h3 span { display: inline-block; }
@@ -118,8 +120,9 @@
 
 /* ---------- 그림 ----------
    --mark: 그림의 선과 점, --alert: 빨간 표시. 바탕은 그림마다 다르다. */
-.pic { border-radius: 4px; overflow: hidden; }
-.pic svg { display: block; width: 100%; height: auto; }
+.pic { position: relative; border-radius: 4px; overflow: hidden; }
+.pic svg { position: relative; display: block; width: 100%; height: auto; }
+.marks { display: var(--marks, inline); }
 .pic-spam, .pic-infra { --alert: light-dark(#c3230f, #ff6b52); }
 .pic-spam { --mark: light-dark(#0b3350, #a6dcf5); background: linear-gradient(light-dark(#e6f3f9, #0e3046), light-dark(#cde6f1, #0a2131)); }
 .pic-pay { --mark: light-dark(#3d2d00, #ffdc78); background: linear-gradient(light-dark(#fdeeb9, #3a2d0c), light-dark(#f8dc80, #271e06)); }
@@ -134,7 +137,7 @@
 .gs { stop-color: var(--mark); }
 .lb { display: var(--label, inline); fill: var(--mark); font: 500 19px var(--font); letter-spacing: -0.01em; }
 .lb.n, .lb .n { font-size: 25px; font-weight: 600; letter-spacing: -0.03em; }
-.lb.rt { fill: var(--alert-text); }
+.lb.rt { fill: var(--alert-text); opacity: var(--late, 1); }
 .lb.hr { font-size: 14px; }
 .lb.s { font-size: 16px; }
 
@@ -187,20 +190,23 @@
 
   .career { --ring: 20px; --gap: 80px; --lead: 36px; --next: 64px; padding: 36px 20px 20px; scroll-margin-top: 24px; }
   .job { padding-left: 0; scroll-margin-top: 64px; }
-  .job::before { left: 9px; }
   .job > .rope { left: 0; }
   .job > .rope.head { display: none; }
   .sign > .rope, .branch > .rope { left: -44px; }
   .sign { display: block; margin-left: 44px; }
+  .sign::before { left: -35px; }
   .sign h2 { font-size: 32px; line-height: 40px; }
   .facts { margin-top: 4px; font-size: 16px; }
   .facts b { display: inline-block; margin-right: 8px; }
   .one { font-size: 16px; }
 
-  .chapter { display: block; margin: 24px 0 0 44px; }
+  .chapter { margin-left: 44px; }
+  .chapter .sign { margin-left: 0; }
+  .panel { display: block; }
+  .sign + .panel { margin-top: 24px; }
   .branch { margin-top: var(--lead); scroll-margin-top: 64px; }
   .branch + .branch { margin-top: var(--next); }
-  .branch::before { left: -32px; }
+  .branch .stage::before { left: -32px; }
   .chapter h3 { font-size: 22px; }
   .chapter-figure { margin: 18px 0 0 -44px; }
   .chapter-figure figcaption { margin-left: 44px; }
@@ -219,4 +225,55 @@
   .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
   .contact { padding-top: 72px; padding-bottom: 72px; }
   .contact p { font-size: 20px; }
+}
+
+/* ---------- 스크롤로 움직이기 ----------
+   .motion은 움직임 줄이기 설정이 아닐 때 HomePage가, .cabled와 .live는 scripts/career-motion.ts가 붙인다.
+   스크립트가 없으면 빌드 때 그린 노선과 그림이 그대로 보인다. */
+.cable, .years { position: absolute; pointer-events: none; }
+.cable { top: 0; z-index: -1; }
+.pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+@media print {
+  .cable, .years, .pic canvas { display: none; }
+}
+@media screen {
+  /* 첫 화면을 떠날 때 가닥 묶음이 서로 다른 폭으로 벌어진다. 모이는 자리(가운데)는 그대로다. */
+  .motion .weave path { transform-origin: 50px 50px; }
+  .motion .weave.across path { transform: scaleY(calc(1 + var(--leave, 0) * var(--loosen))); }
+  .motion .weave.down path { transform: scaleX(calc(1 + var(--leave, 0) * var(--loosen))); }
+  .weave .s0 { --loosen: 1; }
+  .weave .s1 { --loosen: -0.6; }
+  .weave .s2 { --loosen: 1.5; }
+  .weave .s3 { --loosen: -0.3; }
+  .weave .s4 { --loosen: 0.6; }
+
+  .pic.live svg { --marks: none; }
+  .waiting .pic.live svg { --marks: inline; }
+  .waiting .pic canvas { visibility: hidden; }
+  .cabled .rope { display: none; }
+
+  /* 노선이 아직 오지 않은 회사와 장은 옅고, 닿으면 켜진다. */
+  .cabled :is(.sign, .branch .stage)::before { transition: border-color 0.3s, scale 0.5s cubic-bezier(0.3, 1.9, 0.5, 1); }
+  .cabled :is(.sign, .branch .stage):not(.on)::before { border-color: var(--strand-4); scale: 0.7; }
+  .cabled :is(.sign h2, .branch h3) { transition: opacity 0.5s; }
+  .cabled :is(.sign:not(.on) h2, .branch .stage:not(.on) h3) { opacity: 0.24; }
+
+  .years { width: 60px; opacity: 0; transition: opacity 0.4s; font-size: 15px; line-height: 22px; font-weight: 600; text-align: right; color: var(--green); }
+  .years.on { opacity: 1; }
+  .years span { position: sticky; top: calc(66vh - 11px); display: block; }
+}
+@media screen and (max-width: 1319px) {
+  .years { display: none; }
+}
+/* 장면이 화면에 멈춘 채 스크롤로 그림이 진행된다. 그림은 화면 오른쪽 끝까지 나간다. */
+@media screen and (min-width: 861px) and (min-height: 620px) {
+  .motion main { --edge: max(32px, calc((100vw - 1248px) / 2 + 32px)); }
+  .motion .scene:not(.free) .stage { position: sticky; top: var(--pin, 12vh); }
+  .motion .scene:not(.free)::after { content: ''; display: block; height: 95vh; }
+  .motion .chapter-figure { margin-right: calc(-1 * var(--edge)); max-width: calc((100vh - 170px) * 1.6); }
+  .motion .chapter-figure figcaption { padding-right: var(--edge); }
+  .motion .pic { border-radius: 4px 0 0 4px; }
+  /* 세로로 스크롤하는 동안 그림은 오른쪽 화면 끝에서 밀려 들어온다. */
+  .motion .pic { transform: translateX(calc(var(--away, 0) * 26vw)); }
 }

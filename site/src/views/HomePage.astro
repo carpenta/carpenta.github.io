@@ -22,6 +22,10 @@ const nav = [
 ];
 ---
 <SiteLayout locale={locale} title={ui.siteTitle[locale]} description={profile.description[locale]} path="/">
+  {/* 움직임 줄이기 설정이 아닐 때만 스크롤로 움직인다. 그리기 전에 정해야 화면이 밀리지 않는다. */}
+  <script is:inline>
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('motion');
+  </script>
   <TopBar locale={locale} path="/" nav={nav} />
   <main>
     <div class="hero">
@@ -74,3 +78,7 @@ const nav = [
     <p><a href={profile.github} rel="me noopener">{profile.github.replace('https://', '')}</a></p>
   </footer>
 </SiteLayout>
+
+<script>
+  import '../scripts/career-motion';
+</script>
