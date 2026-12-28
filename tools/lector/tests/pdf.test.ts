@@ -35,4 +35,20 @@ describe('PDF Direct Text Extraction', () => {
     expect(result.text).toBe('');
     expect(result.charCount).toBe(0);
   });
+
+  it('joins the pieces of one word, and adds a space only where the page leaves one', async () => {
+    const page = {
+      getTextContent: async () => ({
+        items: [
+          { str: '합계', transform: [1, 0, 0, 1, 50, 700], width: 24 },
+          { str: '금액', transform: [1, 0, 0, 1, 74, 700], width: 24 },
+          { str: '1,500', transform: [1, 0, 0, 1, 120, 700], width: 30 },
+          { str: ' ', transform: [1, 0, 0, 1, 150, 700], width: 6 },
+          { str: '원', transform: [1, 0, 0, 1, 156, 700], width: 12 },
+        ],
+        styles: {},
+      }),
+    } as unknown as PDFPageProxy;
+    expect((await extractDirectPageText(page)).text).toBe('합계금액 1,500 원');
+  });
 });

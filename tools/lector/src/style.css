@@ -120,15 +120,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- 작업 공간 ---------- */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) 400px;
   height: calc(100vh - var(--header-h));
   min-height: 500px;
 }
 @media (max-width: 860px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
   }
+  .canvas-container { flex: none; height: 60vh; }
+  .side-panel { min-height: 420px; }
 }
 
 /* 캔버스 패널 */
@@ -157,26 +159,56 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .canvas-container {
   flex: 1;
-  position: relative;
   overflow: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 320px;
   padding: 20px;
   outline: none;
 }
+.canvas-container:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+/* 문서와 그 위의 칸 · 핀을 한 상자에 담아 늘 겹치게 한다. */
+.doc-stage { position: relative; flex: none; margin: auto; }
 #doc-canvas {
-  max-width: 100%;
+  display: block;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   background: #ffffff;
 }
-.overlay-layer {
+.overlay-layer { position: absolute; inset: 0; pointer-events: none; }
+.overlay-layer.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.overlay-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 문서는 어두운 화면에서도 흰 종이라 아래 색은 테마를 따르지 않는다. */
+.overlay-layer polygon { fill: rgba(31, 95, 139, 0.15); stroke: #1f5f8b; stroke-width: 2; stroke-dasharray: 4 4; }
+.warp-pin {
   position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #1f5f8b;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
 }
+/* 손가락으로 잡기 쉽게 보이는 것보다 넓게 받는다. */
+.warp-pin::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+.warp-apply { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: auto; }
+.roi-box { position: absolute; border: 2px solid #047857; background: rgba(16, 185, 129, 0.12); }
+.roi-box.new { border-style: dashed; }
+.roi-number {
+  flex: none;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #047857;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.roi-box .roi-number { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); }
 
 /* 사이드 패널 */
 .side-panel {
@@ -261,14 +293,27 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .roi-table th {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
-  padding: 6px 8px;
+  padding: 6px;
   text-align: left;
   font-weight: 600;
 }
 .roi-table td {
-  padding: 6px 8px;
+  padding: 6px;
   border-bottom: 1px solid var(--line);
 }
+.roi-table input, .roi-table select {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.roi-table th:nth-child(1) { width: 28%; }
+.roi-table th:nth-child(2) { width: 27%; }
+.roi-name { display: flex; align-items: center; gap: 6px; }
+.roi-value { font: 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
+.roi-confidence { display: block; color: var(--muted); font-size: 11px; }
 .empty-row td {
   text-align: center;
   color: var(--faint);
@@ -292,6 +337,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   gap: 4px;
   font-size: 13.5px;
 }
+.control-row:has(> [type='checkbox']) { flex-direction: row; align-items: center; justify-content: space-between; }
+.control-row [type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 0; }
 .filter-buttons {
   display: flex;
   gap: 8px;
@@ -324,15 +371,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.error {
+.error, .notice {
   position: fixed;
   bottom: 24px;
   left: 24px;
   z-index: 100;
+  max-width: min(520px, calc(100vw - 48px));
   padding: 10px 18px;
-  background: var(--error-soft);
-  color: var(--error);
-  border: 1px solid var(--error);
   border-radius: 8px;
   font-size: 13.5px;
+}
+.error { background: var(--error-soft); color: var(--error); border: 1px solid var(--error); }
+.notice { background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+
+@media (pointer: coarse) {
+  .btn, .tab-btn, .roi-table input, .roi-table select, #ocr-lang { min-height: 44px; }
+  .btn.icon { min-width: 44px; }
+  .control-row:has(> [type='checkbox']), .control-row [type='range'] { min-height: 44px; }
+  .control-row label { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 4s; }
 }

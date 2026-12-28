@@ -1,4 +1,4 @@
-import { createWorker, type Worker } from 'tesseract.js';
+import { createWorker, PSM, type Worker } from 'tesseract.js';
 
 export type SupportedLang = 'kor' | 'eng' | 'kor+eng';
 
@@ -15,28 +15,15 @@ export interface OcrOptions {
   onProgress?: OcrProgressCallback;
 }
 
-export interface BoundingBox {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-export interface OcrWord {
-  text: string;
-  confidence: number;
-  bbox: BoundingBox;
-}
-
 export interface OcrResult {
   text: string;
   confidence: number;
-  words?: OcrWord[];
 }
 
 export class OcrClient {
   private worker: Worker | null = null;
-  private currentLang: string | null = null;
+  private currentLang: SupportedLang | null = null;
+  private onProgress: OcrProgressCallback | undefined;
   private basePath: string;
 
   constructor(basePath: string = './tessdata') {
@@ -44,85 +31,43 @@ export class OcrClient {
   }
 
   /** 워커를 생성하거나 이미 생성된 워커를 재사용합니다. */
-  async getWorker(lang: SupportedLang, onProgress?: OcrProgressCallback): Promise<Worker> {
-    const langKey = lang === 'kor+eng' ? 'kor+eng' : lang;
+  private async getWorker(lang: SupportedLang): Promise<Worker> {
+    if (this.worker && this.currentLang === lang) return this.worker;
+    await this.terminate();
 
-    if (this.worker && this.currentLang === langKey) {
-      return this.worker;
-    }
-
-    if (this.worker) {
-      await this.worker.terminate();
-      this.worker = null;
-    }
-
-    const workerOptions = {
+    this.worker = await createWorker(lang.split('+'), 1, {
       workerPath: `${this.basePath}/worker.min.js`,
-      corePath: `${this.basePath}/tesseract-core-simd-lstm.wasm.js`,
+      // 폴더를 주면 브라우저가 SIMD를 지원하는지 보고 맞는 엔진을 고른다.
+      corePath: this.basePath,
       langPath: this.basePath,
       gzip: true,
-      logger: (m: any) => {
-        if (onProgress && typeof m.progress === 'number') {
-          onProgress({
-            status: m.status || '인식 중',
-            progress: m.progress,
-          });
-        }
-      },
-    };
-
-    const langsArg = lang === 'kor+eng' ? ['kor', 'eng'] : [lang];
-    this.worker = await createWorker(langsArg, 1, workerOptions);
-    this.currentLang = langKey;
-
+      // 기본값은 언어 데이터를 IndexedDB에 남긴다. 이 도구는 브라우저에 아무것도 남기지 않는다.
+      cacheMethod: 'none',
+      logger: (m) => this.onProgress?.({ status: m.status, progress: m.progress }),
+    });
+    this.currentLang = lang;
     return this.worker;
   }
 
-  /** 이미지나 캔버스를 OCR 처리합니다. */
-  async recognize(
-    image: HTMLCanvasElement | ImageData | string,
-    options: OcrOptions = {}
-  ): Promise<OcrResult> {
-    const lang = options.lang || 'kor+eng';
-    const worker = await this.getWorker(lang, options.onProgress);
-
-    if (options.whitelist) {
-      await worker.setParameters({
-        tessedit_char_whitelist: options.whitelist,
-      });
-    } else {
-      // 화이트리스트 초기화 (빈 문자열이면 모든 문자 허용)
-      await worker.setParameters({
-        tessedit_char_whitelist: '',
-      });
-    }
-
-    const ret = await worker.recognize(image as any);
-
-    const words: OcrWord[] = ((ret.data as any).words || []).map((w: any) => ({
-      text: w.text,
-      confidence: w.confidence,
-      bbox: {
-        x0: w.bbox.x0,
-        y0: w.bbox.y0,
-        x1: w.bbox.x1,
-        y1: w.bbox.y1,
-      },
-    }));
-
-    return {
-      text: ret.data.text.trim(),
-      confidence: ret.data.confidence,
-      words,
-    };
+  /** 캔버스에 그려진 글자를 읽습니다. */
+  async recognize(image: HTMLCanvasElement, options: OcrOptions = {}): Promise<OcrResult> {
+    this.onProgress = options.onProgress;
+    const worker = await this.getWorker(options.lang ?? 'kor+eng');
+    await worker.setParameters({
+      tessedit_char_whitelist: options.whitelist ?? '',
+      // 줄 순서대로 읽는다. 단을 알아서 나누게 하면(AUTO) 표와 양식에서 칸 이름이 통째로 빠진다.
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+    });
+    const { data } = await worker.recognize(image);
+    // 한국어 데이터는 떨어진 거리만큼 빈칸을 채워 넣는다. 칸이 나뉜 표시로 두 개만 남긴다.
+    return { text: data.text.trim().replace(/ {2,}/g, '  '), confidence: data.confidence };
   }
 
   /** 워커 종료 및 메모리 해제 */
   async terminate(): Promise<void> {
-    if (this.worker) {
-      await this.worker.terminate();
-      this.worker = null;
-      this.currentLang = null;
-    }
+    const { worker } = this;
+    this.worker = null;
+    this.currentLang = null;
+    await worker?.terminate();
   }
 }

@@ -1,104 +1,101 @@
-/**
- * 사용자가 바로 테스트해 볼 수 있는 로컬 표준 거래명세표 샘플 캔버스를 생성합니다.
- * 외부 네트워크 호출 없이 100% 브라우저 메모리 상에서 벡터 캔버스로 그려집니다.
- */
+import type { NormalizedRect, RoiField } from '../template/types';
+
+// A4 at 150 dpi. Every value is drawn at a fixed place, so the sample's boxes below sit on them whatever the font.
+const WIDTH = 1240;
+const HEIGHT = 1754;
+const TABLE_Y = 490;
+const ROW = 50;
+const ITEMS = [
+  { name: '복사용지 A4 (Copy paper)', qty: '10', price: '25,000', sum: '250,000' },
+  { name: '화이트보드 (Whiteboard)', qty: '2', price: '400,000', sum: '800,000' },
+  { name: '사무용 의자 (Office chair)', qty: '3', price: '150,000', sum: '450,000' },
+];
+const TOTAL_Y = TABLE_Y + 45 + ITEMS.length * ROW;
+
+const box = (x: number, y: number, width: number, height: number): NormalizedRect => ({
+  x: x / WIDTH,
+  y: y / HEIGHT,
+  width: width / WIDTH,
+  height: height / HEIGHT,
+});
+
+/** 샘플 문서에 미리 지정해 두는 칸 */
+export const createSampleFields = (): RoiField[] => [
+  { id: 'sample_number', name: '문서번호', rect: box(180, 184, 260, 36), rule: 'alphanumeric' },
+  { id: 'sample_date', name: '발행일자', rect: box(180, 226, 260, 36), rule: 'digits' },
+  { id: 'sample_registration', name: '등록번호', rect: box(400, 299, 260, 36), rule: 'digits' },
+  { id: 'sample_total', name: '합계금액', rect: box(940, TOTAL_Y + 8, 200, 40), rule: 'digits' },
+];
+
+/** 바로 써 볼 수 있는 거래명세서를 캔버스에 그립니다. 상호 · 이름 · 번호는 모두 지어낸 것입니다. */
 export function createSampleDocumentCanvas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  // 고해상도 A4 비율 (가로 1240, 세로 1754)
-  canvas.width = 1240;
-  canvas.height = 1754;
-
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  // 배경
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const text = (value: string, x: number, y: number, font = '22px sans-serif', color = '#111827', align: CanvasTextAlign = 'left') => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y);
+  };
+  const panel = (x: number, y: number, width: number, height: number, fill?: string) => {
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fillRect(x, y, width, height);
+    }
+    ctx.strokeRect(x, y, width, height);
+  };
 
-  // 문서 외곽 테두리 (약간의 여백)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.strokeStyle = '#333333';
   ctx.lineWidth = 3;
-  ctx.strokeRect(60, 60, canvas.width - 120, canvas.height - 120);
-
-  // 제목
-  ctx.fillStyle = '#111827';
-  ctx.font = 'bold 44px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('거 래 명 세 표 (INVOICE)', canvas.width / 2, 140);
-
-  ctx.textAlign = 'left';
-  ctx.font = '22px sans-serif';
-  ctx.fillText('문서번호: INV-2026-1022', 80, 210);
-  ctx.fillText('발행일자: 2026-10-22', 80, 245);
-
-  // 공급자 정보 박스
+  ctx.strokeRect(60, 60, WIDTH - 120, HEIGHT - 120);
   ctx.strokeStyle = '#666666';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(80, 280, canvas.width - 160, 160);
 
-  ctx.fillStyle = '#f3f4f6';
-  ctx.fillRect(81, 281, 180, 158);
-  ctx.fillStyle = '#111827';
-  ctx.font = 'bold 22px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('공 급 자', 170, 365);
+  text('거래명세서 (INVOICE)', WIDTH / 2, 140, 'bold 44px sans-serif', '#111827', 'center');
+  text('문서번호', 80, 210);
+  text('INV-2026-1022', 190, 210);
+  text('발행일자', 80, 252);
+  text('2026-10-22', 190, 252);
 
-  ctx.textAlign = 'left';
-  ctx.font = '22px sans-serif';
-  ctx.fillText('등록번호: 123-45-67890', 290, 325);
-  ctx.fillText('상    호: 호랑이얼굴 (Tigerface)', 290, 365);
-  ctx.fillText('대 표 자: 조일환 (Il-hwan Cho)', 290, 405);
-  ctx.fillText('업    태: 서비스 / 소프트웨어', 750, 325);
-  ctx.fillText('소 재 지: 서울특별시 종로구', 750, 365);
+  panel(80, 280, WIDTH - 160, 160);
+  panel(80, 280, 180, 160, '#f3f4f6');
+  text('공급자', 170, 367, 'bold 22px sans-serif', '#111827', 'center');
+  text('등록번호', 290, 325);
+  text('123-45-67890', 410, 325);
+  text('상호', 290, 367);
+  text('햇살문구 (예시)', 410, 367);
+  text('대표자', 290, 409);
+  text('홍길동', 410, 409);
+  text('업태', 750, 325);
+  text('도소매 / 문구', 850, 325);
+  text('소재지', 750, 367);
+  text('예시시 보기로 1', 850, 367);
 
-  // 품목 테이블 헤더
-  const tableY = 490;
-  ctx.fillStyle = '#e5e7eb';
-  ctx.fillRect(80, tableY, canvas.width - 160, 45);
-  ctx.strokeRect(80, tableY, canvas.width - 160, 45);
+  panel(80, TABLE_Y, WIDTH - 160, 45, '#e5e7eb');
+  const head = 'bold 20px sans-serif';
+  text('품목 (Item)', 110, TABLE_Y + 30, head);
+  text('수량 (Qty)', 600, TABLE_Y + 30, head);
+  text('단가 (Price)', 750, TABLE_Y + 30, head);
+  text('금액 (Amount)', 950, TABLE_Y + 30, head);
+  ITEMS.forEach((item, i) => {
+    const y = TABLE_Y + 45 + i * ROW;
+    panel(80, y, WIDTH - 160, ROW);
+    text(item.name, 110, y + 32, '20px sans-serif');
+    text(item.qty, 630, y + 32, '20px sans-serif');
+    text(item.price, 750, y + 32, '20px sans-serif');
+    text(item.sum, 950, y + 32, '20px sans-serif');
+  });
 
-  ctx.fillStyle = '#111827';
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('품목명 (Description)', 110, tableY + 30);
-  ctx.fillText('수량 (Qty)', 600, tableY + 30);
-  ctx.fillText('단가 (Unit Price)', 750, tableY + 30);
-  ctx.fillText('금액 (Amount)', 950, tableY + 30);
+  panel(80, TOTAL_Y, WIDTH - 160, 55, '#f9fafb');
+  text('합계금액 (Total, KRW)', 110, TOTAL_Y + 36, 'bold 22px sans-serif');
+  text('1,500,000', 950, TOTAL_Y + 36, 'bold 22px sans-serif');
 
-  // 품목 행들
-  const items = [
-    { name: '브라우저 OCR 엔진 개발 컨설팅', qty: '1', price: '1,000,000', sum: '1,000,000' },
-    { name: 'WASM 성능 최적화 워크숍', qty: '1', price: '350,000', sum: '350,000' },
-    { name: '양식 템플릿(ROI) 규칙 설계', qty: '1', price: '150,000', sum: '150,000' },
-  ];
-
-  let currentY = tableY + 45;
-  ctx.font = '20px sans-serif';
-
-  for (const it of items) {
-    ctx.strokeRect(80, currentY, canvas.width - 160, 50);
-    ctx.fillText(it.name, 110, currentY + 32);
-    ctx.fillText(it.qty, 630, currentY + 32);
-    ctx.fillText(it.price, 750, currentY + 32);
-    ctx.fillText(it.sum, 950, currentY + 32);
-    currentY += 50;
-  }
-
-  // 합계 행
-  ctx.fillStyle = '#f9fafb';
-  ctx.fillRect(80, currentY, canvas.width - 160, 55);
-  ctx.strokeRect(80, currentY, canvas.width - 160, 55);
-
-  ctx.fillStyle = '#111827';
-  ctx.font = 'bold 22px sans-serif';
-  ctx.fillText('합 계 금 액 (TOTAL)', 110, currentY + 36);
-  ctx.fillStyle = '#b7791f';
-  ctx.fillText('KRW 1,500,000 원정', 920, currentY + 36);
-
-  // 비고 안내
-  ctx.fillStyle = '#6b7280';
-  ctx.font = '18px sans-serif';
-  ctx.fillText('* 위 금액을 정히 영수(청구)합니다.', 80, currentY + 110);
-  ctx.fillText('* Lector 로컬 브라우저 OCR 테스트용 자동 생성 샘플 문서입니다.', 80, currentY + 145);
-
+  text('* Lector를 시험해 보는 문서입니다. 상호와 이름, 번호는 모두 지어낸 것입니다.', 80, TOTAL_Y + 110, '18px sans-serif', '#4b5563');
   return canvas;
 }

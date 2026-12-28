@@ -1,10 +1,11 @@
 import './style.css';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdf, extractDirectPageText, renderPdfPageToCanvas } from './pdf/reader';
-import { OcrClient, type SupportedLang } from './ocr/client';
+import { OcrClient, type OcrProgress, type SupportedLang } from './ocr/client';
 import { warpPerspective, estimateTargetDimensions } from './vision/warp';
 import { applyFilters, calculateOtsuThreshold } from './vision/preprocess';
 import type { QuadPoints, Point } from './vision/types';
-import type { RoiField, DocumentTemplate, NormalizedRect } from './template/types';
+import type { RoiField, RoiFieldRule } from './template/types';
 import {
   cropRoiFromCanvas,
   getWhitelistForRule,
@@ -13,53 +14,48 @@ import {
   exportResultsToCsv,
   exportResultsToJson,
 } from './template/manager';
-import { createSampleDocumentCanvas } from './ui/sample';
+import { createSampleDocumentCanvas, createSampleFields } from './ui/sample';
 
 // --- State ---
 interface AppState {
   fileName: string;
-  isPdf: boolean;
-  pdfDoc: any | null;
+  pdfDoc: PDFDocumentProxy | null;
   currentPage: number;
-  totalPages: number;
+  /** 필터를 걸기 전의 쪽. 원근 보정은 여기에도 적용한다. */
   baseCanvas: HTMLCanvasElement | null;
+  /** 화면에 보이고 글자를 읽는 쪽 */
   currentCanvas: HTMLCanvasElement | null;
   toolMode: 'view' | 'warp' | 'roi';
   warpCorners: QuadPoints | null;
-  activeCornerIdx: number | null;
   rois: RoiField[];
-  isDrawingRoi: boolean;
-  roiStart: Point | null;
   zoom: number;
-  filters: {
-    grayscale: boolean;
-    contrast: number;
-    binarize: boolean;
-    threshold: number;
-  };
+  /** 화면에 맞춘 상태면 창 크기가 바뀔 때 다시 맞춘다. */
+  fitted: boolean;
+  /** 여는 순서. 늦게 끝난 앞 파일이 뒤 파일을 덮지 않게 한다. */
+  loadId: number;
+  /** 보이는 쪽. 읽는 사이에 쪽이 바뀌면 그 결과는 버린다. */
+  pageId: number;
+  reading: boolean;
+  filters: { grayscale: boolean; contrast: number; binarize: boolean; threshold: number };
 }
+
+const NO_FILTERS = { grayscale: false, contrast: 1, binarize: false, threshold: 128 };
 
 const state: AppState = {
   fileName: '',
-  isPdf: false,
   pdfDoc: null,
   currentPage: 1,
-  totalPages: 1,
   baseCanvas: null,
   currentCanvas: null,
   toolMode: 'view',
   warpCorners: null,
-  activeCornerIdx: null,
   rois: [],
-  isDrawingRoi: false,
-  roiStart: null,
-  zoom: 1.0,
-  filters: {
-    grayscale: false,
-    contrast: 1.0,
-    binarize: false,
-    threshold: 128,
-  },
+  zoom: 1,
+  fitted: true,
+  loadId: 0,
+  pageId: 0,
+  reading: false,
+  filters: { ...NO_FILTERS },
 };
 
 const ocrClient = new OcrClient('./tessdata');
@@ -104,14 +100,14 @@ const tabPaneText = $('tab-pane-text');
 const tabPaneTemplate = $('tab-pane-template');
 const tabPaneFilters = $('tab-pane-filters');
 
-const runFullOcrBtn = $('run-full-ocr');
+const runFullOcrBtn = $<HTMLButtonElement>('run-full-ocr');
 const ocrLangSelect = $<HTMLSelectElement>('ocr-lang');
 const fullTextOutput = $<HTMLTextAreaElement>('full-text-output');
 const copyTextBtn = $('copy-text');
 const downloadTxtBtn = $('download-txt');
 
-const roiTableBody = $('roi-list-body');
-const runTemplateOcrBtn = $('run-template-ocr');
+const roiTableBody = $<HTMLTableSectionElement>('roi-list-body');
+const runTemplateOcrBtn = $<HTMLButtonElement>('run-template-ocr');
 const exportCsvBtn = $('export-csv');
 const exportJsonBtn = $('export-json');
 const btnSaveTemplate = $('btn-save-template');
@@ -132,6 +128,7 @@ const btnResetFilters = $('btn-reset-filters');
 const progressEl = $('progress');
 const progressTextEl = $('progress-text');
 const errorMessageEl = $('error-message');
+const noticeEl = $('notice');
 
 // --- Helper Functions ---
 function showProgress(text: string) {
@@ -143,12 +140,27 @@ function hideProgress() {
   progressEl.hidden = true;
 }
 
-function showError(msg: string) {
-  errorMessageEl.textContent = msg;
-  errorMessageEl.hidden = false;
-  setTimeout(() => {
-    errorMessageEl.hidden = true;
-  }, 4000);
+let messageTimer = 0;
+function showMessage(el: HTMLElement, message: string, ms: number) {
+  window.clearTimeout(messageTimer);
+  noticeEl.hidden = true;
+  errorMessageEl.hidden = true;
+  el.textContent = message;
+  el.hidden = false;
+  messageTimer = window.setTimeout(() => {
+    el.hidden = true;
+  }, ms);
+}
+const notify = (message: string) => showMessage(noticeEl, message, 4000);
+const showError = (message: string) => showMessage(errorMessageEl, message, 7000);
+
+function saveFile(name: string, content: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: `${type};charset=utf-8` }));
+  a.download = name;
+  a.click();
+  // Safari는 누른 뒤에 주소를 읽는다.
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 function switchTab(tab: 'text' | 'template' | 'filters') {
@@ -170,18 +182,16 @@ function setToolMode(mode: 'view' | 'warp' | 'roi') {
   toolViewBtn.classList.toggle('active', mode === 'view');
   toolWarpBtn.classList.toggle('active', mode === 'warp');
   toolRoiBtn.classList.toggle('active', mode === 'roi');
+  overlayLayer.classList.toggle('drawing', mode === 'roi');
 
   if (mode === 'warp' && state.currentCanvas && !state.warpCorners) {
-    // 기본 4점 모서리 초기화 (약간 안쪽 5% 여백)
-    const w = state.currentCanvas.width;
-    const h = state.currentCanvas.height;
-    const padX = w * 0.05;
-    const padY = h * 0.05;
+    // 네 모서리는 5% 안쪽에서 시작한다.
+    const { width: w, height: h } = state.currentCanvas;
     state.warpCorners = [
-      { x: padX, y: padY },
-      { x: w - padX, y: padY },
-      { x: w - padX, y: h - padY },
-      { x: padX, y: h - padY },
+      { x: w * 0.05, y: h * 0.05 },
+      { x: w * 0.95, y: h * 0.05 },
+      { x: w * 0.95, y: h * 0.95 },
+      { x: w * 0.05, y: h * 0.95 },
     ];
   }
 
@@ -190,16 +200,15 @@ function setToolMode(mode: 'view' | 'warp' | 'roi') {
 
 function updateFileBar() {
   fileNameEl.textContent = state.fileName;
-  if (state.isPdf) {
-    fileMetaEl.textContent = `PDF · ${state.currentPage} / ${state.totalPages} 페이지`;
-    pageNav.hidden = state.totalPages <= 1;
-    pageIndicator.textContent = `${state.currentPage} / ${state.totalPages}`;
+  if (state.pdfDoc) {
+    const total = state.pdfDoc.numPages;
+    fileMetaEl.textContent = `PDF · ${state.currentPage} / ${total}쪽`;
+    pageNav.hidden = total <= 1;
+    pageIndicator.textContent = `${state.currentPage} / ${total}`;
     pagePrevBtn.disabled = state.currentPage <= 1;
-    pageNextBtn.disabled = state.currentPage >= state.totalPages;
+    pageNextBtn.disabled = state.currentPage >= total;
   } else {
-    fileMetaEl.textContent = state.currentCanvas
-      ? `이미지 · ${state.currentCanvas.width} × ${state.currentCanvas.height} px`
-      : '이미지';
+    fileMetaEl.textContent = state.currentCanvas ? `이미지 · ${state.currentCanvas.width} × ${state.currentCanvas.height} px` : '이미지';
     pageNav.hidden = true;
   }
   fileBar.hidden = false;
@@ -208,492 +217,438 @@ function updateFileBar() {
 }
 
 // --- Canvas Rendering & Viewport ---
-function renderDocToCanvas() {
-  if (!state.currentCanvas) return;
-  docCanvas.width = state.currentCanvas.width;
-  docCanvas.height = state.currentCanvas.height;
-
-  const ctx = docCanvas.getContext('2d');
-  if (ctx) {
-    ctx.drawImage(state.currentCanvas, 0, 0);
-  }
-
-  applyZoom();
+function setZoom(zoom: number, fitted = false) {
+  state.zoom = zoom;
+  state.fitted = fitted;
+  docCanvas.style.width = `${docCanvas.width * zoom}px`;
+  docCanvas.style.height = `${docCanvas.height * zoom}px`;
   renderOverlay();
-}
-
-function applyZoom() {
-  docCanvas.style.width = `${docCanvas.width * state.zoom}px`;
-  docCanvas.style.height = `${docCanvas.height * state.zoom}px`;
-  overlayLayer.style.width = `${docCanvas.width * state.zoom}px`;
-  overlayLayer.style.height = `${docCanvas.height * state.zoom}px`;
 }
 
 function fitToContainer() {
   if (!docCanvas.width || !docCanvas.height) return;
-  const containerW = canvasContainer.clientWidth - 40;
-  const containerH = canvasContainer.clientHeight - 40;
-  const scaleW = containerW / docCanvas.width;
-  const scaleH = containerH / docCanvas.height;
-  state.zoom = Math.max(0.1, Math.min(1.0, Math.min(scaleW, scaleH)));
-  applyZoom();
+  const { paddingLeft, paddingTop } = getComputedStyle(canvasContainer);
+  const width = canvasContainer.clientWidth - 2 * parseFloat(paddingLeft);
+  const height = canvasContainer.clientHeight - 2 * parseFloat(paddingTop);
+  setZoom(Math.max(0.1, Math.min(1, width / docCanvas.width, height / docCanvas.height)), true);
+}
+
+/** 지금 쪽을 그린다. 크기가 달라졌으면 화면에 다시 맞춘다. */
+function renderDocToCanvas() {
+  const page = state.currentCanvas;
+  if (!page) return;
+  const resized = docCanvas.width !== page.width || docCanvas.height !== page.height;
+  docCanvas.width = page.width;
+  docCanvas.height = page.height;
+  docCanvas.getContext('2d')?.drawImage(page, 0, 0);
+  if (resized) fitToContainer();
+  else renderOverlay();
 }
 
 // --- Overlay Rendering (Warp Pins & ROI Boxes) ---
+const CORNER_NAMES = ['왼쪽 위', '오른쪽 위', '오른쪽 아래', '왼쪽 아래'];
+
+function place(el: HTMLElement, x: number, y: number, width: number, height: number) {
+  el.style.left = `${x * state.zoom}px`;
+  el.style.top = `${y * state.zoom}px`;
+  el.style.width = `${width * state.zoom}px`;
+  el.style.height = `${height * state.zoom}px`;
+}
+
 function renderOverlay() {
-  overlayLayer.innerHTML = '';
-  if (!state.currentCanvas) return;
+  overlayLayer.replaceChildren();
+  const page = state.currentCanvas;
+  if (!page) return;
 
-  const scale = state.zoom;
-  const cw = state.currentCanvas.width;
-  const ch = state.currentCanvas.height;
-
-  // 1. Warp Corners
-  if (state.toolMode === 'warp' && state.warpCorners) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('style', 'position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;');
-
-    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-    const ptsStr = state.warpCorners
-      .map((p) => `${p.x * scale},${p.y * scale}`)
-      .join(' ');
-    poly.setAttribute('points', ptsStr);
-    poly.setAttribute('stroke', '#1f5f8b');
-    poly.setAttribute('stroke-width', '2');
-    poly.setAttribute('stroke-dasharray', '4 4');
-    poly.setAttribute('fill', 'rgba(31, 95, 139, 0.15)');
-    svg.appendChild(poly);
-    overlayLayer.appendChild(svg);
-
-    // 4 Draggable Pin Handles
-    state.warpCorners.forEach((p, idx) => {
-      const pin = document.createElement('div');
-      pin.className = 'warp-pin';
-      pin.style.position = 'absolute';
-      pin.style.left = `${p.x * scale - 10}px`;
-      pin.style.top = `${p.y * scale - 10}px`;
-      pin.style.width = '20px';
-      pin.style.height = '20px';
-      pin.style.borderRadius = '50%';
-      pin.style.background = '#1f5f8b';
-      pin.style.border = '2px solid #ffffff';
-      pin.style.boxShadow = '0 2px 6px rgba(0,0,0,0.3)';
-      pin.style.cursor = 'grab';
-      pin.style.pointerEvents = 'auto';
-      pin.dataset.cornerIdx = String(idx);
-
-      overlayLayer.appendChild(pin);
-    });
-
-    // 보정 실행 버튼 툴바에 부착
-    const actionBadge = document.createElement('div');
-    actionBadge.style.position = 'absolute';
-    actionBadge.style.top = '10px';
-    actionBadge.style.right = '10px';
-    actionBadge.style.pointerEvents = 'auto';
-
-    const applyWarpBtn = document.createElement('button');
-    applyWarpBtn.className = 'btn primary';
-    applyWarpBtn.textContent = '원근 보정 실행';
-    applyWarpBtn.addEventListener('click', executeWarp);
-    actionBadge.appendChild(applyWarpBtn);
-    overlayLayer.appendChild(actionBadge);
-  }
-
-  // 2. ROI Bounding Boxes
-  state.rois.forEach((roi) => {
-    const rx = roi.rect.x * cw * scale;
-    const ry = roi.rect.y * ch * scale;
-    const rw = roi.rect.width * cw * scale;
-    const rh = roi.rect.height * ch * scale;
-
+  state.rois.forEach((roi, idx) => {
     const box = document.createElement('div');
     box.className = 'roi-box';
-    box.style.position = 'absolute';
-    box.style.left = `${rx}px`;
-    box.style.top = `${ry}px`;
-    box.style.width = `${rw}px`;
-    box.style.height = `${rh}px`;
-    box.style.border = '2px solid #10b981';
-    box.style.background = 'rgba(16, 185, 129, 0.12)';
-    box.style.pointerEvents = 'auto';
-
-    const label = document.createElement('span');
-    label.style.position = 'absolute';
-    label.style.top = '-20px';
-    label.style.left = '0';
-    label.style.background = '#10b981';
-    label.style.color = '#ffffff';
-    label.style.fontSize = '11px';
-    label.style.fontWeight = 'bold';
-    label.style.padding = '1px 6px';
-    label.style.borderRadius = '3px';
-    label.style.whiteSpace = 'nowrap';
-    label.textContent = roi.name;
-    box.appendChild(label);
-
-    overlayLayer.appendChild(box);
+    box.title = roi.name;
+    place(box, roi.rect.x * page.width, roi.rect.y * page.height, roi.rect.width * page.width, roi.rect.height * page.height);
+    const number = document.createElement('span');
+    number.className = 'roi-number';
+    number.textContent = String(idx + 1);
+    box.append(number);
+    overlayLayer.append(box);
   });
+
+  if (state.toolMode !== 'warp' || !state.warpCorners) return;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const outline = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  outline.setAttribute('points', state.warpCorners.map((p) => `${p.x * state.zoom},${p.y * state.zoom}`).join(' '));
+  svg.append(outline);
+  overlayLayer.append(svg);
+
+  state.warpCorners.forEach((corner, idx) => {
+    const pin = document.createElement('div');
+    pin.className = 'warp-pin';
+    pin.title = `${CORNER_NAMES[idx]} 모서리`;
+    pin.dataset.cornerIdx = String(idx);
+    pin.style.left = `${corner.x * state.zoom}px`;
+    pin.style.top = `${corner.y * state.zoom}px`;
+    overlayLayer.append(pin);
+  });
+
+  const apply = document.createElement('button');
+  apply.type = 'button';
+  apply.className = 'btn primary warp-apply';
+  apply.textContent = '원근 보정 실행';
+  apply.addEventListener('click', executeWarp);
+  overlayLayer.append(apply);
+}
+
+function warpCanvas(source: HTMLCanvasElement, corners: QuadPoints): HTMLCanvasElement {
+  const { width, height } = estimateTargetDimensions(corners);
+  const pixels = source.getContext('2d')!.getImageData(0, 0, source.width, source.height);
+  const result = document.createElement('canvas');
+  result.width = width;
+  result.height = height;
+  result.getContext('2d')!.putImageData(warpPerspective(pixels, corners, width, height), 0, 0);
+  return result;
 }
 
 function executeWarp() {
-  if (!state.currentCanvas || !state.warpCorners) return;
-  showProgress('원근 왜곡 보정 중...');
+  const { baseCanvas, currentCanvas, warpCorners } = state;
+  if (!baseCanvas || !currentCanvas || !warpCorners) return;
+  showProgress('원근 보정 중…');
 
-  setTimeout(() => {
+  window.setTimeout(() => {
     try {
-      const ctx = state.currentCanvas!.getContext('2d');
-      if (!ctx) return;
-      const srcData = ctx.getImageData(0, 0, state.currentCanvas!.width, state.currentCanvas!.height);
-
-      const dims = estimateTargetDimensions(state.warpCorners!);
-      const warpedData = warpPerspective(srcData, state.warpCorners!, dims.width, dims.height);
-
-      const warpedCanvas = document.createElement('canvas');
-      warpedCanvas.width = dims.width;
-      warpedCanvas.height = dims.height;
-      const wCtx = warpedCanvas.getContext('2d');
-      if (wCtx) {
-        wCtx.putImageData(warpedData, 0, 0);
-      }
-
-      state.currentCanvas = warpedCanvas;
+      // 필터를 걸었으면 걸기 전 쪽도 함께 편다. 그래야 필터를 바꾸거나 되돌려도 편 모양이 남는다.
+      state.baseCanvas = warpCanvas(baseCanvas, warpCorners);
+      state.currentCanvas = currentCanvas === baseCanvas ? state.baseCanvas : warpCanvas(currentCanvas, warpCorners);
       state.warpCorners = null;
       setToolMode('view');
       renderDocToCanvas();
-      fitToContainer();
       updateFileBar();
-    } catch (e: any) {
-      showError(`원근 보정 오류: ${e.message}`);
+    } catch {
+      showError('이 모양으로는 펼 수 없습니다. 네 모서리가 서로 엇갈리지 않게 놓아 주세요.');
     } finally {
       hideProgress();
     }
   }, 50);
 }
 
-// --- Interactive Events on Canvas/Overlay ---
-overlayLayer.addEventListener('mousedown', (e) => {
-  const target = e.target as HTMLElement;
+// --- Dragging corners and boxes (mouse, finger or pen) ---
+let drag: { corner: number } | { from: Point; box: HTMLElement } | null = null;
 
-  if (state.toolMode === 'warp' && target.classList.contains('warp-pin')) {
-    state.activeCornerIdx = Number(target.dataset.cornerIdx);
-    return;
-  }
+function pointOnPage(e: PointerEvent): Point {
+  const rect = overlayLayer.getBoundingClientRect();
+  const { width, height } = state.currentCanvas!;
+  return {
+    x: Math.max(0, Math.min(width, (e.clientX - rect.left) / state.zoom)),
+    y: Math.max(0, Math.min(height, (e.clientY - rect.top) / state.zoom)),
+  };
+}
 
-  if (state.toolMode === 'roi' && state.currentCanvas) {
-    const rect = overlayLayer.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / state.zoom;
-    const y = (e.clientY - rect.top) / state.zoom;
-    state.isDrawingRoi = true;
-    state.roiStart = { x, y };
-  }
+const between = (a: Point, b: Point) => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  width: Math.abs(a.x - b.x),
+  height: Math.abs(a.y - b.y),
 });
 
-window.addEventListener('mousemove', (e) => {
-  if (state.activeCornerIdx !== null && state.warpCorners && state.currentCanvas) {
-    const rect = overlayLayer.getBoundingClientRect();
-    const x = Math.max(0, Math.min(state.currentCanvas.width, (e.clientX - rect.left) / state.zoom));
-    const y = Math.max(0, Math.min(state.currentCanvas.height, (e.clientY - rect.top) / state.zoom));
-    state.warpCorners[state.activeCornerIdx] = { x, y };
+overlayLayer.addEventListener('pointerdown', (e) => {
+  if (!state.currentCanvas || !e.isPrimary || e.button !== 0) return;
+  const pin = (e.target as HTMLElement).closest<HTMLElement>('.warp-pin');
+  if (pin) {
+    drag = { corner: Number(pin.dataset.cornerIdx) };
+  } else if (state.toolMode === 'roi') {
+    const box = document.createElement('div');
+    box.className = 'roi-box new';
+    overlayLayer.append(box);
+    drag = { from: pointOnPage(e), box };
+  } else return;
+  e.preventDefault();
+  // 끄는 동안 핀을 다시 그리므로, 입력은 사라지지 않는 바깥 층이 끝까지 받는다.
+  overlayLayer.setPointerCapture(e.pointerId);
+});
+
+overlayLayer.addEventListener('pointermove', (e) => {
+  if (!drag || !e.isPrimary || !state.currentCanvas) return;
+  const point = pointOnPage(e);
+  if ('corner' in drag) {
+    if (state.warpCorners) state.warpCorners[drag.corner] = point;
     renderOverlay();
-    return;
-  }
-
-  if (state.isDrawingRoi && state.roiStart && state.currentCanvas) {
-    const rect = overlayLayer.getBoundingClientRect();
-    const curX = Math.max(0, Math.min(state.currentCanvas.width, (e.clientX - rect.left) / state.zoom));
-    const curY = Math.max(0, Math.min(state.currentCanvas.height, (e.clientY - rect.top) / state.zoom));
-
-    const minX = Math.min(state.roiStart.x, curX);
-    const minY = Math.min(state.roiStart.y, curY);
-    const w = Math.abs(curX - state.roiStart.x);
-    const h = Math.abs(curY - state.roiStart.y);
-
-    let tempBox = overlayLayer.querySelector('.temp-roi-box') as HTMLElement;
-    if (!tempBox) {
-      tempBox = document.createElement('div');
-      tempBox.className = 'temp-roi-box';
-      tempBox.style.position = 'absolute';
-      tempBox.style.border = '2px dashed #10b981';
-      tempBox.style.background = 'rgba(16, 185, 129, 0.2)';
-      tempBox.style.pointerEvents = 'none';
-      overlayLayer.appendChild(tempBox);
-    }
-    tempBox.style.left = `${minX * state.zoom}px`;
-    tempBox.style.top = `${minY * state.zoom}px`;
-    tempBox.style.width = `${w * state.zoom}px`;
-    tempBox.style.height = `${h * state.zoom}px`;
+  } else {
+    const { x, y, width, height } = between(drag.from, point);
+    place(drag.box, x, y, width, height);
   }
 });
 
-window.addEventListener('mouseup', (e) => {
-  if (state.activeCornerIdx !== null) {
-    state.activeCornerIdx = null;
-  }
+overlayLayer.addEventListener('pointerup', (e) => {
+  if (!drag || !e.isPrimary) return;
+  const done = drag;
+  drag = null;
+  if ('corner' in done || !state.currentCanvas) return;
 
-  if (state.isDrawingRoi && state.roiStart && state.currentCanvas) {
-    state.isDrawingRoi = false;
-    const rect = overlayLayer.getBoundingClientRect();
-    const curX = Math.max(0, Math.min(state.currentCanvas.width, (e.clientX - rect.left) / state.zoom));
-    const curY = Math.max(0, Math.min(state.currentCanvas.height, (e.clientY - rect.top) / state.zoom));
+  done.box.remove();
+  const area = between(done.from, pointOnPage(e));
+  if (area.width <= 10 || area.height <= 10) return;
+  const { width, height } = state.currentCanvas;
+  state.rois.push({
+    id: `roi_${Date.now()}`,
+    name: `필드 ${state.rois.length + 1}`,
+    rect: { x: area.x / width, y: area.y / height, width: area.width / width, height: area.height / height },
+    rule: 'all',
+  });
+  renderRoiTable();
+  renderOverlay();
+  switchTab('template');
+});
 
-    const minX = Math.min(state.roiStart.x, curX);
-    const minY = Math.min(state.roiStart.y, curY);
-    const w = Math.abs(curX - state.roiStart.x);
-    const h = Math.abs(curY - state.roiStart.y);
-
-    state.roiStart = null;
-    const tempBox = overlayLayer.querySelector('.temp-roi-box');
-    if (tempBox) tempBox.remove();
-
-    if (w > 10 && h > 10) {
-      const cw = state.currentCanvas.width;
-      const ch = state.currentCanvas.height;
-      const normalizedRect: NormalizedRect = {
-        x: minX / cw,
-        y: minY / ch,
-        width: w / cw,
-        height: h / ch,
-      };
-
-      const fieldName = `필드 ${state.rois.length + 1}`;
-      state.rois.push({
-        id: `roi_${Date.now()}`,
-        name: fieldName,
-        rect: normalizedRect,
-        rule: 'all',
-      });
-
-      renderRoiTable();
-      renderOverlay();
-      switchTab('template');
-    }
-  }
+overlayLayer.addEventListener('pointercancel', () => {
+  if (drag && 'box' in drag) drag.box.remove();
+  drag = null;
 });
 
 // --- ROI Table UI ---
 function renderRoiTable() {
+  roiTableBody.replaceChildren();
   if (state.rois.length === 0) {
-    roiTableBody.innerHTML = '<tr class="empty-row"><td colspan="4">지정된 필드가 없습니다.</td></tr>';
+    const cell = roiTableBody.insertRow().insertCell();
+    cell.colSpan = 4;
+    cell.textContent = '지정한 칸이 없습니다.';
+    cell.parentElement!.className = 'empty-row';
     return;
   }
 
-  roiTableBody.innerHTML = '';
   state.rois.forEach((roi, idx) => {
-    const tr = document.createElement('tr');
+    const row = roiTableBody.insertRow();
 
-    // 1. Name input
-    const tdName = document.createElement('td');
-    const inputName = document.createElement('input');
-    inputName.type = 'text';
-    inputName.value = roi.name;
-    inputName.style.width = '100%';
-    inputName.style.padding = '3px 6px';
-    inputName.style.border = '1px solid var(--line-strong)';
-    inputName.style.borderRadius = '4px';
-    inputName.addEventListener('change', () => {
-      roi.name = inputName.value.trim() || `필드 ${idx + 1}`;
+    const nameCell = row.insertCell();
+    const number = document.createElement('span');
+    number.className = 'roi-number';
+    number.textContent = String(idx + 1);
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.value = roi.name;
+    name.ariaLabel = `${idx + 1}번 칸 이름`;
+    name.addEventListener('change', () => {
+      roi.name = name.value.trim() || `필드 ${idx + 1}`;
+      name.value = roi.name;
       renderOverlay();
     });
-    tdName.appendChild(inputName);
+    const nameBox = document.createElement('div');
+    nameBox.className = 'roi-name';
+    nameBox.append(number, name);
+    nameCell.append(nameBox);
 
-    // 2. Rule select
-    const tdRule = document.createElement('td');
-    const selectRule = document.createElement('select');
-    selectRule.innerHTML = `
-      <option value="all">전체</option>
-      <option value="digits">숫자 전용</option>
-      <option value="alphanumeric">영문+숫자</option>
-    `;
-    selectRule.value = roi.rule || 'all';
-    selectRule.addEventListener('change', () => {
-      roi.rule = selectRule.value as any;
+    const rule = document.createElement('select');
+    rule.ariaLabel = `${idx + 1}번 칸에 들어갈 글자`;
+    rule.append(new Option('전체', 'all'), new Option('숫자', 'digits'), new Option('영문+숫자', 'alphanumeric'));
+    rule.value = roi.rule || 'all';
+    rule.addEventListener('change', () => {
+      roi.rule = rule.value as RoiFieldRule;
     });
-    tdRule.appendChild(selectRule);
+    row.insertCell().append(rule);
 
-    // 3. Extracted value
-    const tdVal = document.createElement('td');
-    tdVal.style.fontFamily = 'var(--mono)';
-    tdVal.textContent = roi.extractedValue || '-';
+    const valueCell = row.insertCell();
+    const value = document.createElement('span');
+    value.className = 'roi-value';
+    value.textContent = roi.extractedValue || '-';
+    valueCell.append(value);
     if (roi.confidence !== undefined) {
-      const confSpan = document.createElement('span');
-      confSpan.style.color = 'var(--muted)';
-      confSpan.style.fontSize = '11px';
-      confSpan.style.marginLeft = '4px';
-      confSpan.textContent = `(${roi.confidence.toFixed(0)}%)`;
-      tdVal.appendChild(confSpan);
+      const confidence = document.createElement('span');
+      confidence.className = 'roi-confidence';
+      confidence.title = '읽은 값을 얼마나 믿을 수 있는지';
+      confidence.textContent = `${roi.confidence.toFixed(0)}%`;
+      valueCell.append(' ', confidence);
     }
 
-    // 4. Delete button
-    const tdDel = document.createElement('td');
-    const btnDel = document.createElement('button');
-    btnDel.className = 'btn icon';
-    btnDel.textContent = '✕';
-    btnDel.title = '필드 삭제';
-    btnDel.addEventListener('click', () => {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn icon';
+    remove.textContent = '✕';
+    remove.ariaLabel = `${roi.name} 칸 지우기`;
+    remove.addEventListener('click', () => {
       state.rois.splice(idx, 1);
       renderRoiTable();
       renderOverlay();
     });
-    tdDel.appendChild(btnDel);
-
-    tr.appendChild(tdName);
-    tr.appendChild(tdRule);
-    tr.appendChild(tdVal);
-    tr.appendChild(tdDel);
-    roiTableBody.appendChild(tr);
+    row.insertCell().append(remove);
   });
 }
 
 // --- Loading Files (PDF & Images) ---
-async function loadFile(file: File) {
-  showProgress('파일 읽는 중...');
-  try {
-    state.fileName = file.name;
-    state.rois = [];
-    state.warpCorners = null;
-
-    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      const arrayBuffer = await file.arrayBuffer();
-      state.isPdf = true;
-      state.pdfDoc = await loadPdf(arrayBuffer);
-      state.totalPages = state.pdfDoc.numPages;
-      state.currentPage = 1;
-      await renderPdfCurrentPage();
-    } else {
-      state.isPdf = false;
-      state.pdfDoc = null;
-      state.totalPages = 1;
-      state.currentPage = 1;
-
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('이미지 로딩에 실패했습니다.'));
-        img.src = url;
-      });
-
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      if (ctx) ctx.drawImage(img, 0, 0);
-      URL.revokeObjectURL(url);
-
-      state.baseCanvas = canvas;
-      state.currentCanvas = canvas;
-      renderDocToCanvas();
-      fitToContainer();
-      updateFileBar();
-    }
-  } catch (e: any) {
-    showError(`파일 로드 실패: ${e.message}`);
-  } finally {
-    hideProgress();
+function clearFieldValues() {
+  for (const roi of state.rois) {
+    delete roi.extractedValue;
+    delete roi.confidence;
   }
 }
 
-async function renderPdfCurrentPage() {
-  if (!state.pdfDoc) return;
-  showProgress(`PDF ${state.currentPage}페이지 렌더링 중...`);
+/** 새 쪽을 보여 준다. 앞 쪽에서 읽은 글자와 값, 필터는 남기지 않는다. */
+function showPage(canvas: HTMLCanvasElement) {
+  state.pageId += 1;
+  state.baseCanvas = canvas;
+  state.currentCanvas = canvas;
+  state.warpCorners = null;
+  fullTextOutput.value = '';
+  clearFieldValues();
+  resetFilterControls();
+  // 작업 화면이 보여야 크기를 잴 수 있으므로 그리기보다 먼저 연다.
+  updateFileBar();
+  setToolMode('view');
+  renderRoiTable();
+  renderDocToCanvas();
+  fitToContainer();
+}
 
+function openDocument(fileName: string, canvas: HTMLCanvasElement, pdfDoc: PDFDocumentProxy | null = null, rois: RoiField[] = []) {
+  void state.pdfDoc?.destroy();
+  state.fileName = fileName;
+  state.pdfDoc = pdfDoc;
+  state.currentPage = 1;
+  state.rois = rois;
+  showPage(canvas);
+}
+
+async function readPdfPage(pdfDoc: PDFDocumentProxy, number: number): Promise<HTMLCanvasElement> {
+  const canvas = document.createElement('canvas');
+  await renderPdfPageToCanvas(await pdfDoc.getPage(number), canvas, 2.0);
+  return canvas;
+}
+
+async function readImage(file: File): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(file);
   try {
-    const page = await state.pdfDoc.getPage(state.currentPage);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
     const canvas = document.createElement('canvas');
-    await renderPdfPageToCanvas(page, canvas, 2.0);
-
-    state.baseCanvas = canvas;
-    state.currentCanvas = canvas;
-    renderDocToCanvas();
-    fitToContainer();
-    updateFileBar();
-  } catch (e: any) {
-    showError(`PDF 페이지 렌더링 실패: ${e.message}`);
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d')!.drawImage(img, 0, 0);
+    return canvas;
   } finally {
-    hideProgress();
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function loadFile(file: File) {
+  const turn = (state.loadId += 1);
+  showProgress('파일 읽는 중…');
+  try {
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const pdfDoc = isPdf ? await loadPdf(await file.arrayBuffer()) : null;
+    const canvas = pdfDoc ? await readPdfPage(pdfDoc, 1) : await readImage(file);
+    if (turn === state.loadId) openDocument(file.name, canvas, pdfDoc);
+    else void pdfDoc?.destroy();
+  } catch (e) {
+    if (turn !== state.loadId) return;
+    showError(
+      e instanceof Error && e.name === 'PasswordException'
+        ? `${file.name}: 암호가 걸린 PDF는 열 수 없습니다. 암호를 푼 파일로 다시 열어 주세요.`
+        : `${file.name}: 열지 못했습니다. PDF나 PNG, JPG, WebP 파일인지 확인해 주세요.`,
+    );
+  } finally {
+    if (turn === state.loadId) hideProgress();
+  }
+}
+
+async function goToPage(number: number) {
+  const { pdfDoc } = state;
+  if (!pdfDoc || number < 1 || number > pdfDoc.numPages) return;
+  const turn = (state.loadId += 1);
+  showProgress(`${number}쪽 여는 중…`);
+  try {
+    const canvas = await readPdfPage(pdfDoc, number);
+    if (turn !== state.loadId) return;
+    state.currentPage = number;
+    showPage(canvas);
+  } catch {
+    if (turn === state.loadId) showError(`${number}쪽을 그리지 못했습니다.`);
+  } finally {
+    if (turn === state.loadId) hideProgress();
   }
 }
 
 // --- OCR Execution ---
-runFullOcrBtn.addEventListener('click', async () => {
-  if (!state.currentCanvas) return;
-  const lang = ocrLangSelect.value as SupportedLang;
+const STEPS: Record<string, string> = {
+  'loading tesseract core': '인식 엔진 불러오는 중',
+  'initializing tesseract': '인식 엔진 준비 중',
+  'loading language traineddata': '언어 데이터 불러오는 중',
+  'initializing api': '인식 엔진 준비 중',
+  'recognizing text': '글자 읽는 중',
+};
+const showStep = (p: OcrProgress) => showProgress(`${STEPS[p.status] ?? '준비 중'} ${Math.round(p.progress * 100)}%`);
 
-  // 1. PDF 텍스트 레이어 체크 (스마트 다이렉트 추출)
-  if (state.isPdf && state.pdfDoc) {
-    try {
-      showProgress('PDF 디지털 텍스트 레이어 확인 중...');
-      const page = await state.pdfDoc.getPage(state.currentPage);
-      const direct = await extractDirectPageText(page);
-
-      if (direct.hasText) {
-        fullTextOutput.value = direct.text;
-        hideProgress();
-        showError('✓ PDF 디지털 텍스트 레이어에서 즉시 추출되었습니다.');
-        return;
-      }
-    } catch {
-      // 폴백하여 OCR 진행
-    }
-  }
-
-  // 2. OCR 인식 수행
-  showProgress('OCR 언어 모델 로딩 및 텍스트 추출 중...');
+/** 한 번에 하나만 읽는다. 읽는 사이에 다른 쪽을 열었으면 stale()이 참이 되고, 그 결과는 쓰지 않는다. */
+async function read(task: (page: HTMLCanvasElement, stale: () => boolean) => Promise<void>) {
+  if (!state.currentCanvas || state.reading) return;
+  const { pageId } = state;
+  state.reading = true;
+  runFullOcrBtn.disabled = true;
+  runTemplateOcrBtn.disabled = true;
   try {
-    const result = await ocrClient.recognize(state.currentCanvas, {
-      lang,
-      onProgress: (p) => {
-        showProgress(`${p.status} (${Math.round(p.progress * 100)}%)`);
-      },
-    });
-
-    fullTextOutput.value = result.text;
-    if (!result.text) {
-      showError('인식된 텍스트가 없습니다. 이미지 필터에서 흑백/대비를 조절해 보세요.');
-    }
-  } catch (e: any) {
-    showError(`OCR 처리 오류: ${e.message}`);
+    await task(state.currentCanvas, () => pageId !== state.pageId);
+  } catch {
+    if (pageId === state.pageId) showError('글자를 읽지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 인식 엔진은 처음 한 번 내려받습니다.');
   } finally {
+    state.reading = false;
+    runFullOcrBtn.disabled = false;
+    runTemplateOcrBtn.disabled = false;
     hideProgress();
   }
-});
+}
 
-runTemplateOcrBtn.addEventListener('click', async () => {
-  if (!state.currentCanvas || state.rois.length === 0) {
-    showError('추출할 양식 필드(ROI)가 없습니다. 캔버스에서 필드를 먼저 지정하세요.');
+runFullOcrBtn.addEventListener('click', () =>
+  read(async (canvas, stale) => {
+    // 글자가 들어 있는 PDF는 읽을 필요 없이 그대로 꺼낸다.
+    if (state.pdfDoc) {
+      showProgress('PDF에 글자가 들어 있는지 보는 중…');
+      const direct = await extractDirectPageText(await state.pdfDoc.getPage(state.currentPage));
+      if (stale()) return;
+      if (direct.hasText) {
+        fullTextOutput.value = direct.text;
+        notify('PDF에 들어 있는 글자를 그대로 가져왔습니다.');
+        return;
+      }
+    }
+
+    showProgress('인식 엔진 준비 중…');
+    const result = await ocrClient.recognize(canvas, { lang: ocrLangSelect.value as SupportedLang, onProgress: showStep });
+    if (stale()) return;
+    fullTextOutput.value = result.text;
+    if (!result.text) showError('읽은 글자가 없습니다. 이미지 필터에서 흑백이나 대비를 조절해 보세요.');
+  }),
+);
+
+runTemplateOcrBtn.addEventListener('click', () => {
+  if (state.rois.length === 0) {
+    showError("뽑을 칸이 없습니다. '양식 박스'를 누르고 문서 위에서 끌어 칸을 먼저 지정하세요.");
     return;
   }
-
-  const lang = ocrLangSelect.value as SupportedLang;
-
-  for (let i = 0; i < state.rois.length; i++) {
-    const roi = state.rois[i];
-    showProgress(`[${i + 1}/${state.rois.length}] '${roi.name}' 필드 추출 중...`);
-
-    const subCanvas = cropRoiFromCanvas(state.currentCanvas, roi.rect);
-    const whitelist = getWhitelistForRule(roi.rule);
-
-    try {
-      const res = await ocrClient.recognize(subCanvas, {
-        lang,
-        whitelist,
+  void read(async (canvas, stale) => {
+    const fields = [...state.rois];
+    for (const [i, roi] of fields.entries()) {
+      showProgress(`칸 ${i + 1}/${fields.length} 읽는 중: ${roi.name}`);
+      const result = await ocrClient.recognize(cropRoiFromCanvas(canvas, roi.rect), {
+        lang: ocrLangSelect.value as SupportedLang,
+        whitelist: getWhitelistForRule(roi.rule),
       });
-
-      roi.extractedValue = res.text.replace(/\n+/g, ' ');
-      roi.confidence = res.confidence;
-    } catch {
-      roi.extractedValue = '';
-      roi.confidence = 0;
+      if (stale()) return;
+      roi.extractedValue = result.text.replace(/\s*\n+\s*/g, ' ');
+      roi.confidence = result.confidence;
+      renderRoiTable();
     }
-    renderRoiTable();
-  }
-
-  hideProgress();
-  showError('✓ 양식 필드 추출이 완료되었습니다.');
+    notify(`칸 ${fields.length}개에서 값을 읽었습니다.`);
+  });
 });
 
 // --- Filter Controls ---
+function resetFilterControls() {
+  state.filters = { ...NO_FILTERS };
+  filterGrayscale.checked = false;
+  filterContrast.value = '1.0';
+  contrastVal.textContent = '1.0';
+  filterBinarize.checked = false;
+  thresholdRow.hidden = true;
+  filterThreshold.value = String(NO_FILTERS.threshold);
+  thresholdVal.textContent = String(NO_FILTERS.threshold);
+}
+
 filterGrayscale.addEventListener('change', () => {
   state.filters.grayscale = filterGrayscale.checked;
 });
@@ -728,7 +683,7 @@ btnOtsu.addEventListener('click', () => {
 
 btnApplyFilters.addEventListener('click', () => {
   if (!state.baseCanvas) return;
-  showProgress('필터 적용 중...');
+  showProgress('필터 적용 중…');
 
   setTimeout(() => {
     try {
@@ -745,8 +700,8 @@ btnApplyFilters.addEventListener('click', () => {
 
       state.currentCanvas = canvas;
       renderDocToCanvas();
-    } catch (e: any) {
-      showError(`필터 적용 오류: ${e.message}`);
+    } catch {
+      showError('필터를 적용하지 못했습니다.');
     } finally {
       hideProgress();
     }
@@ -754,97 +709,60 @@ btnApplyFilters.addEventListener('click', () => {
 });
 
 btnResetFilters.addEventListener('click', () => {
-  filterGrayscale.checked = false;
-  state.filters.grayscale = false;
-
-  filterContrast.value = '1.0';
-  contrastVal.textContent = '1.0';
-  state.filters.contrast = 1.0;
-
-  filterBinarize.checked = false;
-  thresholdRow.hidden = true;
-  state.filters.binarize = false;
-
+  resetFilterControls();
   state.currentCanvas = state.baseCanvas;
   renderDocToCanvas();
 });
 
 // --- Exports & Copy ---
-copyTextBtn.addEventListener('click', () => {
+copyTextBtn.addEventListener('click', async () => {
   if (!fullTextOutput.value) return;
-  navigator.clipboard.writeText(fullTextOutput.value);
-  showError('✓ 클립보드에 복사되었습니다.');
+  try {
+    await navigator.clipboard.writeText(fullTextOutput.value);
+    notify('클립보드에 복사했습니다.');
+  } catch {
+    fullTextOutput.select();
+    showError('브라우저가 복사를 막았습니다. 선택된 글자를 직접 복사해 주세요.');
+  }
 });
 
 downloadTxtBtn.addEventListener('click', () => {
-  if (!fullTextOutput.value) return;
-  const blob = new Blob([fullTextOutput.value], { type: 'text/plain;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${state.fileName || 'extracted'}_ocr.txt`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  if (fullTextOutput.value) saveFile(`${state.fileName}_ocr.txt`, fullTextOutput.value, 'text/plain');
 });
 
 exportCsvBtn.addEventListener('click', () => {
-  if (state.rois.length === 0) return;
-  const csv = exportResultsToCsv(state.rois);
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${state.fileName || 'template'}_fields.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  // 엑셀은 앞에 BOM이 있어야 한글을 바르게 연다.
+  if (state.rois.length > 0) saveFile(`${state.fileName}_fields.csv`, `\uFEFF${exportResultsToCsv(state.rois)}`, 'text/csv');
 });
 
 exportJsonBtn.addEventListener('click', () => {
-  if (state.rois.length === 0) return;
-  const json = exportResultsToJson(state.rois);
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${state.fileName || 'template'}_fields.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  if (state.rois.length > 0) saveFile(`${state.fileName}_fields.json`, exportResultsToJson(state.rois), 'application/json');
 });
 
 btnSaveTemplate.addEventListener('click', () => {
   if (state.rois.length === 0) {
-    showError('저장할 템플릿 필드가 없습니다.');
+    showError('저장할 칸이 없습니다.');
     return;
   }
-  const template: DocumentTemplate = {
-    name: `${state.fileName || '문서'} 템플릿`,
-    version: '1.0',
-    fields: state.rois,
-  };
-  const json = serializeTemplate(template);
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `lector_template.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  // 템플릿은 다른 문서에도 쓰므로 칸의 자리와 규칙만 담고, 이 문서에서 읽은 값은 넣지 않는다.
+  const fields = state.rois.map(({ id, name, rect, rule }) => ({ id, name, rect, rule }));
+  saveFile('lector_template.json', serializeTemplate({ name: `${state.fileName} 템플릿`, version: '1.0', fields }), 'application/json');
 });
 
-btnLoadTemplate.addEventListener('click', () => {
-  templateFileInput.click();
-});
+btnLoadTemplate.addEventListener('click', () => templateFileInput.click());
 
 templateFileInput.addEventListener('change', async () => {
   const file = templateFileInput.files?.[0];
+  templateFileInput.value = '';
   if (!file) return;
   try {
-    const text = await file.text();
-    const tpl = parseTemplate(text);
-    state.rois = tpl.fields;
+    const template = parseTemplate(await file.text());
+    state.rois = template.fields;
     renderRoiTable();
     renderOverlay();
-    showError(`✓ 템플릿 '${tpl.name}' (${tpl.fields.length}개 필드)을 불러왔습니다.`);
-  } catch (e: any) {
-    showError(`템플릿 로드 오류: ${e.message}`);
-  } finally {
-    templateFileInput.value = '';
+    notify(`'${template.name}'에서 칸 ${template.fields.length}개를 불러왔습니다.`);
+  } catch {
+    showError(`${file.name}: Lector에서 저장한 템플릿이 아닙니다.`);
   }
 });
 
@@ -854,30 +772,11 @@ toolWarpBtn.addEventListener('click', () => setToolMode('warp'));
 toolRoiBtn.addEventListener('click', () => setToolMode('roi'));
 
 zoomFitBtn.addEventListener('click', fitToContainer);
-zoomInBtn.addEventListener('click', () => {
-  state.zoom = Math.min(3.0, state.zoom + 0.15);
-  applyZoom();
-  renderOverlay();
-});
-zoomOutBtn.addEventListener('click', () => {
-  state.zoom = Math.max(0.15, state.zoom - 0.15);
-  applyZoom();
-  renderOverlay();
-});
+zoomInBtn.addEventListener('click', () => setZoom(Math.min(3, state.zoom + 0.15)));
+zoomOutBtn.addEventListener('click', () => setZoom(Math.max(0.1, state.zoom - 0.15)));
 
-pagePrevBtn.addEventListener('click', async () => {
-  if (state.currentPage > 1) {
-    state.currentPage--;
-    await renderPdfCurrentPage();
-  }
-});
-
-pageNextBtn.addEventListener('click', async () => {
-  if (state.currentPage < state.totalPages) {
-    state.currentPage++;
-    await renderPdfCurrentPage();
-  }
-});
+pagePrevBtn.addEventListener('click', () => goToPage(state.currentPage - 1));
+pageNextBtn.addEventListener('click', () => goToPage(state.currentPage + 1));
 
 tabBtnText.addEventListener('click', () => switchTab('text'));
 tabBtnTemplate.addEventListener('click', () => switchTab('template'));
@@ -887,91 +786,53 @@ chooseFileBtn.addEventListener('click', () => fileInput.click());
 openOtherBtn.addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
-  if (file) loadFile(file);
+  // 비워 두어야 같은 파일을 다시 골라도 열린다.
+  fileInput.value = '';
+  if (file) void loadFile(file);
 });
 
 closeFileBtn.addEventListener('click', () => {
+  void state.pdfDoc?.destroy();
+  state.loadId += 1;
+  state.pageId += 1;
   state.fileName = '';
-  state.isPdf = false;
   state.pdfDoc = null;
   state.baseCanvas = null;
   state.currentCanvas = null;
   state.rois = [];
   state.warpCorners = null;
+  fullTextOutput.value = '';
+  docCanvas.width = 0;
+  docCanvas.height = 0;
+  setToolMode('view');
+  renderRoiTable();
+  hideProgress();
   fileBar.hidden = true;
   workspaceEl.hidden = true;
   welcomeEl.hidden = false;
-  fullTextOutput.value = '';
-  roiTableBody.innerHTML = '<tr class="empty-row"><td colspan="4">지정된 필드가 없습니다.</td></tr>';
 });
 
-// --- Sample Document Handler ---
 trySampleBtn.addEventListener('click', () => {
-  showProgress('샘플 거래명세표 생성 중...');
-  setTimeout(() => {
-    state.fileName = 'sample_invoice.png';
-    state.isPdf = false;
-    state.pdfDoc = null;
-    state.totalPages = 1;
-    state.currentPage = 1;
-    state.rois = [
-      {
-        id: 'roi_sample_num',
-        name: '문서번호',
-        rect: { x: 0.14, y: 0.11, width: 0.22, height: 0.025 },
-        rule: 'alphanumeric',
-      },
-      {
-        id: 'roi_sample_date',
-        name: '발행일자',
-        rect: { x: 0.14, y: 0.13, width: 0.18, height: 0.025 },
-        rule: 'digits',
-      },
-      {
-        id: 'roi_sample_biz',
-        name: '등록번호',
-        rect: { x: 0.23, y: 0.175, width: 0.25, height: 0.03 },
-        rule: 'digits',
-      },
-      {
-        id: 'roi_sample_total',
-        name: '합계금액',
-        rect: { x: 0.72, y: 0.40, width: 0.22, height: 0.03 },
-        rule: 'all',
-      },
-    ];
-
-    const sampleCanvas = createSampleDocumentCanvas();
-    state.baseCanvas = sampleCanvas;
-    state.currentCanvas = sampleCanvas;
-
-    renderDocToCanvas();
-    renderRoiTable();
-    fitToContainer();
-    updateFileBar();
-    hideProgress();
-  }, 100);
+  state.loadId += 1;
+  openDocument('sample_invoice.png', createSampleDocumentCanvas(), null, createSampleFields());
 });
 
 // --- Drag & Drop ---
-dropZoneEl.addEventListener('dragover', (e) => {
+// 화면 어디에 놓아도 연다. 막지 않으면 브라우저가 이 화면을 떠나 그 파일을 연다.
+window.addEventListener('dragover', (e) => {
   e.preventDefault();
   dropZoneEl.classList.add('over');
 });
-dropZoneEl.addEventListener('dragleave', () => {
-  dropZoneEl.classList.remove('over');
+window.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) dropZoneEl.classList.remove('over');
 });
-dropZoneEl.addEventListener('drop', (e) => {
+window.addEventListener('drop', (e) => {
   e.preventDefault();
   dropZoneEl.classList.remove('over');
   const file = e.dataTransfer?.files[0];
-  if (file) loadFile(file);
+  if (file) void loadFile(file);
 });
 
-// 화면 크기 조정 시 캔버스 반응형 맞춤
 window.addEventListener('resize', () => {
-  if (state.currentCanvas) {
-    applyZoom();
-    renderOverlay();
-  }
+  if (state.currentCanvas && state.fitted) fitToContainer();
 });
