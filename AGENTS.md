@@ -141,6 +141,7 @@ python3 -m http.server 4400 --directory dist
 - `src/lib/paths.ts` — `Locale`, `localePath(locale, path)`, `altLocale(locale)`.
 - `src/components/Head.astro` — 모든 페이지의 `<head>`. canonical, hreflang, Open Graph를 여기서만 만듭니다. `noindex`를 주면 canonical·alternate·`og:url`을 빼고 robots 메타를 넣습니다.
 - `src/lib/drawings.ts` — 첫 화면의 노선과 경력 그림. 빌드할 때 SVG로 그리며, 씨앗이 고정돼 있어 결과가 늘 같습니다. 그림 설명에 적은 수량(점 하나 = 1건 등)은 `tests/unit/drawings.test.ts`가 셉니다.
+- `src/lib/scenes.ts`, `src/scripts/career-motion.ts` — 첫 화면의 스크롤 움직임. `drawings.ts`의 자리를 그대로 써서 캔버스에 그리므로, 다 움직인 장면은 빌드 때 그린 그림과 같아야 합니다(`tests/e2e/motion.spec.ts`가 비교). 움직임 줄이기 설정, 인쇄, 스크립트가 없는 환경에서는 빌드 때 그린 화면이 그대로 나옵니다.
 - `src/layouts/` — `SiteLayout`(밝은·어두운 테마, `global.css`. 첫 화면만 `story.css`를 더 씀), `ResumeLayout`(인쇄용 라이트, `resume.css`, 항상 `noindex`).
 - `src/views/` — 페이지 본체. `src/pages/`의 파일은 `locale`만 넘기는 얇은 껍데기입니다. 새 페이지는 한국어와 `/en/` 양쪽에 만듭니다.
 - 모든 내부 링크는 `/`로 끝납니다(`trailingSlash: 'always'`). 로케일 경로는 `localePath`로 만듭니다.

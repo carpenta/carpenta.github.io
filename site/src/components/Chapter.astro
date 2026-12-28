@@ -12,11 +12,11 @@ interface Props {
   chapter: Chapter;
   job: Experience;
   /** 한 회사의 여러 장 가운데 하나라 노선에 따로 선다. */
-  branch: boolean;
-  last: boolean;
+  branch?: boolean;
+  last?: boolean;
 }
 
-const { locale, chapter, job, branch, last } = Astro.props;
+const { locale, chapter, job, branch = false, last = false } = Astro.props;
 const title = chapter.title[locale];
 const detail = highlights.find((h) => h.id === chapter.highlight);
 if (chapter.highlight && !detail) throw new Error(`story.ts: no highlight "${chapter.highlight}"`);
@@ -27,32 +27,39 @@ const amounts = result.split(' → ').map((part) => part.match(/^([\d.]+)(.*)$/)
 ---
 <article class:list={['chapter', { branch }]} id={branch ? chapter.id : undefined}>
   {branch && <Rope name={chapter.id} class={last ? 'last' : undefined} />}
-  <div class="chapter-head">
-    {branch && chapter.period && <p class="when">{chapter.period[locale]}</p>}
-    <h3>{title.split('|').map((part) => <Fragment>{part.startsWith(' ') && ' '}<span>{part.trim()}</span></Fragment>)}</h3>
-    <p class="stack">{(chapter.stack ?? job.stack).join(', ')}</p>
-  </div>
-  <figure class="chapter-figure">
-    <div class={`pic pic-${chapter.id}`}>
-      <svg viewBox="0 0 720 450" role="img" aria-label={chapter.drawing.alt[locale]}>
-        <g id={`drawing-${chapter.id}`} fill="none" set:html={drawing(chapter.id, chapter.drawing.labels.map((label) => label[locale]))} />
-      </svg>
+  <div class="scene">
+    <div class="stage" data-year={branch ? chapter.period?.ko.slice(0, 4) : undefined}>
+      <slot />
+      <div class="panel">
+        <div class="chapter-head">
+          {branch && chapter.period && <p class="when">{chapter.period[locale]}</p>}
+          <h3>{title.split('|').map((part) => <Fragment>{part.startsWith(' ') && ' '}<span>{part.trim()}</span></Fragment>)}</h3>
+          <p class="stack">{(chapter.stack ?? job.stack).join(', ')}</p>
+        </div>
+        <figure class="chapter-figure">
+          <div class={`pic pic-${chapter.id}`} data-picture={chapter.id}>
+            <svg viewBox="0 0 720 450" role="img" aria-label={chapter.drawing.alt[locale]}>
+              <g id={`drawing-${chapter.id}`} fill="none" set:html={drawing(chapter.id, chapter.drawing.labels.map((label) => label[locale]))} />
+            </svg>
+          </div>
+          <figcaption>
+            {chapter.drawing.caption[locale]}
+            {chapter.id === 'ai' && <button type="button" class="pill watch-wait">{ui.watchWait[locale]}</button>}
+          </figcaption>
+        </figure>
+        <div class="chapter-body">
+          <p class="result">
+            <strong>
+              {amounts.every((amount) => amount !== null)
+                ? amounts.map((amount, i) => <Fragment>{i > 0 && <Fragment><span class="to" aria-hidden="true">→</span><span class="sr-only">{ui.resultTo[locale]}</span></Fragment>}{amount[1]}<small>{amount[2]}</small></Fragment>)
+                : <span class="words">{result}</span>}
+            </strong>
+            <span>{chapter.resultLabel[locale]}</span>
+          </p>
+          <p class="summary">{chapter.summary[locale]}</p>
+        </div>
+      </div>
     </div>
-    <figcaption>
-      {chapter.drawing.caption[locale]}
-      {chapter.id === 'ai' && <button type="button" class="pill watch-wait">{ui.watchWait[locale]}</button>}
-    </figcaption>
-  </figure>
-  <div class="chapter-body">
-    <p class="result">
-      <strong>
-        {amounts.every((amount) => amount !== null)
-          ? amounts.map((amount, i) => <Fragment>{i > 0 && <Fragment><span class="to" aria-hidden="true">→</span><span class="sr-only">{ui.resultTo[locale]}</span></Fragment>}{amount[1]}<small>{amount[2]}</small></Fragment>)
-          : <span class="words">{result}</span>}
-      </strong>
-      <span>{chapter.resultLabel[locale]}</span>
-    </p>
-    <p class="summary">{chapter.summary[locale]}</p>
   </div>
   <details>
     <summary>{ui.showDetails[locale]}<span class="sr-only">: {title.replace('|', '')}</span></summary>
