@@ -56,6 +56,20 @@
     }
   },
   {
+    "slug": "park-golf-note",
+    "kind": "built",
+    "title": { "ko": "파크골프 노트 — 여럿이 쓰는 파크골프 스코어 노트", "en": "Park Golf Note — park golf scorecard for a group" },
+    "description": {
+      "ko": "휴대폰 하나로 최대 4명의 홀별 타수와 벌타를 큰 버튼으로 적고, 코스별 합계·순위·홀인원을 바로 봅니다.",
+      "en": "Record strokes and two-stroke penalties for up to four players on one phone with large buttons, with course totals, the ranking and hole-in-ones."
+    },
+    "tags": ["Park golf", "Scorecard"],
+    "imageAlt": {
+      "ko": "파크골프 노트의 A코스 6번 홀. 세 사람의 타수 3, 1, 5가 크게 적혀 있고, 1타를 친 사람은 노란 칸에 홀인원으로 표시됩니다.",
+      "en": "Hole 6 of course A in Park Golf Note: three players with 3, 1 and 5 strokes in large figures, the single stroke marked as a hole-in-one on yellow."
+    }
+  },
+  {
     "slug": "range-note",
     "kind": "built",
     "title": { "ko": "Range Note — 연습장 노트", "en": "Range Note — driving range log" },

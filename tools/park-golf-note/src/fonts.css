@@ -1,0 +1,21 @@
+/* The app's own font, as in Fairway Note: Pretendard 1.3.9, so every phone draws names and scores with the same widths.
+   The system fonts did not: Android and Linux draw Hangul and digits wider, which pushed totals out of their boxes.
+   The official KS X 1001 subset files, unmodified. Copyright 2021 Kil Hyung-jin, with Reserved Font Name Pretendard,
+   under the SIL Open Font License 1.1 (fonts/LICENSE.txt, also shipped beside the built fonts).
+   Two faces: 400 for text and 800 for everything bold (700 draws in 800). No local() source: an installed Pretendard of
+   another version could measure differently. swap shows the system font until a face has loaded, which after the first
+   visit comes from the offline cache. */
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/Pretendard-Regular.subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Pretendard';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./fonts/Pretendard-ExtraBold.subset.woff2') format('woff2');
+}

@@ -1,0 +1,461 @@
+:root {
+  --bg: #eef3ee;
+  --surface: #ffffff;
+  --ink: #0f1a13;
+  /* Dark enough for labels in direct sunlight: about 10:1 on white and 9:1 on --bg. */
+  --muted: #34433a;
+  --line: #c4d2c7;
+  --green: #14502f;
+  --green-soft: #e1eee4;
+  --amber: #6b4100;
+  --amber-soft: #fff3d6;
+  --gold: #ffe08a;
+  --danger: #9c1c14;
+  --eagle: #5b2a86;
+  --birdie: #0b4a8f;
+  --par: #1d5e22;
+  --bogey: #6b5212;
+  --double: #8a3d0f;
+  --triple: #8e1c16;
+  /* Hole sign colours of the official course standard: A red, B blue, C yellow, D white. */
+  --course-a: #8f1d17;
+  --course-b: #0d47a1;
+  --course-c: #f5c400;
+  --course-d: #ffffff;
+  --radius: 14px;
+  /* The bundled Pretendard (fonts.css); the system fonts stand in until it has loaded and for rare syllables. */
+  --sans: 'Pretendard', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+/* --bar: height of the fixed hole bar at the bottom, including the home-indicator inset. */
+html {
+  --bar: calc(76px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust: 100%;
+  /* The sticky summary covers the top of the screen; scrolled-to and focused things stay below it.
+     --summary-h is the summary's measured height, set from layout.ts. */
+  scroll-padding-top: calc(var(--summary-h, 64px) + 4px);
+  scroll-padding-bottom: var(--bar);
+  touch-action: manipulation;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 18px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  /* The font's own widths everywhere; Linux otherwise hints them by up to a pixel. */
+  text-rendering: geometricPrecision;
+}
+html:lang(ko) body { word-break: keep-all; }
+button, input { font: inherit; color: inherit; text-rendering: inherit; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; cursor: pointer; }
+a { -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: var(--green);
+  color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.app-name { font-size: 22px; line-height: 1.2; }
+.venue-name { font-size: 16px; line-height: 1.3; }
+/* The way back to the site stays visible but small and low in the header, out of the way of a thumb. */
+.home-link { margin-left: auto; align-self: flex-end; padding-left: 16px; color: #fff; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px max(12px, env(safe-area-inset-right)) calc(var(--bar) + 16px) max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 12px;
+}
+
+.card, .hole-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+}
+.card h2 { font-size: 20px; margin-bottom: 10px; }
+.card h3 { font-size: 18px; margin: 18px 0 8px; }
+.muted { color: var(--muted); }
+.hint { font-size: 15px; color: var(--muted); line-height: 1.45; }
+
+.btn {
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  font-weight: 700;
+}
+.btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+.btn.danger { color: var(--danger); border-color: currentColor; }
+.btn.quiet { min-height: 48px; padding: 6px 14px; font-size: 16px; }
+.btn:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* ---------- summary ---------- */
+
+.summary {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px;
+  margin: 0 -4px;
+  background: var(--bg);
+}
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 4px;
+  text-align: center;
+  min-width: 0;
+}
+/* The name keeps a line of its own, so the summary's height does not change as the totals grow. */
+.stat .label { flex: 1 0 100%; min-width: 0; font-size: 15px; line-height: 1.25; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat b { font-size: 24px; line-height: 1.2; }
+.stat.holes b { font-size: 18px; }
+.stat .topar { font-weight: 700; font-size: 16px; line-height: 1; }
+.topar.under { color: var(--birdie); }
+.topar.even { color: var(--par); }
+.topar.over { color: var(--triple); }
+
+/* ---------- setup ---------- */
+
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.setup-head h2 { margin-bottom: 0; }
+.setup-line { margin-top: 8px; font-size: 16px; color: var(--muted); }
+.setup-body { display: grid; gap: 14px; margin-top: 12px; }
+.choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.choice legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.seg .btn { padding: 6px 4px; }
+.seg .btn[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: #fff; }
+.fields { display: grid; gap: 10px; }
+.field { display: grid; gap: 4px; font-weight: 700; }
+.field span { font-size: 16px; }
+input[type='text'] {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 18px;
+  font-weight: 400;
+}
+input::placeholder { color: #5b6a60; }
+.courses { display: grid; gap: 12px; }
+.course-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.course-place { font-weight: 700; font-size: 16px; }
+.letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.letters .letter { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; font-size: 20px; }
+
+/* ---------- course colours ---------- */
+
+.course-chip, .tab-course {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 .25em;
+  margin-right: 6px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+}
+.course-a { background: var(--course-a); color: #fff; }
+.course-b { background: var(--course-b); color: #fff; }
+.course-c { background: var(--course-c); color: #111; }
+.course-d { background: var(--course-d); color: #111; }
+/* Letter buttons always wear their sign colour; the chosen one gets a dark ring and a check. */
+.letters .letter.course-a { background: var(--course-a); border-color: var(--course-a); color: #fff; }
+.letters .letter.course-b { background: var(--course-b); border-color: var(--course-b); color: #fff; }
+.letters .letter.course-c { background: var(--course-c); border-color: #8a6d00; color: #111; }
+.letters .letter.course-d { background: var(--course-d); border-color: var(--ink); color: #111; }
+.letters .letter[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--ink); }
+.letters .letter[aria-pressed='true']::after { content: ' ✓'; }
+
+/* ---------- hole tabs ---------- */
+
+.hole-nav { display: grid; gap: 6px; }
+#hole-tabs { display: grid; gap: 6px; }
+.tab-row { display: grid; grid-template-columns: 2.6em 1fr; align-items: center; gap: 4px; }
+.tab-row .tab-course { margin: 0; width: 100%; height: 44px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-width: 1px; }
+.tab-row .tab-course:not([class*='course-']) { background: var(--surface); border-color: var(--line); }
+.tab-row ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+.tab-row button {
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  line-height: 1.05;
+}
+.tab-no { font-size: 15px; font-weight: 700; }
+.tab-mark { font-size: 15px; min-height: 1em; color: var(--green); }
+.tab-row button.complete { background: var(--green-soft); }
+.tab-row button.partial { border-style: dashed; border-color: var(--muted); }
+.tab-row button[aria-current='true'] { border: 3px solid var(--green); }
+
+/* ---------- hole card ---------- */
+
+.hole-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hole-head h2 { font-size: 22px; display: flex; align-items: center; }
+.par-pick { display: inline-flex; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; }
+.par-pick button { border: 0; background: transparent; padding: 8px 14px; min-height: 52px; font-size: 17px; font-weight: 700; }
+.par-pick button + button { border-left: 2px solid var(--line); }
+.par-pick button[aria-checked='true'] { background: var(--green); color: #fff; }
+
+.players { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.player { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.player-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'name score' 'detail score';
+  align-items: center;
+  column-gap: 8px;
+  min-height: 60px;
+  padding: 4px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+}
+.player-name { grid-area: name; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.player-detail { grid-area: detail; font-size: 15px; color: var(--muted); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-detail:empty::before { content: '\00a0'; }
+.player-score { grid-area: score; font-size: 30px; font-weight: 800; min-width: 1.4em; text-align: right; color: var(--muted); }
+.player.done .player-score { color: var(--ink); }
+.player.selected .player-pick { border: 3px solid var(--green); background: var(--green-soft); box-shadow: inset 6px 0 0 var(--green); }
+.player.ace .player-pick { background: var(--gold); }
+.player.ace .player-detail { color: var(--ink); font-weight: 700; }
+.penalty {
+  min-height: 60px;
+  border-radius: 12px;
+  border: 2px solid var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.penalty:disabled { opacity: .45; cursor: default; }
+
+.pad-label { margin: 12px 0 6px; font-size: 16px; font-weight: 700; color: var(--muted); }
+.keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.25fr); grid-auto-rows: 60px; gap: 8px; }
+.key {
+  padding: 0;
+  border: 2px solid var(--green);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 26px;
+  font-weight: 800;
+}
+.key.clear { grid-column: 6; grid-row: 1 / span 2; font-size: 17px; color: var(--danger); border-color: var(--danger); }
+.key:active:not(:disabled) { transform: scale(.96); }
+.key:disabled { opacity: .4; color: #6c7a70; border-color: var(--line); cursor: default; }
+.tee-order { margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: var(--green-soft); font-size: 16px; font-weight: 700; }
+
+/* Fixed at the bottom so the next hole is always under the thumb, without scrolling. */
+.hole-move {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+  padding: 10px max(12px, env(safe-area-inset-right), calc((100% - 616px) / 2)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left), calc((100% - 616px) / 2));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.hole-move .btn { min-height: 56px; font-size: 18px; }
+
+/* ---------- scorecard ---------- */
+
+.scorecard { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; margin-bottom: 16px; }
+.scorecard caption { text-align: left; font-weight: 700; font-size: 16px; padding-bottom: 6px; }
+.scorecard caption .course-chip { width: auto; height: 1.6em; font-size: 15px; }
+.par-note { display: block; margin-top: 4px; font-weight: 400; font-size: 15px; color: var(--muted); line-height: 1.4; }
+.scorecard th, .scorecard td { border: 1px solid var(--line); text-align: center; padding: 3px 0; height: 36px; }
+/* A fixed table takes its column widths from the first row: this one is the names' column, wide enough for three
+   syllables. A longer name goes on to the next line instead of being cut. */
+.scorecard thead th:first-child { width: 3.5em; }
+.scorecard th[scope='row'] { font-weight: 700; background: var(--bg); word-break: break-all; line-height: 1.15; padding: 0 2px; }
+.scorecard thead th { background: var(--green-soft); }
+.scorecard .sum { width: 2.6em; font-weight: 800; background: var(--bg); }
+.scorecard .par-row td { color: var(--muted); }
+.link { border: 0; background: none; padding: 0; width: 100%; min-height: 32px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.mark { display: inline-block; min-width: 1.6em; line-height: 1.5; font-weight: 700; }
+.score-hio { background: var(--gold); color: var(--ink); border-radius: 50%; outline: 2px solid var(--amber); }
+.score-eagle { color: var(--eagle); }
+.score-birdie { color: var(--birdie); }
+.score-par { color: var(--par); }
+.score-bogey { color: var(--bogey); }
+.score-double { color: var(--double); }
+.score-triple { color: var(--triple); }
+.mark.score-eagle, .mark.score-birdie { border: 1.5px solid currentColor; border-radius: 50%; }
+.mark.score-double, .mark.score-triple { border: 1.5px solid currentColor; }
+
+/* ---------- results ---------- */
+
+.ranking { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 18px; }
+.ranking li { padding: 8px 12px; border-radius: 10px; background: var(--bg); }
+.ranking li.first { background: var(--green-soft); font-weight: 800; }
+.card h3 .muted { font-size: 15px; font-weight: 400; }
+.analysis { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
+.analysis th, .analysis td { border-bottom: 1px solid var(--line); padding: 6px 2px; text-align: center; line-height: 1.25; }
+.analysis th[scope='row'] { text-align: left; font-weight: 700; color: var(--muted); }
+.analysis thead th { font-weight: 800; word-break: break-all; }
+.insights { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 16px; }
+
+/* ---------- send, stale, footer ---------- */
+
+.send-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.send-actions .btn { display: grid; place-items: center; text-align: center; text-decoration: none; color: inherit; }
+.send-actions .btn.primary { color: #fff; }
+#send-note { font-size: 16px; }
+#send-status { font-size: 16px; margin-top: 8px; }
+#send-status:empty { display: none; }
+.footer-actions { display: grid; gap: 10px; }
+#save-state { font-size: 16px; }
+
+.stale {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: #fff4d6;
+  border: 1px solid #d9bd72;
+}
+.stale-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A new version is waiting: a small prompt above the hole bar that never blocks the page. */
+.update-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bar) + 10px);
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100vw - 24px);
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .2);
+}
+.update-prompt:disabled { opacity: .7; cursor: default; }
+
+/* Four players on a phone: without the count of holes, which the hole tabs also show, a three-digit total and a
+   two-digit difference from par stay on one line. */
+@media (max-width: 480px) {
+  .summary:has(.stat:nth-child(5)) .stat { padding-left: 2px; padding-right: 2px; column-gap: 3px; }
+  .summary:has(.stat:nth-child(5)) .stat.holes { display: none; }
+  .summary:has(.stat:nth-child(5)) .stat b { font-size: 20px; }
+  .summary:has(.stat:nth-child(5)) .stat .topar { font-size: 15px; }
+}
+
+/* Short screens (iPhone SE with the browser bars, 375×553): a lower summary and 48px buttons, so the
+   title, par, four player rows and the keypad fit between the summary and the hole bar after moving holes. */
+@media (max-height: 700px) {
+  .top { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; }
+  .app-name { font-size: 19px; }
+  .summary { padding: 4px; gap: 4px; }
+  /* Progress is on the hole tabs. */
+  .stat.holes { display: none; }
+  .stat { padding: 3px 2px; }
+  .stat b, .summary:has(.stat:nth-child(5)) .stat b { font-size: 18px; line-height: 1.25; }
+  .stat .topar { font-size: 15px; }
+  .hole-card { padding-top: 10px; padding-bottom: 10px; }
+  .hole-head h2 { font-size: 20px; }
+  .par-pick button { min-height: 48px; padding: 6px 12px; }
+  .players { margin-top: 6px; gap: 6px; }
+  .player-pick, .penalty { min-height: 48px; }
+  .player-pick { padding-top: 2px; padding-bottom: 2px; }
+  .player-name { font-size: 17px; line-height: 1.2; }
+  .player-detail { line-height: 1.2; }
+  .player-score { font-size: 26px; }
+  .pad-label { margin: 6px 0 4px; line-height: 1.3; }
+  .keypad { grid-auto-rows: 48px; gap: 6px; }
+  .tee-order { margin-top: 8px; padding: 6px 10px; }
+  .hole-move { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .hole-move .btn { min-height: 48px; }
+  html { --bar: calc(66px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  main { padding-top: 8px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .card { padding-left: 10px; padding-right: 10px; }
+  .hole-card { padding-left: 8px; padding-right: 8px; }
+  /* Keeps the par choice beside the hole's title on a 360px screen. */
+  .par-pick button { padding-left: 11px; padding-right: 11px; }
+  .player { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
+  .player-pick { padding-left: 8px; padding-right: 8px; }
+  /* Six equal columns keep every key at least 44px wide on a 320px screen. */
+  .keypad { gap: 4px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* The clear key is two rows tall but as narrow as a number, so its three syllables run downwards. */
+  .key.clear { padding: 0 calc(50% - .8em); word-break: break-all; line-height: 1.2; }
+  .seg, .letters { gap: 6px; }
+  .tab-row { grid-template-columns: 2.2em 1fr; }
+  .tab-row ol { gap: 2px; }
+  .scorecard .sum { width: 2.3em; }
+}
+
+@media (max-width: 340px) {
+  .summary:has(.stat:nth-child(5)) .stat { column-gap: 2px; }
+  .summary:has(.stat:nth-child(5)) .stat b { font-size: 17px; }
+  .mark { min-width: 1.35em; }
+  .scorecard th, .scorecard td { letter-spacing: -.04em; }
+}
+
+/* Landscape phones: the sticky summary and the hole bar together would leave too little room. */
+@media (max-height: 440px) {
+  .summary { position: static; }
+  html { scroll-padding-top: 8px; }
+}
