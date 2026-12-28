@@ -59,7 +59,7 @@ test('every place on the route map leads to its part of the story', async ({ pag
 
 /** 원의 가운데와 노선 끝의 가운데를 화면 좌표로 모은다. */
 const joints = (page: Page) => page.evaluate(() => {
-  const rings = [...document.querySelectorAll('.job, .branch')].map((el) => {
+  const rings = [...document.querySelectorAll('.sign, .branch .stage')].map((el) => {
     const box = el.getBoundingClientRect();
     const ring = getComputedStyle(el, '::before');
     const half = parseFloat(ring.width) / 2;
@@ -85,7 +85,9 @@ const joints = (page: Page) => page.evaluate(() => {
 });
 
 for (const width of [1280, 861, 390]) {
-  test(`at ${width}px the route meets the middle of every circle, folded or opened`, async ({ page }) => {
+  // 빌드 때 그린 노선이다. 스크롤로 자라는 노선은 motion.spec.ts가 본다.
+  test(`at ${width}px the still route meets the middle of every circle, folded or opened`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     for (const open of [false, true]) {

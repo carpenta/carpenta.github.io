@@ -14,21 +14,24 @@ const jobs = experience.toReversed().map((job) => ({ job, own: chapters.filter((
 <section class="career" id="experience" aria-label={ui.navExperience[locale]}>
   {jobs.map(({ job, own }, i) => {
     const now = i === jobs.length - 1;
-    // 장이 여럿인 회사는 노선이 장마다 멈춘다.
+    // 장이 여럿인 회사는 노선이 장마다 멈춘다. 하나뿐이면 회사 이름이 그 장과 함께 움직인다.
     const branches = own.length > 1;
+    const sign = (
+      <div class="sign" data-year={job.period.ko.slice(0, 4)}>
+        <h2>{job.company[locale]}</h2>
+        <div class="facts">
+          <p><b>{(job.team ?? job.role)[locale]}</b> <span>{job.period[locale]}</span></p>
+          {own.length === 0 && <p class="one">{job.summary[locale]}</p>}
+        </div>
+        {branches && <Rope name={job.id} />}
+      </div>
+    );
     return (
       <section class:list={['job', { now }]} id={job.id}>
         {i === 0 && <Rope name="head" class="head" />}
         {!branches && (now ? <Rope name="tail" class="tail" /> : <Rope name={job.id} />)}
-        <div class="sign">
-          <h2>{job.company[locale]}</h2>
-          <div class="facts">
-            <p><b>{(job.team ?? job.role)[locale]}</b> <span>{job.period[locale]}</span></p>
-            {own.length === 0 && <p class="one">{job.summary[locale]}</p>}
-          </div>
-          {branches && <Rope name={job.id} />}
-        </div>
-        {own.map((chapter, n) => <Chapter locale={locale} chapter={chapter} job={job} branch={branches} last={n === own.length - 1} />)}
+        {own.length === 1 ? <Chapter locale={locale} chapter={own[0]} job={job}>{sign}</Chapter> : sign}
+        {branches && own.map((chapter, n) => <Chapter locale={locale} chapter={chapter} job={job} branch last={n === own.length - 1} />)}
       </section>
     );
   })}
