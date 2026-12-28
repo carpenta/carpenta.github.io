@@ -23,7 +23,8 @@
   --course-c: #f5c400;
   --course-d: #ffffff;
   --radius: 14px;
-  --sans: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  /* The bundled Pretendard (fonts.css); the system fonts stand in until it has loaded and for rare syllables. */
+  --sans: 'Pretendard', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
   color-scheme: light;
 }
 
@@ -44,9 +45,11 @@ body {
   color: var(--ink);
   font: 18px/1.5 var(--sans);
   font-variant-numeric: tabular-nums;
+  /* The font's own widths everywhere; Linux otherwise hints them by up to a pixel. */
+  text-rendering: geometricPrecision;
 }
 html:lang(ko) body { word-break: keep-all; }
-button, input { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; text-rendering: inherit; }
 button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; cursor: pointer; }
 a { -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p { margin: 0; }
@@ -268,6 +271,7 @@ input::placeholder { color: #5b6a60; }
 .pad-label { margin: 12px 0 6px; font-size: 16px; font-weight: 700; color: var(--muted); }
 .keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.25fr); grid-auto-rows: 60px; gap: 8px; }
 .key {
+  padding: 0;
   border: 2px solid var(--green);
   border-radius: 12px;
   background: var(--surface);
@@ -388,10 +392,13 @@ input::placeholder { color: #5b6a60; }
 }
 .update-prompt:disabled { opacity: .7; cursor: default; }
 
-/* Four players beside the count of holes leave no room for a total and its difference from par on a phone.
-   The hole tabs show the same progress. */
+/* Four players on a phone: without the count of holes, which the hole tabs also show, a three-digit total and a
+   two-digit difference from par stay on one line. */
 @media (max-width: 480px) {
+  .summary:has(.stat:nth-child(5)) .stat { padding-left: 2px; padding-right: 2px; column-gap: 3px; }
   .summary:has(.stat:nth-child(5)) .stat.holes { display: none; }
+  .summary:has(.stat:nth-child(5)) .stat b { font-size: 20px; }
+  .summary:has(.stat:nth-child(5)) .stat .topar { font-size: 15px; }
 }
 
 /* Short screens (iPhone SE with the browser bars, 375×553): a lower summary and 48px buttons, so the
@@ -403,7 +410,7 @@ input::placeholder { color: #5b6a60; }
   /* Progress is on the hole tabs. */
   .stat.holes { display: none; }
   .stat { padding: 3px 2px; }
-  .stat b { font-size: 18px; line-height: 1.25; }
+  .stat b, .summary:has(.stat:nth-child(5)) .stat b { font-size: 18px; line-height: 1.25; }
   .stat .topar { font-size: 15px; }
   .hole-card { padding-top: 10px; padding-bottom: 10px; }
   .hole-head h2 { font-size: 20px; }
@@ -441,6 +448,8 @@ input::placeholder { color: #5b6a60; }
 }
 
 @media (max-width: 340px) {
+  .summary:has(.stat:nth-child(5)) .stat { column-gap: 2px; }
+  .summary:has(.stat:nth-child(5)) .stat b { font-size: 17px; }
   .mark { min-width: 1.35em; }
   .scorecard th, .scorecard td { letter-spacing: -.04em; }
 }

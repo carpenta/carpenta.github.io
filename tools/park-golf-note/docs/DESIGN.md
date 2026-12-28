@@ -33,7 +33,7 @@ Out of scope: round history, courses that are not nine holes, five or more playe
 
 ## Architecture
 
-TypeScript + Vite, no runtime dependencies, no UI framework.
+TypeScript + Vite, no runtime code dependencies, no UI framework. The one bundled asset from elsewhere is the font Pretendard.
 
 - `src/round.ts` — pure model.
   - The `Round`, `Course` and `Score` types and their limits.
@@ -71,7 +71,7 @@ TypeScript + Vite, no runtime dependencies, no UI framework.
 
 Most players are older, so the page is built for reading in sunlight and tapping with a thumb:
 
-- Light theme, system fonts, `word-break: keep-all` for Korean. Body text 18px; every label at least 15px and at least 7:1 against its background. Colour never carries meaning alone (score names and hole-in-ones are written out).
+- Light theme, `word-break: keep-all` for Korean. The bundled Pretendard (400 and 800, `src/fonts.css`) draws the page, because Android and Linux draw Hangul and digits wider in their own fonts, which pushed totals out of their boxes. The system font shows until it has loaded. Body text 18px; every label at least 15px and at least 7:1 against its background. Colour never carries meaning alone (score names and hole-in-ones are written out).
 - Buttons are at least 56px tall. On screens 700px tall or less they are 48px, and at 320px wide every key and row is still at least 44px. There is no long press, swipe or double tap. `touch-action: manipulation` and no text selection on buttons keep rapid taps from zooming.
 - Summary and hole tabs
   - A sticky summary shows each player's total and score against par. The name has its own line above the total, so the summary keeps its height as totals grow and the keypad never moves under the thumb. The count of finished holes, which the hole tabs also show, is dropped on short screens and, with four players, on phone widths. A name longer than four syllables is cut here only. In landscape the summary scrolls away to leave room for the hole card.
@@ -110,5 +110,5 @@ Most players are older, so the page is built for reading in sunlight and tapping
     - Names, totals, tables and keys stay inside their boxes at 320, 360 and 412px with four players over 36 holes, and the summary keeps its height.
     - Button heights, label size and 7:1 contrast, and disabled keys.
     - The wake lock with and without support, and the manifest.
-  - Offline reload after the first visit, the built worker's precache list, and the update prompt.
+  - The bundled font and its licence. Offline reload after the first visit, the built worker's precache list, and the update prompt.
   - Every test also checks for no console errors or CSP violations. The first test also checks for no external requests and no storage beyond the round key. Separate tests check the back link and that there is no horizontal scroll at 360px.

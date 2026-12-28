@@ -19,6 +19,11 @@ async function players(page: Page, count: number, names: string[] = []) {
   }
 }
 
+/** Waits for the bundled font: `document.fonts.check()` is true without it, so look at the loaded faces. */
+async function fontsReady(page: Page) {
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === 'Pretendard' && f.status === 'loaded').map((f) => f.weight).sort())).toEqual(['400', '800']);
+}
+
 /** A saved round in this tool's format: `holes` scores for one player on courses A and B. */
 function savedRound(date: string, holes: number[], extra: Record<string, unknown> = {}) {
   const pars = Array.from({ length: 9 }, () => 3);
@@ -223,6 +228,7 @@ for (const [width, height] of [[320, 568], [360, 660], [360, 780], [412, 915]]) 
     await page.goto('/');
     await expect(total(page, 1)).toHaveText('180');
     await expect(toPar(page, 1)).toHaveText('+48');
+    await fontsReady(page);
     // The drawn text against the box it belongs to. Only the summary cuts a name longer than three syllables (…), to keep its height.
     const spills = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.stat[data-player], .key, .scorecard th, .scorecard td, .analysis th, .analysis td')].flatMap((box) => {
       const range = document.createRange();
@@ -235,6 +241,11 @@ for (const [width, height] of [[320, 568], [360, 660], [360, 780], [412, 915]]) 
       return out || box.scrollWidth > box.clientWidth + 1 ? [`${box.className || box.tagName} ${box.textContent}`] : [];
     }));
     expect(spills).toEqual([]);
+    // Each total keeps its difference from par on the same line, so the summary is no taller than with one digit.
+    for (const p of [0, 1, 2, 3]) {
+      const strokes = (await total(page, p).boundingBox())!;
+      expect((await toPar(page, p).boundingBox())!.y).toBeLessThan(strokes.y + strokes.height / 2 + 4);
+    }
     if (width >= 360) {
       const title = (await page.locator('#hole-title').boundingBox())!;
       const pars = (await page.locator('.par-pick').boundingBox())!;
@@ -672,6 +683,19 @@ test('opens and records offline after the first visit', async ({ page, context }
   await key(page, 3);
   await expect(total(page, 0)).toHaveText('3');
   await context.setOffline(false);
+});
+
+test('draws in its own font, with the licence beside it, also offline', async ({ page, context, request }) => {
+  await page.goto('/');
+  await fontsReady(page);
+  expect(await page.locator('#hole-title').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Pretendard/);
+  const licence = await request.get('/assets/Pretendard-LICENSE.txt');
+  expect(await licence.text()).toContain('SIL OPEN FONT LICENSE');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await context.setOffline(true);
+  await page.reload();
+  await fontsReady(page);
 });
 
 test('precaches every built file under the tool path', async ({ request }) => {
