@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { findHomography, invertMatrix3x3, transformPoint } from '../src/vision/homography';
 import { estimateTargetDimensions, warpPerspective } from '../src/vision/warp';
-import { applyGrayscale, applyContrast, calculateOtsuThreshold, applyBinarization, applyFilters } from '../src/vision/preprocess';
+import { applyGrayscale, applyContrast, calculateOtsuThreshold, applyBinarization, applyFilters, removeRuledLines } from '../src/vision/preprocess';
 import type { QuadPoints } from '../src/vision/types';
 
 // Node 환경에서 ImageData 폴리필
@@ -174,5 +174,41 @@ describe('Image Preprocessing & Binarization', () => {
     const filtered = applyFilters(src, { grayscale: true, contrast: 1.2, binarize: true, threshold: 100 });
     expect(filtered).not.toBe(src);
     expect(src.data[0]).toBe(50); // Original intact
+  });
+});
+
+describe('Ruled lines', () => {
+  const WIDTH = 400;
+  const HEIGHT = 200;
+  const paint = (rects: Array<[number, number, number, number, number]>) => {
+    const data = new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(255);
+    for (const [x, y, w, h, shade] of rects) {
+      for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) data.fill(shade, (row * WIDTH + col) * 4, (row * WIDTH + col) * 4 + 3);
+    }
+    removeRuledLines(data, WIDTH, HEIGHT);
+    return (x: number, y: number) => data[(y * WIDTH + x) * 4];
+  };
+
+  it('erases long thin lines in both directions and keeps the strokes of letters', () => {
+    const at = paint([
+      [20, 40, 360, 2, 60], // a row's line
+      [100, 10, 2, 180, 60], // a column's line
+      [200, 60, 14, 3, 0], // a letter's bar
+      [200, 60, 3, 18, 0], // a letter's stem
+    ]);
+    expect(at(300, 40)).toBe(255);
+    expect(at(100, 150)).toBe(255);
+    expect(at(210, 61)).toBe(0);
+    expect(at(201, 75)).toBe(0);
+  });
+
+  it('leaves a dark cell with white letters alone', () => {
+    const at = paint([
+      [20, 40, 360, 40, 30],
+      [60, 50, 3, 18, 255],
+    ]);
+    expect(at(200, 60)).toBe(30);
+    expect(at(200, 40)).toBe(30);
+    expect(at(61, 55)).toBe(255);
   });
 });

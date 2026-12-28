@@ -118,3 +118,48 @@ export function applyFilters(src: ImageData, options: FilterOptions): ImageData 
 
   return copy;
 }
+
+/**
+ * 표와 양식의 괘선을 지웁니다. 선이 남아 있으면 인식 엔진이 표의 줄을 통째로 빠뜨리기도 합니다.
+ * 가늘고 긴 어두운 줄만 지우므로 글자의 획과, 어두운 바탕에 흰 글자가 든 칸은 그대로 남습니다.
+ */
+export function removeRuledLines(data: Uint8ClampedArray, width: number, height: number): void {
+  const minLength = width * 0.06;
+  const maxThickness = Math.max(3, Math.round(width * 0.005));
+  const dark = new Uint8Array(width * height);
+  for (let i = 0; i < dark.length; i++) {
+    dark[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 170 ? 1 : 0;
+  }
+  const line = new Uint8Array(dark.length);
+
+  // step은 선을 따라가는 방향, side는 선의 두께 방향으로 한 칸 옮길 때의 차이다.
+  const scan = (lanes: number, length: number, step: number, side: number) => {
+    for (let lane = 0; lane < lanes; lane++) {
+      const isDark = (at: number, shift: number) =>
+        lane + shift >= 0 && lane + shift < lanes && dark[(lane + shift) * side + at * step] === 1;
+      for (let from = 0; from < length; from++) {
+        if (!isDark(from, 0)) continue;
+        let to = from;
+        let thin = 0;
+        for (; to < length && isDark(to, 0); to++) {
+          if (!isDark(to, -maxThickness) && !isDark(to, maxThickness)) thin++;
+        }
+        if (to - from > minLength && thin > (to - from) / 2) {
+          for (let at = from; at < to; at++) line[lane * side + at * step] = 1;
+        }
+        from = to;
+      }
+    }
+  };
+  scan(height, width, 1, width);
+  scan(width, height, width, 1);
+
+  // 선의 흐린 가장자리도 함께 지운다.
+  for (let i = 0; i < line.length; i++) {
+    if (!line[i]) continue;
+    const x = i % width;
+    for (const at of [i, x > 0 ? i - 1 : i, x < width - 1 ? i + 1 : i, i - width, i + width]) {
+      if (at >= 0 && at < line.length) data.fill(255, at * 4, at * 4 + 3);
+    }
+  }
+}

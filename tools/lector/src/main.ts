@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdf, extractDirectPageText, renderPdfPageToCanvas } from './pdf/reader';
 import { OcrClient, type OcrProgress, type SupportedLang } from './ocr/client';
 import { warpPerspective, estimateTargetDimensions } from './vision/warp';
-import { applyFilters, calculateOtsuThreshold } from './vision/preprocess';
+import { applyFilters, calculateOtsuThreshold, removeRuledLines } from './vision/preprocess';
 import type { QuadPoints, Point } from './vision/types';
 import type { RoiField, RoiFieldRule } from './template/types';
 import {
@@ -14,7 +14,7 @@ import {
   exportResultsToCsv,
   exportResultsToJson,
 } from './template/manager';
-import { createSampleDocumentCanvas, createSampleFields } from './ui/sample';
+import { SAMPLE_URL, createSampleFields } from './ui/sample';
 
 // --- State ---
 interface AppState {
@@ -510,17 +510,25 @@ async function readPdfPage(pdfDoc: PDFDocumentProxy, number: number): Promise<HT
   return canvas;
 }
 
+async function drawPicture(url: string): Promise<HTMLCanvasElement> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d')!;
+  // 바탕이 투명한 그림도 흰 종이에 놓인 것처럼 읽는다.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  return canvas;
+}
+
 async function readImage(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    canvas.getContext('2d')!.drawImage(img, 0, 0);
-    return canvas;
+    return await drawPicture(url);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -572,6 +580,26 @@ const STEPS: Record<string, string> = {
   'initializing api': '인식 엔진 준비 중',
   'recognizing text': '글자 읽는 중',
 };
+/** 쪽 전체를 읽을 때 엔진에 넘길 사본. 괘선을 지우고, 작은 그림은 조금 키운다. 화면의 문서는 그대로 둔다. */
+function pageForReading(page: HTMLCanvasElement): HTMLCanvasElement {
+  const { width, height } = page;
+  const pixels = page.getContext('2d')!.getImageData(0, 0, width, height);
+  removeRuledLines(pixels.data, width, height);
+  const clean = document.createElement('canvas');
+  clean.width = width;
+  clean.height = height;
+  clean.getContext('2d')!.putImageData(pixels, 0, 0);
+  if (Math.max(width, height) > 2500) return clean;
+
+  const larger = document.createElement('canvas');
+  larger.width = Math.round(width * 1.5);
+  larger.height = Math.round(height * 1.5);
+  const ctx = larger.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(clean, 0, 0, larger.width, larger.height);
+  return larger;
+}
+
 const showStep = (p: OcrProgress) => showProgress(`${STEPS[p.status] ?? '준비 중'} ${Math.round(p.progress * 100)}%`);
 
 /** 한 번에 하나만 읽는다. 읽는 사이에 다른 쪽을 열었으면 stale()이 참이 되고, 그 결과는 쓰지 않는다. */
@@ -608,7 +636,7 @@ runFullOcrBtn.addEventListener('click', () =>
     }
 
     showProgress('인식 엔진 준비 중…');
-    const result = await ocrClient.recognize(canvas, { lang: ocrLangSelect.value as SupportedLang, onProgress: showStep });
+    const result = await ocrClient.recognize(pageForReading(canvas), { lang: ocrLangSelect.value as SupportedLang, onProgress: showStep });
     if (stale()) return;
     fullTextOutput.value = result.text;
     if (!result.text) showError('읽은 글자가 없습니다. 이미지 필터에서 흑백이나 대비를 조절해 보세요.');
@@ -625,7 +653,8 @@ runTemplateOcrBtn.addEventListener('click', () => {
     for (const [i, roi] of fields.entries()) {
       showProgress(`칸 ${i + 1}/${fields.length} 읽는 중: ${roi.name}`);
       const result = await ocrClient.recognize(cropRoiFromCanvas(canvas, roi.rect), {
-        lang: ocrLangSelect.value as SupportedLang,
+        // 숫자와 영문만 들어가는 칸에서는 한국어 데이터가 쉼표를 빠뜨리거나 숫자를 바꿔 읽게 한다.
+        lang: roi.rule === 'digits' || roi.rule === 'alphanumeric' ? 'eng' : (ocrLangSelect.value as SupportedLang),
         whitelist: getWhitelistForRule(roi.rule),
       });
       if (stale()) return;
@@ -812,9 +841,14 @@ closeFileBtn.addEventListener('click', () => {
   welcomeEl.hidden = false;
 });
 
-trySampleBtn.addEventListener('click', () => {
-  state.loadId += 1;
-  openDocument('sample_invoice.png', createSampleDocumentCanvas(), null, createSampleFields());
+trySampleBtn.addEventListener('click', async () => {
+  const turn = (state.loadId += 1);
+  try {
+    const canvas = await drawPicture(SAMPLE_URL);
+    if (turn === state.loadId) openDocument('sample_invoice.png', canvas, null, createSampleFields());
+  } catch {
+    if (turn === state.loadId) showError('샘플을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+  }
 });
 
 // --- Drag & Drop ---

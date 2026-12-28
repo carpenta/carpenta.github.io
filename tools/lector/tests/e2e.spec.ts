@@ -113,14 +113,16 @@ const rectOf = async (page: Page, selector: string) => {
   if (!box) throw new Error(`${selector} is not on the page`);
   return box;
 };
-const expectOverlayOnPage = async (page: Page) => {
-  const canvas = await rectOf(page, '#doc-canvas');
-  const overlay = await rectOf(page, '#overlay-layer');
-  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(canvas[key] - overlay[key]), key).toBeLessThan(1.5);
-  // The first sample field starts 180 px into a page 1240 px wide.
-  const field = await rectOf(page, '.roi-box');
-  expect(Math.abs(field.x - (canvas.x + (canvas.width * 180) / 1240))).toBeLessThan(2);
-};
+// The marks are drawn anew as the page changes size, so measure until they have settled.
+const expectOverlayOnPage = (page: Page) =>
+  expect(async () => {
+    const canvas = await rectOf(page, '#doc-canvas');
+    const overlay = await rectOf(page, '#overlay-layer');
+    for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(canvas[key] - overlay[key]), key).toBeLessThan(1.5);
+    // The first sample field starts 180 px into a page 1240 px wide.
+    const field = await rectOf(page, '.roi-box');
+    expect(Math.abs(field.x - (canvas.x + (canvas.width * 180) / 1240))).toBeLessThan(2);
+  }).toPass({ timeout: 5_000 });
 
 test('fits the page to the panel and keeps the boxes on it through zooming and resizing', async ({ page }) => {
   await openSample(page);
@@ -137,8 +139,10 @@ test('fits the page to the panel and keeps the boxes on it through zooming and r
 
   await page.locator('#zoom-fit').click();
   await page.setViewportSize({ width: 1000, height: 640 });
+  await expect(async () => {
+    expect((await rectOf(page, '#doc-canvas')).height).toBeLessThanOrEqual((await rectOf(page, '#canvas-container')).height);
+  }).toPass({ timeout: 5_000 });
   await expectOverlayOnPage(page);
-  expect((await rectOf(page, '#doc-canvas')).height).toBeLessThanOrEqual((await rectOf(page, '#canvas-container')).height);
 });
 
 test('marks a field by dragging over the page', async ({ page }) => {
@@ -168,8 +172,10 @@ test('reads the sample and its fields without sending or keeping anything', asyn
   await page.locator('#run-full-ocr').click();
   const text = page.locator('#full-text-output');
   await expect(text).toHaveValue(/INV-2026-1022/);
-  await expect(text).toHaveValue(/1,500,000/);
+  // With the Korean data loaded the engine drops the comma after a leading 1 (README, 읽기의 한계). The field below gets it right.
+  await expect(text).toHaveValue(/합계금액 +1,?500,000/);
   await expect(text).toHaveValue(/문서번호/);
+  for (const row of ['복사용지', '화이트보드', '사무용 의자', '450,000']) await expect(text).toHaveValue(new RegExp(row));
 
   await page.locator('#tab-btn-template').click();
   await page.locator('#run-template-ocr').click();

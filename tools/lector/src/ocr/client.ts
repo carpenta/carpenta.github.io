@@ -33,7 +33,12 @@ export class OcrClient {
   /** 워커를 생성하거나 이미 생성된 워커를 재사용합니다. */
   private async getWorker(lang: SupportedLang): Promise<Worker> {
     if (this.worker && this.currentLang === lang) return this.worker;
-    await this.terminate();
+    if (this.worker) {
+      // 이미 받은 언어 데이터는 다시 받지 않는다.
+      await this.worker.reinitialize(lang, 1);
+      this.currentLang = lang;
+      return this.worker;
+    }
 
     this.worker = await createWorker(lang.split('+'), 1, {
       workerPath: `${this.basePath}/worker.min.js`,
