@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="아침에는 집중할 일과 마음이 흔들릴 때 할 행동을 정하고, 저녁에는 질문에 하나씩 답하며 하루를 돌아보는 8주 연습장. 기록은 이 기기의 브라우저에만 저장된다." />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15182c" />
+    <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="내면 근력" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>내면 근력</title>
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <div class="scene" id="scene" aria-hidden="true"></div>
+      <header class="bar" id="bar"></header>
+      <main class="view" id="view"></main>
+      <footer class="foot" id="foot"></footer>
+      <nav class="tabs" id="tabs" aria-label="화면"></nav>
+    </div>
+    <noscript>이 앱은 자바스크립트를 켜야 쓸 수 있어요.</noscript>
+  </body>
+</html>

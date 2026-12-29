@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The app's opening: the morning desert and its sun, seen through an arch in the evening-blue wall. The master for
+       scripts/make-icons.mjs and public/favicon.svg. -->
+  <defs>
+    <clipPath id="arch"><path d="M282 812V466a230 230 0 0 1 460 0v346z"/></clipPath>
+    <linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2dd"/><stop offset="1" stop-color="#ffe3bd"/></linearGradient>
+  </defs>
+  <rect id="ground" width="1024" height="1024" fill="#2a2e58"/>
+  <g id="mark" transform="translate(0 0)">
+    <g clip-path="url(#arch)">
+      <rect x="282" y="236" width="460" height="576" fill="url(#air)"/>
+      <circle cx="512" cy="560" r="96" fill="#fff6dc"/>
+      <path d="M282 612c90-46 190-40 270-10 74 28 130 18 190-10v220H282z" fill="#ecc592"/>
+      <path d="M282 716c120-60 236-30 316 96H282z" fill="#c98f62"/>
+    </g>
+  </g>
+</svg>
