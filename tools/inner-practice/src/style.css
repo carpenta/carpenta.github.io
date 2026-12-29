@@ -1,5 +1,6 @@
 /* Phone first: the desert as a band on top, the words under it, the keys at the thumb. From 861px the desert takes the
-   left side. Spacing steps are 8 12 16 24 32; keys are at least 48px high; fields are 17px, so iOS does not zoom in. */
+   left side. The sun is the one key that goes on; every other key is as wide as its word. Spacing steps are 8 12 16 24 32;
+   keys are at least 44px high; fields are 17px, so iOS does not zoom in. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #15182c);
@@ -37,24 +38,48 @@ button:active { background: var(--fill); }
 .soft { color: var(--soft); }
 .label { color: var(--soft); font-size: 15px; font-weight: 600; }
 
-.go { background: var(--act); border-color: var(--act); color: var(--on); }
-.go:active { background: var(--act); opacity: .86; }
-.go:disabled { background: var(--fill); border-color: var(--line); color: var(--soft); cursor: default; }
+/* The sun: a round key in the light of the hour, with its word beside it. Not lit until it can be pressed. */
+.sun-key { display: flex; gap: 14px; align-items: center; min-height: 56px; margin-left: auto; padding: 0 0 0 16px; border: 0; border-radius: 28px; }
+.sun-key i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(var(--k1), var(--k2)); color: #20162a; transition: scale .15s ease; }
+.sun-key .icon, .start .icon { stroke-width: 2.1; }
+.sun-key:active { background: none; }
+.sun-key:active i { scale: .92; }
+.sun-key:disabled { color: var(--soft); cursor: default; }
+.sun-key:disabled i { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--soft); }
 .text { justify-self: start; min-height: 48px; padding: 8px 0; border: 0; color: var(--act); text-decoration: underline; text-underline-offset: 4px; }
 .warn { border-color: var(--bad); color: var(--bad); }
 .key { display: grid; place-items: center; flex: none; width: 48px; min-height: 48px; padding: 0; border: 0; }
-.acts { display: grid; gap: 8px; }
-.acts.two { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.acts button { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 22px; background: var(--fill); color: var(--act); font-size: 16px; }
+.acts button:active { background: var(--line); }
+.acts .go { background: var(--act); color: var(--on); }
+.acts .go:active { background: var(--act); opacity: .86; }
+.acts .warn { color: var(--bad); }
+.card .acts button:not(.go) { background: var(--bg); }
 
 /* ---------- The page ---------- */
 .scene { position: relative; height: clamp(168px, 27svh, 260px); background: var(--wall); --open: 1; }
 .reading .scene { height: clamp(88px, 14svh, 124px); }
 .hole { position: absolute; inset: 0; clip-path: inset(calc((1 - var(--open)) * 16%) calc((1 - var(--open)) * 50%) round calc((1 - var(--open)) * 60px)); transition: clip-path .9s cubic-bezier(.3, .7, .2, 1); }
 .hole svg { display: block; width: 100%; height: 100%; }
+
+/* 오늘's key lies over the whole picture, its word and arrow at the sun. One unit of the drawing is --u wide. */
+.sun { transform-box: fill-box; transform-origin: center; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+[data-sun=key] .sun { transform: translateY(-64px) scale(1.1); }
+[data-sun=set] .sun { transform: translateY(44px); }
+#start { position: absolute; inset: 0; overflow: hidden; container-type: size; pointer-events: none; }
+.start { --u: max(calc(100cqw / 900), calc(100cqh / var(--tall))); --y: calc((576 - var(--top)) * var(--u)); --x: calc(50cqw + 140 * var(--u)); --r: calc(81.4 * var(--u)); position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 0; pointer-events: auto; color: var(--say); font-size: 18px; }
+.start:active { background: none; }
+.start span { position: absolute; right: calc(100cqw - var(--x) + var(--r) + 20px); top: var(--y); translate: 0 -50%; white-space: nowrap; }
+.start i { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); display: grid; place-items: center; width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; background: linear-gradient(var(--k1), var(--k2)); box-shadow: 0 0 0 8px rgb(255 236 196 / .3); color: #20162a; transition: scale .15s ease; animation: lit .5s .5s backwards; }
+.scene:has(.start:active) .sun { transform: translateY(-64px) scale(1.02); transition-duration: .15s; }
+.start:active i { scale: .93; }
+.start:focus-visible { outline: 0; }
+.start:focus-visible i { box-shadow: 0 0 0 3px #1d2150, 0 0 0 6px #fff; }
+@keyframes lit { from { opacity: 0; } }
 .bar { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 4px calc(var(--side) - 12px) 0 var(--side); font-weight: 600; }
 .view { display: grid; gap: 16px; align-content: start; padding: 4px var(--side) calc(var(--tabs) + 32px); }
 .now { display: grid; gap: 14px; }
-.now .acts { margin-top: 4px; }
 .part { display: grid; gap: 12px; margin-top: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
 .read { display: grid; gap: 14px; }
 .card { padding: 14px 16px; border-radius: 14px; background: var(--fill); }
@@ -124,21 +149,22 @@ section > h2 + .how, section > h2 + p { margin-top: 0; }
 .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
 .steps .on { background: var(--act); }
 .flow .view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px var(--side) 20px; gap: 14px; }
-.flow .foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px var(--side) calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
-.foot .go { flex: 1; }
+.flow .foot { display: flex; flex-wrap: wrap; align-items: center; padding: 4px var(--side) calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
 .foot .need { flex: 0 0 100%; font-size: 16px; }
-.foot .prev { display: grid; place-items: center; flex: none; width: 56px; padding: 0; }
+.foot .prev { display: grid; place-items: center; flex: none; width: 48px; min-height: 48px; margin-left: -12px; padding: 0; border: 0; }
 .flow.keys .scene { height: 0; }
-.flow.keys .foot { padding-bottom: 8px; }
+.flow.keys .foot { padding-bottom: 4px; }
+.flow.keys .sun-key { min-height: 48px; }
+.flow.keys .sun-key i { width: 48px; height: 48px; }
 .flow.keys .view { padding-block: 12px; }
 
-.update-prompt { position: fixed; z-index: 3; left: var(--side); right: var(--side); bottom: calc(var(--tabs) + 12px); background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.update-prompt { position: fixed; z-index: 3; left: var(--side); right: var(--side); bottom: calc(var(--tabs) + 12px); width: fit-content; min-height: 48px; margin-inline: auto; border-radius: 24px; background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .flow .update-prompt { display: none; }
 
 /* ---------- The light ---------- */
 @media (prefers-color-scheme: dark) { .hole { filter: brightness(.82); } }
-:root { --s1: #1d2150; --s2: #6b5a93; --s3: #f0a58f; --sun: #ffd9a8; --m1: #8d6a99; --m2: #5b4a7e; --m2s: #483b6a; --g1: #c98978; --g2: #6e4a66; --way: #e4ac91; --dune: #57406a; --edge: #a86f7c; --c1: #2f4a52; --c2: #4f6f68; --st: .9; }
-:root[data-light=am] { --s1: #7fb2dd; --s2: #c5dcec; --s3: #ffe3bd; --sun: #fff6dc; --m1: #a9b6d3; --m2: #8794bb; --m2s: #7280aa; --g1: #ecc592; --g2: #c98f62; --way: #fbe3bd; --dune: #b97f5d; --edge: #f0c796; --c1: #4a7a5c; --c2: #7aa67c; --st: 0; }
+:root { --s1: #1d2150; --s2: #6b5a93; --s3: #f0a58f; --sun: #ffd9a8; --m1: #8d6a99; --m2: #5b4a7e; --m2s: #483b6a; --g1: #c98978; --g2: #6e4a66; --way: #e4ac91; --dune: #57406a; --edge: #a86f7c; --c1: #2f4a52; --c2: #4f6f68; --st: .9; --k1: #ffd9a8; --k2: #f0a58f; --say: #fff; }
+:root[data-light=am] { --s1: #7fb2dd; --s2: #c5dcec; --s3: #ffe3bd; --sun: #ffe7a3; --m1: #a9b6d3; --m2: #8794bb; --m2s: #7280aa; --g1: #ecc592; --g2: #c98f62; --way: #fbe3bd; --dune: #b97f5d; --edge: #f0c796; --c1: #4a7a5c; --c2: #7aa67c; --st: 0; --k1: #ffe7a3; --k2: #ffc27a; --say: #1d2150; }
 .s1 { stop-color: var(--s1); } .s2 { stop-color: var(--s2); } .s3 { stop-color: var(--s3); }
 .g1 { stop-color: var(--g1); } .g2 { stop-color: var(--g2); }
 .sun { fill: var(--sun); } .m1 { fill: var(--m1); } .m2 { fill: var(--m2); } .m2s { fill: var(--m2s); }
@@ -159,12 +185,10 @@ section > h2 + .how, section > h2 + p { margin-top: 0; }
   .tabs { position: absolute; inset: 24px var(--side) auto auto; display: flex; gap: 4px; height: auto; padding: 0; border: 0; }
   .tabs button { display: flex; gap: 6px; min-height: 48px; padding: 8px 14px; font-size: 16px; }
   .tabs [aria-current] { background: var(--fill); }
-  .acts { grid-template-columns: repeat(auto-fit, minmax(180px, 260px)); }
   .flow { overflow: auto; }
   .flow .app { position: static; display: block; height: auto; }
   .flow .bar { padding: 24px var(--side) 0 calc(var(--side) - 12px); }
   .flow .view { overflow: visible; padding-top: 40px; }
   .flow .foot { max-width: 760px; }
-  .foot .go { flex: 0 1 260px; margin-left: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .hole, .flow .scene { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hole, .flow .scene, .sun, .sun-key i, .start i { transition: none; } .start i { animation: none; } }

@@ -269,7 +269,7 @@ for (const scheme of ['light', 'dark'] as const) {
           const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           while (walk.nextNode()) {
             const el = walk.currentNode.parentElement!;
-            if (!walk.currentNode.textContent!.trim() || !shown(el) || el.closest('.sr, noscript')) continue;
+            if (!walk.currentNode.textContent!.trim() || !shown(el) || el.closest('.sr, noscript, .start')) continue; // .start lies on the picture: measured below.
             const s = getComputedStyle(el);
             if (parseFloat(s.fontSize) < 14) out.push(`tiny ${el.textContent!.slice(0, 12)}`);
             const [a, b] = [light(rgb(s.color)), light(ground(el))].sort((x, y) => y - x);
@@ -280,6 +280,65 @@ for (const scheme of ['light', 'dark'] as const) {
         });
         expect(found, hash).toEqual([]);
       }
+    });
+  }
+}
+
+test('the sun in the picture starts the questions, and has set once the evening is written', async ({ page }) => {
+  await at(page, '2026-12-30', '21:00');
+  await page.goto('/');
+  const start = page.getByRole('button', { name: '저녁 기록 쓰기', exact: true });
+  const [picture, key] = await Promise.all([page.locator('#scene').boundingBox(), start.boundingBox()]);
+  expect(key).toEqual(picture);
+  await expect(page.locator('#scene')).toHaveAttribute('data-sun', 'key');
+  await page.mouse.click(picture!.x + 12, picture!.y + picture!.height - 12); // Anywhere on the picture.
+  await expect(heading(page)).toHaveText('오늘 실천한 것을 골라 보세요');
+  await expect(page.locator('.start')).toHaveCount(0);
+  await tap(page, '최선을 다했다');
+  await tap(page, '닫기');
+  await expect(page.getByRole('button', { name: '이어서 쓰기', exact: true })).toBeVisible();
+  await seed(page, { version: 1, days: { '2026-12-30': { pm: { learned: '듣기', done: true } } }, practice: {} });
+  await expect(page.locator('#scene')).toHaveAttribute('data-sun', 'set');
+  await expect(page.locator('.start')).toHaveCount(0);
+});
+
+for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['저녁 기록 쓰기', '21:00']] as const) {
+  for (const size of [{ width: 360, height: 560 }, { width: 390, height: 844 }, { width: 800, height: 360 }, { width: 1280, height: 800 }]) {
+    test(`${name} reads on the sky at ${size.width}×${size.height}, beside a sun that is whole`, async ({ page }, info) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize(size);
+      await at(page, '2026-12-30', day);
+      await page.goto('/');
+      const start = page.getByRole('button', { name, exact: true });
+      const [word, sun, picture] = await Promise.all([start.locator('span').boundingBox(), start.locator('i').boundingBox(), page.locator('#scene').boundingBox()]);
+      expect(word!.x).toBeGreaterThanOrEqual(picture!.x + 12);
+      expect(word!.x + word!.width).toBeLessThan(sun!.x);
+      expect(sun!.y).toBeGreaterThanOrEqual(picture!.y);
+      expect(sun!.y + sun!.height).toBeLessThanOrEqual(picture!.y + picture!.height);
+      expect(sun!.width).toBeGreaterThanOrEqual(44);
+      const drawn = await page.locator('.sun').boundingBox(); // The key lies on the drawn sun.
+      expect(Math.abs(drawn!.x - sun!.x) + Math.abs(drawn!.y - sun!.y) + Math.abs(drawn!.width - sun!.width)).toBeLessThan(3);
+      // The sky behind the word, at its palest and its darkest.
+      const ink = await start.locator('span').evaluate((el) => { const c = getComputedStyle(el).color; (el as HTMLElement).style.visibility = 'hidden'; return c; });
+      // Playwright's own screenshot style is refused by the page's CSP in WebKit; the app's errors are read before it.
+      expect(errors.get(info.testId)).toEqual([]);
+      const shot = (await page.screenshot({ clip: word! })).toString('base64');
+      errors.set(info.testId, []);
+      const ratio = await page.evaluate(async ([png, c]) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const light = (r: number, g: number, b: number) => [r, g, b].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [r, g, b] = c.match(/\d+/g)!.map(Number);
+        const word = light(r, g, b), { data } = ctx.getImageData(0, 0, image.width, image.height);
+        let worst = 21;
+        for (let i = 0; i < data.length; i += 4) { const [hi, lo] = [word, light(data[i], data[i + 1], data[i + 2])].sort((x, y) => y - x); worst = Math.min(worst, (hi + 0.05) / (lo + 0.05)); }
+        return worst;
+      }, [shot, ink] as const);
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
     });
   }
 }

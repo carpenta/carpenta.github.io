@@ -11,7 +11,8 @@ A practice book for the reader's inner life, built on Jim Murphy's *Inner Excell
 
 ## On a phone
 
-- Keys sit at the bottom, 52px high, at least 44px everywhere. Fields are 17px, so iOS does not zoom in on them.
+- One key goes on, and it is the sun. On 오늘 the sun in the picture starts the questions (the whole picture answers a tap); in the questions it is the round key at the bottom right, in the morning's or the evening's light. It takes no row of its own on 오늘. Once the evening is written the sun has set and there is no key. A key that cannot be pressed yet is an unlit ring.
+- Every other key is a small capsule as wide as its word, never the width of the page. Keys are at least 44px high. Fields are 17px, so iOS does not zoom in on them.
 - A question's screen takes its height and place from the visual viewport (`src/viewport.ts`). With the keyboard up the picture folds away and the field and 다음 stay above the keys.
 - Each question is a history entry, so the phone's back button steps back one question. Finishing goes back over all of them at once (`history.go`), so back from 오늘 never re-enters a finished evening. Tabs replace each other.
 - Everything is written to localStorage at each change; there is no save button and nothing is lost when the app is closed. Opening the app writes nothing.
