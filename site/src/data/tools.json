@@ -124,5 +124,19 @@
       "ko": "Minitor의 본체 랙. 맥 미니, CPU, 메모리, 네트워크 칸에는 초록 불이, 97% 찬 디스크 칸에는 빨간 불과 '확인 필요'라는 글이 보입니다.",
       "en": "The machine rack in Minitor: green lights on the Mac mini, CPU, memory and network units, and a red light with a warning in Korean on a disk that is 97% full."
     }
+  },
+  {
+    "slug": "inner-practice",
+    "kind": "built",
+    "title": { "ko": "내면 근력 — 아침저녁으로 쓰는 8주 연습장", "en": "Inner Practice — an eight-week morning and evening journal" },
+    "description": {
+      "ko": "아침에는 집중할 일과 마음이 흔들릴 때 할 행동을 정하고, 저녁에는 질문에 하나씩 답하며 하루를 돌아봅니다. 남긴 문장은 며칠 뒤에 다시 보여 주고, 기록은 휴대폰 브라우저에만 저장합니다. 지금은 1주차까지 들어 있습니다.",
+      "en": "Choose what to focus on and what to do when you waver each morning, then look back on the day one question at a time in the evening. Sentences you keep come back days later, and records stay in your browser. In Korean; week 1 is available so far."
+    },
+    "tags": ["Journal", "Habits"],
+    "imageAlt": {
+      "ko": "저녁 질문 화면. 왼쪽에 벽 사이로 노을 진 사막이 보이고, 오른쪽에 그때 든 생각을 적는 칸과 감정을 고르는 버튼이 있습니다.",
+      "en": "An evening question: a desert at sunset seen through an opening in a wall, beside a field for the thought and buttons for the feeling."
+    }
   }
 ]
