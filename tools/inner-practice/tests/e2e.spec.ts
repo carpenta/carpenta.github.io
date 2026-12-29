@@ -56,6 +56,8 @@ test('three days of mornings and evenings, and the first sentence comes back on 
   await tap(page, '불안');
   await tap(page, '다음');
   await tap(page, '남들이 나를 어떻게 볼까 봐');
+  await tap(page, '다음');
+  await expect(page.locator('.card')).toContainText('숨을 한 번 쉬기'); // The morning's own plan.
   await page.locator('#did').fill('확인해서 알려 주겠다고 했다');
   await tap(page, '다음');
   await tap(page, '마치기');
@@ -72,6 +74,8 @@ test('three days of mornings and evenings, and the first sentence comes back on 
   await at(page, '2026-12-31', '21:00');
   await page.reload();
   await tap(page, '저녁 기록 쓰기');
+  await page.getByRole('button', { name: '어제 정한 행동 예산 자료 정리하기' }).click();
+  expect((await stored(page)).days['2026-12-31'].pm.four).toEqual([5]);
   await tap(page, '다음');
   await tap(page, '오늘은 없었어요');
   await expect(page.locator('#bar')).toContainText('2/3');
@@ -93,9 +97,115 @@ test('three days of mornings and evenings, and the first sentence comes back on 
   await expect(page.locator('summary')).toHaveCount(2);
   await page.locator('summary').nth(1).click();
   await expect(page.locator('details[open]')).toContainText('모른다고 말해도 대화는 이어진다'); // As first written.
+  await page.locator('summary').nth(0).click();
+  await expect(page.locator('details').first().locator('dt', { hasText: '실천한 것' }).locator('+ dd')).toHaveText('예산 자료 정리하기');
   await tap(page, '걱정별');
   await expect(page.locator('h2')).toHaveText(['남들이 나를 어떻게 볼까 봐', '마음이 흔들리지 않은 날']);
 });
+
+const TODAY = '2026-12-30';
+const PLANNED = { do: '질문에 천천히 답하기', shake: '답을 모르는 질문을 받았을 때', then: '숨을 한 번 쉬기', done: true };
+
+test('a pause in the day: breathe, what happened, what to do now, and the evening goes on from it', async ({ page }) => {
+  await at(page, TODAY, '14:20');
+  await seed(page, { version: 1, days: { [TODAY]: { am: PLANNED } }, practice: {} });
+  await tap(page, '잠깐 멈추기');
+  await expect(heading(page)).toHaveText('숨부터 천천히 쉬어요');
+  await tap(page, '다음');
+  await tap(page, '닫기');
+  await expect(heading(page)).toHaveText('질문에 천천히 답하기');
+  expect((await stored(page)).days[TODAY]).toEqual({ am: PLANNED }); // Only breathing leaves nothing behind.
+
+  await tap(page, '잠깐 멈추기');
+  await tap(page, '다음');
+  await page.locator('#what').fill('예산 질문에 답하지 못했다');
+  await page.reload(); // The phone closed the app: the same pause goes on.
+  await expect(page.locator('#what')).toHaveValue('예산 질문에 답하지 못했다');
+  await tap(page, '다음');
+  await expect(page.locator('.card')).toContainText('숨을 한 번 쉬기');
+  await page.locator('#act').fill('자료를 찾아 보내기');
+  await tap(page, '마치기');
+  await expect(page.locator('.card')).toContainText('14:20 예산 질문에 답하지 못했다');
+  await at(page, TODAY, '14:25');
+  await tap(page, '잠깐 멈추기');
+  await tap(page, '다음');
+  await expect(page.locator('#what')).toHaveValue(''); // A finished pause is not written over.
+  await page.locator('#what').fill('메일 답장이 늦었다');
+  await tap(page, '닫기');
+  expect((await stored(page)).days[TODAY].now).toEqual([
+    { at: '14:20', what: '예산 질문에 답하지 못했다', act: '자료를 찾아 보내기', done: true }, { at: '14:25', what: '메일 답장이 늦었다', done: true }]);
+
+  await at(page, TODAY, '21:00');
+  await page.reload();
+  await expect(page.getByRole('button', { name: '잠깐 멈추기', exact: true })).toBeVisible(); // In the evening too, under the day's questions.
+  await tap(page, '저녁 기록 쓰기');
+  await tap(page, '다음');
+  await page.getByRole('button', { name: '이 일로 답하기' }).first().click();
+  await expect(page.locator('#when')).toHaveValue('예산 질문에 답하지 못했다');
+  await expect(page.getByRole('button', { name: '이 일로 답하기' })).toHaveCount(1);
+  for (let i = 0; i < 3; i++) await tap(page, '다음');
+  await expect(page.locator('.card')).toHaveText([/숨을 한 번 쉬기/, /14:20에 정한 일\s*자료를 찾아 보내기/]);
+  await page.goto('/#/log');
+  await page.locator('summary').click();
+  await expect(page.locator('details dd', { hasText: '14:20' })).toContainText('정한 일: 자료를 찾아 보내기');
+});
+
+test('the screen stays lit while breathing, and only then', async ({ page }) => {
+  await page.addInitScript(() => {
+    let lit = 0;
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { document.documentElement.dataset.lit = String(++lit); return { released: false, release: async () => { document.documentElement.dataset.lit = String(--lit); } }; } } });
+  });
+  await page.goto('/#/now/1');
+  await expect(page.locator('html')).toHaveAttribute('data-lit', '1');
+  await tap(page, '다음');
+  await expect(page.locator('html')).toHaveAttribute('data-lit', '0');
+  await tap(page, '이전 질문');
+  await expect(page.locator('html')).toHaveAttribute('data-lit', '1');
+  await tap(page, '닫기');
+  await expect(page.locator('html')).toHaveAttribute('data-lit', '0');
+});
+
+test('opened at the pause from the home screen, it ends on 오늘', async ({ page }) => {
+  await at(page, TODAY, '14:20');
+  await page.goto('/#/now/1');
+  for (let i = 0; i < 2; i++) await tap(page, '다음');
+  await page.locator('#act').fill('걷기');
+  await tap(page, '마치기');
+  await expect(heading(page)).toHaveText('오늘 하루를 준비해요');
+  await expect(page).toHaveURL(/#\/$/);
+  expect(await page.evaluate(() => history.state.depth)).toBe(0);
+});
+
+for (const time of ['14:20', '21:00']) {
+  for (const size of [{ width: 320, height: 454 }, { width: 360, height: 560 }, { width: 390, height: 844 }, { width: 800, height: 360 }, { width: 1280, height: 800 }]) {
+    test(`the sun breathes in view at ${time}, ${size.width}×${size.height}, beside its word`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await at(page, TODAY, time);
+      await page.goto('/#/now/1');
+      await expect(page.locator('#scene')).toHaveAttribute('data-sun', 'breath');
+      // Stops every animation at a moment of the breath, in ms.
+      const still = (ms: number) => page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, ms);
+      const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+      const picture = await box('#scene');
+      await still(0);
+      const low = await box('.sun');
+      await expect(page.locator('.breath span').nth(0)).toHaveCSS('opacity', '1');
+      await expect(page.locator('.breath span').nth(1)).toHaveCSS('opacity', '0');
+      await still(4000);
+      const high = await box('.sun'), word = await box('.breath');
+      await expect(page.locator('.breath span').nth(1)).toHaveCSS('opacity', '1');
+      expect(high.y).toBeLessThan(low.y - 20);
+      expect(high.y).toBeGreaterThanOrEqual(picture.y);
+      expect(high.y + high.height).toBeLessThanOrEqual(picture.y + picture.height);
+      expect(word.x).toBeGreaterThanOrEqual(picture.x + 12);
+      expect(word.x + word.width).toBeLessThan(high.x);
+      expect(word.y).toBeGreaterThanOrEqual(picture.y);
+      await expect(page.getByRole('button', { name: '다음', exact: true })).toBeInViewport({ ratio: 1 });
+      await still(60_600);
+      expect(await page.locator('.breaths i').evaluateAll((l) => new Set(l.map((i) => getComputedStyle(i).backgroundColor)).size)).toBe(1); // Six breaths, all lit.
+    });
+  }
+}
 
 test('the phone\'s back button steps back a question, and never back into a finished one', async ({ page }) => {
   await at(page, '2026-12-30', '07:30');
@@ -135,7 +245,7 @@ test('a question opened by its address goes back to the one before it, and home'
   await tap(page, '닫기');
   await expect(heading(page)).toHaveText('오늘 하루를 돌아봐요');
   await page.goto('/#/pm/99');
-  await expect(page.locator('#bar')).toContainText('5/5');
+  await expect(page.locator('#bar')).toContainText('6/6');
 });
 
 test('practice opens its answer once something is written or chosen', async ({ page }) => {
@@ -238,10 +348,11 @@ test('makes no request outside the app and opens offline after the first visit',
   expect(outside).toEqual([]);
 });
 
-const SCREENS = ['#/', '#/week', '#/log', '#/more', '#/am/1', '#/am/3', '#/pm/1', '#/pm/2', '#/pm/3', '#/pm/4', '#/pm/5', '#/practice/2', '#/practice/6'];
+const SCREENS = ['#/', '#/week', '#/log', '#/more', '#/am/1', '#/am/3', '#/now/1', '#/now/2', '#/now/3', '#/pm/1', '#/pm/2', '#/pm/3', '#/pm/4', '#/pm/5', '#/pm/6', '#/practice/2', '#/practice/6'];
 const FULL = { version: 1, days: {
+  '2026-12-29': { pm: { next: '오전에한사람에게의견을물어보기'.repeat(3) } },
   '2026-12-26': { pm: { four: [0, 3], when: '회의에서 아무도 답하지 않았다', thought: '괜히 말했다', feel: [0, 5], worry: 2, did: '메모만 했다', learned: '아주긴문장도줄을넘겨서화면밖으로나가지않아야한다'.repeat(3), next: '물어보기', done: true } },
-  '2026-12-30': { am: { do: '질문에 천천히 답하기', shake: '답을 모르는 질문을 받았을 때', then: '숨을 한 번 쉬기', done: true } },
+  '2026-12-30': { am: { do: '질문에 천천히 답하기', shake: '답을 모르는 질문을 받았을 때', then: '숨을 한 번 쉬기', done: true }, now: [{ at: '14:20', what: '예산 질문에 답하지 못했다', act: '자료를 찾아 보내기', done: true }] },
 }, practice: { '1-2': { pick: [1], seen: true } } };
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -269,7 +380,7 @@ for (const scheme of ['light', 'dark'] as const) {
           const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           while (walk.nextNode()) {
             const el = walk.currentNode.parentElement!;
-            if (!walk.currentNode.textContent!.trim() || !shown(el) || el.closest('.sr, noscript, .start')) continue; // .start lies on the picture: measured below.
+            if (!walk.currentNode.textContent!.trim() || !shown(el) || el.closest('.sr, noscript, .start, .breath')) continue; // On the picture: measured below.
             const s = getComputedStyle(el);
             if (parseFloat(s.fontSize) < 14) out.push(`tiny ${el.textContent!.slice(0, 12)}`);
             const [a, b] = [light(rgb(s.color)), light(ground(el))].sort((x, y) => y - x);
@@ -284,7 +395,12 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('the sun in the picture starts the questions, and has set once the evening is written', async ({ page }) => {
+test('the sun in the picture starts the questions, is the pause between them, and has set once the evening is written', async ({ page }) => {
+  await at(page, TODAY, '10:00');
+  await seed(page, { version: 1, days: { [TODAY]: { am: PLANNED } }, practice: {} });
+  await expect(page.locator('.start')).toHaveText('잠깐 멈추기');
+  await expect(page.getByRole('button', { name: '잠깐 멈추기' })).toHaveCount(1); // Once on the screen, not twice.
+  await page.evaluate(() => localStorage.clear());
   await at(page, '2026-12-30', '21:00');
   await page.goto('/');
   const start = page.getByRole('button', { name: '저녁 기록 쓰기', exact: true });
@@ -302,24 +418,29 @@ test('the sun in the picture starts the questions, and has set once the evening 
   await expect(page.locator('.start')).toHaveCount(0);
 });
 
-for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['저녁 기록 쓰기', '21:00']] as const) {
+for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['잠깐 멈추기', '14:20'], ['저녁 기록 쓰기', '21:00'], ['들이쉬어요', '14:20'], ['들이쉬어요', '21:00']] as const) {
   for (const size of [{ width: 360, height: 560 }, { width: 390, height: 844 }, { width: 800, height: 360 }, { width: 1280, height: 800 }]) {
-    test(`${name} reads on the sky at ${size.width}×${size.height}, beside a sun that is whole`, async ({ page }, info) => {
+    test(`${name} at ${day} reads on the sky at ${size.width}×${size.height}`, async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize(size);
       await at(page, '2026-12-30', day);
-      await page.goto('/');
-      const start = page.getByRole('button', { name, exact: true });
-      const [word, sun, picture] = await Promise.all([start.locator('span').boundingBox(), start.locator('i').boundingBox(), page.locator('#scene').boundingBox()]);
+      const breath = name === '들이쉬어요';
+      await seed(page, { version: 1, days: { [TODAY]: { am: name === '잠깐 멈추기' ? PLANNED : {} } }, practice: {} });
+      if (breath) await page.goto('/#/now/1');
+      const start = breath ? page.locator('.breath') : page.getByRole('button', { name, exact: true });
+      const text = start.locator('span').first();
+      if (breath) await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 0; } });
+      const word = await text.boundingBox();
+      if (!breath) { const [sun, picture] = await Promise.all([start.locator('i').boundingBox(), page.locator('#scene').boundingBox()]);
       expect(word!.x).toBeGreaterThanOrEqual(picture!.x + 12);
       expect(word!.x + word!.width).toBeLessThan(sun!.x);
       expect(sun!.y).toBeGreaterThanOrEqual(picture!.y);
       expect(sun!.y + sun!.height).toBeLessThanOrEqual(picture!.y + picture!.height);
       expect(sun!.width).toBeGreaterThanOrEqual(44);
       const drawn = await page.locator('.sun').boundingBox(); // The key lies on the drawn sun.
-      expect(Math.abs(drawn!.x - sun!.x) + Math.abs(drawn!.y - sun!.y) + Math.abs(drawn!.width - sun!.width)).toBeLessThan(3);
+      expect(Math.abs(drawn!.x - sun!.x) + Math.abs(drawn!.y - sun!.y) + Math.abs(drawn!.width - sun!.width)).toBeLessThan(3); }
       // The sky behind the word, at its palest and its darkest.
-      const ink = await start.locator('span').evaluate((el) => { const c = getComputedStyle(el).color; (el as HTMLElement).style.visibility = 'hidden'; return c; });
+      const ink = await text.evaluate((el) => { const c = getComputedStyle(el).color; (el as HTMLElement).style.visibility = 'hidden'; return c; });
       // Playwright's own screenshot style is refused by the page's CSP in WebKit; the app's errors are read before it.
       expect(errors.get(info.testId)).toEqual([]);
       const shot = (await page.screenshot({ clip: word! })).toString('base64');
@@ -347,7 +468,7 @@ test('keeps the field and the keys in view over the keyboard', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await at(page, '2026-12-30', '21:00');
   await seed(page, FULL);
-  await page.goto('/#/pm/5');
+  await page.goto('/#/pm/6');
   await page.locator('#next').click();
   await page.setViewportSize({ width: 390, height: 500 }); // What a phone's keyboard leaves.
   await expect(page.locator('body')).toHaveClass(/keys/);

@@ -1,6 +1,7 @@
 // The desert seen through an opening in a wall. Each answered question widens the opening; the light is the morning's
 // or the evening's. The author wrote the book in the Arizona desert. On 오늘 the sun is the key that starts the questions:
-// it stands above the mesa while there is something to write, and has set once the evening is written.
+// it stands above the mesa while there is something to write, and has set once the evening is written. In the pause it
+// rises and sets with the breath.
 const cactus = (x: number, y: number, s: number) =>
   `<g transform="translate(${x} ${y}) scale(${s})"><path class="c1" d="M-11 0V-150a11 11 0 0 1 22 0V0zM-11-62h-22a19 19 0 0 1-19-19v-26a9 9 0 0 1 18 0v24a4 4 0 0 0 4 4h19zM11-44h26a19 19 0 0 0 19-19v-42a9 9 0 0 0-18 0v40a4 4 0 0 1-4 4H11z"/><path class="c2" d="M2-160a11 11 0 0 1 9 10V0H2zM47-114a9 9 0 0 1 9 9v42a19 19 0 0 1-19 19H11v-7h24a13 13 0 0 0 12-13z"/></g>`;
 const STARS = [[90, 90], [210, 170], [330, 70], [470, 140], [610, 60], [720, 190], [820, 100], [150, 280], [560, 250], [690, 310], [400, 230], [260, 330], [90, 450], [330, 470], [470, 430], [790, 460]];
@@ -20,35 +21,36 @@ const SVG = `<svg aria-hidden="true"><defs>
 ${cactus(176, 1010, 1.25)}${cactus(742, 934, .8)}${cactus(842, 1150, 1.7)}
 </svg>`;
 
-export type Sun = 'key' | 'low' | 'set';
+export type Sun = 'key' | 'low' | 'set' | 'breath';
 export interface Scene {
-  /** `sun` and `start`, the key that lies over the picture, are for 오늘 only. */
-  show(opening: number, light: 'am' | 'pm', sun?: Sun, start?: string): void;
+  /** `over` lies on the picture: 오늘's key, or the pause's words. `sun` is for those two. */
+  show(opening: number, light: 'am' | 'pm', sun?: Sun, over?: string): void;
 }
 
 export function drawScene(el: HTMLElement): Scene {
   el.innerHTML = `<div class="hole">${SVG}</div><div id="start"></div>`;
   const svg = el.querySelector('svg')!, key = el.querySelector<HTMLElement>('#start')!;
   const wide = matchMedia('(min-width: 861px)'), lying = matchMedia('(min-aspect-ratio: 3/2)');
-  let whole = false, drawn = '';
+  let whole = false, breath = false, drawn = '';
   // A phone shows a low band of it, lower still when it lies on its side. 오늘 keeps the sky from the sun up, where the key is; the other screens keep the
-  // horizon in the middle. The style sheet works out the sun's place from the same three numbers.
+  // horizon in the middle, and the pause a tall sky. The style sheet works out the sun's place from the same three numbers.
   const frame = () => {
-    const [top, height] = wide.matches ? [0, 1200] : whole ? [lying.matches ? 484 : 460, 560] : [470, 560];
+    const [top, height] = wide.matches ? [0, 1200] : breath ? [250, 760] : whole ? [lying.matches ? 484 : 460, 560] : [470, 560];
     svg.setAttribute('viewBox', `0 ${top} 900 ${height}`);
-    svg.setAttribute('preserveAspectRatio', `xMid${whole ? 'YMin' : 'YMid'} slice`);
+    svg.setAttribute('preserveAspectRatio', `xMid${whole && !breath ? 'YMin' : 'YMid'} slice`);
     el.style.setProperty('--top', String(top));
     el.style.setProperty('--tall', String(height));
   };
   for (const query of [wide, lying]) query.addEventListener('change', frame);
   frame();
   return {
-    show(opening, light, sun, start = '') {
+    show(opening, light, sun, over = '') {
       whole = sun !== undefined;
+      breath = sun === 'breath';
       frame();
       el.style.setProperty('--open', String(opening));
       el.dataset.sun = sun ?? 'low';
-      if (drawn !== start) key.innerHTML = drawn = start;
+      if (drawn !== over) key.innerHTML = drawn = over;
       document.documentElement.dataset.light = light;
     },
   };

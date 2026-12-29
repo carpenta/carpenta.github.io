@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backupText, parseBackup } from '../src/backup';
 import { MORNING, WEEK1, WEEKS } from '../src/content';
-import { comesBack, dayNumber, empty, learnedDays, merge, parseRecords, sentence, yesterdaysPlan, type Records } from '../src/records';
+import { comesBack, dayNumber, empty, learnedDays, merge, parseRecords, sentence, settled, underWay, writeMoment, yesterdaysPlan, type Records } from '../src/records';
 import { ASIDE, KEY, Store } from '../src/store';
 
 const records = (days: Records['days']): Records => ({ ...empty(), days });
@@ -46,6 +46,26 @@ describe('days written', () => {
   it('shows last night\'s plan only the next day', () => {
     const r = records({ '2026-12-30': { pm: { next: ' 물어보기 ' } } });
     expect([yesterdaysPlan(r, '2026-12-31'), yesterdaysPlan(r, '2027-01-01')]).toEqual(['물어보기', '']);
+  });
+});
+
+describe('a pause in the day', () => {
+  it('is written into until it is finished', () => {
+    const one = writeMoment(undefined, '14:20', { what: '답하지 못했다' });
+    const two = writeMoment(one, '14:21', { act: '자료 찾기' });
+    expect(two).toEqual([{ at: '14:20', what: '답하지 못했다', act: '자료 찾기' }]);
+    expect(writeMoment(settled(two), '14:22', { what: '다른 일' })).toHaveLength(2);
+  });
+  it('is over half an hour later, also across midnight', () => {
+    const list = [{ at: '23:50', what: '메일' }];
+    expect([underWay(list, '00:19')?.at, underWay(list, '00:20')]).toEqual(['23:50', undefined]);
+  });
+  it('is dropped when it has no words', () => {
+    expect(settled([{ at: '14:20', what: ' ' }, { at: '15:00', act: '걷기' }])).toEqual([{ at: '15:00', act: '걷기', done: true }]);
+  });
+  it('is read back from a backup, but not without its time', () => {
+    const read = parseRecords({ version: 1, days: { '2026-12-30': { now: [{ at: '14:20', what: '메일', done: true, more: 1 }, { at: '<b>', what: '메일' }, 3] } }, practice: {} });
+    expect(read!.days['2026-12-30'].now).toEqual([{ at: '14:20', what: '메일', done: true }]);
   });
 });
 
