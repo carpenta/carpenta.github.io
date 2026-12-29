@@ -8,6 +8,7 @@
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
+  "shortcuts": [{ "name": "잠깐 멈추기", "url": "./#/now/1", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

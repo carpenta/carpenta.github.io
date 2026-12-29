@@ -1,4 +1,5 @@
-// The words of the programme: the morning's and the evening's questions, and week 1's reading and practice.
+// The words of the programme: the morning's and the evening's questions, the pause between them, and week 1's reading
+// and practice.
 // Reading and answers are in plain written Korean (~다); the questions and the screens speak to the reader (~요).
 // What comes from the book is told in this app's own words with its page in the free excerpt, never copied.
 
@@ -30,13 +31,16 @@ export interface Exercise {
   answer: string;
 }
 
-export const WEEK1: { read: readonly string[]; train: string; exercises: readonly Exercise[] } = {
+/** `say` is the week's daily practice in one line, said to oneself in the pause; `check` asks for it in the evening. */
+export const WEEK1: { read: readonly string[]; train: string; say: string; check: string; exercises: readonly Exercise[] } = {
   read: [
     `이 책의 저자는 시카고 컵스 산하 팀에서 선수로 뛸 때 타율로 자신을 평가했다. 잘 친 날은 당당했고 못 친 날은 어깨가 처졌다. 그렇게 결과에 매여 있는 동안에는 실력도 제대로 나오지 않았다고 한다 ${src('xxxi~xxxii')}.`,
     `저자는 먼저 버려야 할 생각으로 세 가지를 드는데, 그중 하나가 ‘내 가치는 결과에 달려 있다’이다 ${src('xxi')}. 성공한 다음에 행복해지려 하지 말고 마음을 먼저 기르라고, 그러면 성과는 뒤따라온다고 말한다 ${src('xix')}.`,
     `결과를 보지 말라는 뜻은 아니다. 책에서는 실패를 피드백이라고 부른다 ${src('xxiv')}. 결과는 다음에 무엇을 바꿀지 알려 주는 정보일 뿐, 내가 어떤 사람인지를 매기는 점수가 아니다.`,
   ],
   train: '하루에 한 번, 결과를 듣거나 확인한 뒤에 잠깐 멈춘다. ‘이건 내가 한 일에 대한 정보다’라고 속으로 말하고, 여기서 배울 점을 하나 찾는다.',
+  say: '이건 내가 한 일에 대한 정보다',
+  check: '결과를 확인한 뒤 잠깐 멈추고 배울 점을 찾았다',
   exercises: [
     {
       name: '내 경험 떠올리기',
@@ -95,16 +99,23 @@ export interface Question {
 export const MORNING: readonly Question[] = [
   { id: 'do', ask: '오늘 가장 집중하고 싶은 일은 무엇인가요?', help: '잘해야 하는 일보다 마음을 다해 보고 싶은 일을 골라 보세요.', example: '예: 오후 설명회에서 질문에 천천히 답하기' },
   { id: 'shake', ask: '언제 마음이 흔들릴 것 같나요?', help: '그 순간이 왔을 때 알아차릴 수 있게 구체적으로 적어 보세요.', example: '예: 답을 모르는 질문을 받았을 때' },
-  { id: 'then', ask: '그때 어떻게 할까요?', help: '그 자리에서 바로 할 수 있는 작은 행동이면 충분해요.', example: '예: 숨을 한 번 쉬고, 확인해서 알려 주겠다고 말하기' },
+  { id: 'then', ask: '그때 어떻게 할까요?', help: '그 자리에서 바로 할 수 있는 작은 행동이면 충분해요. 적은 뒤에 그 장면을 한 번 떠올려 보세요.', example: '예: 숨을 한 번 쉬고, 확인해서 알려 주겠다고 말하기' },
 ];
 
+/** A minute at the moment itself. What is written here waits in the evening's questions. */
+export const PAUSE = {
+  breathe: { ask: '숨부터 천천히 쉬어요', help: '해가 뜨면 4초 동안 들이쉬고, 해가 지면 6초 동안 내쉬어요. 여섯 번이면 1분이에요.' },
+  what: { ask: '방금 무슨 일이 있었나요?', help: '있었던 일만 한 줄로 적어 두면 저녁에 이어서 쓸 수 있어요.', example: '예: 보고서를 다시 써 오라는 말을 들었다' },
+  act: { ask: '지금 할 수 있는 일은 무엇인가요?', help: '내가 조절할 수 있는 작은 일 하나면 충분해요.', example: '예: 어디를 고치면 좋을지 하나만 물어본다' },
+} as const;
+
 export const EVENING = {
-  four: { ask: '오늘 실천한 것을 골라 보세요', help: '책의 저자가 매일 목표로 삼는 네 가지예요. 없으면 그냥 넘어가도 괜찮아요.' },
+  four: { ask: '오늘 실천한 것을 골라 보세요', help: '아래 네 가지는 책의 저자가 매일 목표로 삼는 것이에요. 없으면 그냥 넘어가도 괜찮아요.' },
   when: { ask: '오늘 마음이 흔들린 순간이 있었나요?', help: '평가는 빼고 있었던 일만 적어 보세요.', example: '예: 회의에서 내 제안에 아무도 답하지 않았다' },
   good: { ask: '오늘 가장 집중한 순간은 언제였나요?', help: '무엇이 도움이 됐는지도 함께 적어 보세요.', example: '예: 점심을 먹고 한 시간 동안 자료만 읽었다. 메신저를 꺼 둔 것이 도움이 됐다' },
   thought: { ask: '그때 어떤 생각이 들었나요?', help: '떠오른 생각을 그대로 적고, 그때의 감정을 골라 보세요.', example: '예: 내 말이 별로였나 보다. 괜히 말했다' },
   worry: { ask: '무엇이 걱정됐나요?', help: '가장 가까운 것을 하나 골라 보세요.' },
-  did: { ask: '그때 어떻게 했고, 도움이 됐나요?', example: '예: 더 말하지 않고 메모만 했다. 왜 답이 없는지 물어보지 못해 아쉬웠다' },
+  did: { ask: '그때 어떻게 했고, 도움이 됐나요?', help: '잘했는지보다 무엇이 도움이 됐는지를 적어 보세요.', example: '예: 더 말하지 않고 메모만 했다. 왜 답이 없는지 물어보지 못해 아쉬웠다' },
   end: { ask: '오늘 알게 된 것을 한 문장으로 남겨 보세요', help: '며칠 뒤에 다시 보여 드릴게요.' },
   learned: { ask: '알게 된 것', example: '예: 답이 없는 것과 반대하는 것은 다르다' },
   next: { ask: '내일 해 볼 작은 행동', example: '예: 오전에 한 사람에게 의견을 물어본다' },

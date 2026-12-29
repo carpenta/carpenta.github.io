@@ -6,7 +6,9 @@ export interface Evening {
   four?: number[]; none?: boolean; when?: string; good?: string; thought?: string; feel?: number[];
   worry?: number; did?: string; learned?: string; next?: string; done?: boolean;
 }
-export interface Day { am?: Morning; pm?: Evening; again?: { on: string; text?: string }[] }
+/** A pause taken in the day, at HH:MM. */
+export interface Moment { at: string; what?: string; act?: string; done?: boolean }
+export interface Day { am?: Morning; now?: Moment[]; pm?: Evening; again?: { on: string; text?: string }[] }
 export interface Practice { text?: string; pick?: number[]; seen?: boolean }
 export interface Records { version: 1; days: Record<string, Day>; practice: Record<string, Practice> }
 
@@ -26,9 +28,10 @@ export function parseRecords(value: unknown): Records | null {
   const out = empty();
   for (const [day, raw] of Object.entries(value.days)) {
     if (!isDay(day) || !isDict(raw)) continue;
-    const { am, pm, again } = raw;
+    const { am, now, pm, again } = raw;
     out.days[day] = tidy<Day>({
       am: isDict(am) ? tidy<Morning>({ do: text(am.do), shake: text(am.shake), then: text(am.then), done: flag(am.done) }) : undefined,
+      now: Array.isArray(now) ? now.filter(isDict).filter((m) => typeof m.at === 'string' && /^\d\d:\d\d$/.test(m.at)).map((m) => tidy<Moment>({ at: m.at as string, what: text(m.what), act: text(m.act), done: flag(m.done) })) : undefined,
       pm: isDict(pm) ? tidy<Evening>({
         four: indexes(pm.four), none: flag(pm.none), when: text(pm.when), good: text(pm.good), thought: text(pm.thought), feel: indexes(pm.feel),
         worry: index(pm.worry), did: text(pm.did), learned: text(pm.learned), next: text(pm.next), done: flag(pm.done),
@@ -69,5 +72,18 @@ export function comesBack(r: Records, today: string): string | undefined {
     return seen < COMES_BACK.length && daysBetween(d, today) >= COMES_BACK[seen];
   }).at(-1);
 }
+
+const minutes = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+/** Writes into the pause under way: the last one, unless it was finished or was left half an hour ago. */
+export function writeMoment(list: readonly Moment[] = [], at: string, patch: Omit<Moment, 'at'>): Moment[] {
+  const last = underWay(list, at);
+  return last ? [...list.slice(0, -1), { ...last, ...patch }] : [...list, { at, ...patch }];
+}
+export function underWay(list: readonly Moment[] = [], at: string): Moment | undefined {
+  const last = list.at(-1);
+  return last && !last.done && (minutes(at) - minutes(last.at) + 1440) % 1440 < 30 ? last : undefined;
+}
+/** Every pause that has words, finished. */
+export const settled = (list: readonly Moment[] = []): Moment[] => list.filter((m) => m.what?.trim() || m.act?.trim()).map((m) => ({ ...m, done: true }));
 
 export const yesterdaysPlan = (r: Records, today: string): string => r.days[addDays(today, -1)]?.pm?.next?.trim() ?? '';

@@ -12,6 +12,8 @@ const noon = (day: string) => {
   return new Date(y, m - 1, d, 12);
 };
 
+/** HH:MM */
+export const timeOf = (now: Date): string => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 export const dayOf = (now: Date): string => iso(new Date(now.getTime() - STARTS_AT * HOUR));
 export const isEvening = (now: Date): boolean => now.getHours() >= EVENING_FROM || now.getHours() < STARTS_AT;
 
