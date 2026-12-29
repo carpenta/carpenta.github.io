@@ -70,6 +70,8 @@ let erasing = false;
 const am = (): Morning => store.day(today).am ?? {};
 const pm = (): Evening => store.day(today).pm ?? {};
 const button = (label: string, data: string, cls = '') => `<button type="button" class="${cls}" ${data}>${label}</button>`;
+/** The key that goes on: a word and the sun. */
+const sunKey = (label: string, data: string, mark: 'go' | 'check' = 'go', cls = 'sun-key') => `<button type="button" class="${cls}" ${data}><span>${label}</span><i>${icon(mark)}</i></button>`;
 const card = (label: string, text: string) => `<div class="card"><p class="label">${label}</p><p>${esc(text)}</p></div>`;
 const field = (id: string, value: string | undefined, example: string, label: string, seen = false) =>
   `<div class="field"><label for="${id}"${seen ? '' : ' class="sr"'}>${label}</label><textarea id="${id}" rows="${seen ? 2 : 3}" placeholder="${esc(example)}" autocapitalize="off" autocomplete="off">${esc(value)}</textarea></div>`;
@@ -93,24 +95,26 @@ function drawToday(): void {
   const morning = am(), night = pm();
   const n = dayNumber(store.records, today);
   const old = comesBack(store.records, today);
-  const start = (at: 'am' | 'pm', cls = 'go') => {
+  const start = (at: 'am' | 'pm') => {
     const r = reached(at);
-    return button(r < 0 ? (at === 'am' ? '아침 기록 쓰기' : '저녁 기록 쓰기') : '이어서 쓰기', `data-open="#/${at}/${Math.max(0, r) + 1}"`, cls);
+    return sunKey(r < 0 ? (at === 'am' ? '아침 기록 쓰기' : '저녁 기록 쓰기') : '이어서 쓰기', `data-open="#/${at}/${Math.max(0, r) + 1}"`, 'go', 'start');
   };
+  const key = night.done || (morning.done && !evenings) ? '' : start(evenings ? 'pm' : 'am');
+  scene.show(1, evenings || night.done ? 'pm' : 'am', night.done ? 'set' : key ? 'key' : 'low', key);
   let main: string;
   if (night.done) {
     main = `<h1 tabindex="-1">오늘 기록을 마쳤어요</h1><div class="card"><p class="label">오늘 알게 된 것</p><p class="said">${esc(night.learned)}</p></div><p class="soft">${COMES_BACK[0]}일 뒤에 이 문장을 다시 보여 드릴게요.</p>
       ${filled(night.next) ? card('내일 해 볼 작은 행동', night.next!) : ''}<div class="acts">${button('오늘 기록 다시 보기', 'data-open="#/pm/1"')}</div>`;
   } else if (evenings) {
     main = `<h1 tabindex="-1">오늘 하루를 돌아봐요</h1><p class="soft">질문 다섯 개에 하나씩 답해요. 쓰다가 멈춰도 그대로 남아 있어요.</p>
-      ${filled(morning.do) ? card('아침에 정한 일', morning.do!) : ''}<div class="acts">${start('pm')}${morning.done ? '' : button('아침 기록도 쓰기', 'data-open="#/am/1"', 'text')}</div>`;
+      ${filled(morning.do) ? card('아침에 정한 일', morning.do!) : ''}${morning.done ? '' : `<div class="acts">${button('아침 기록도 쓰기', 'data-open="#/am/1"')}</div>`}`;
   } else if (morning.done) {
     main = `<p class="label">오늘 집중할 일</p><h1 tabindex="-1">${esc(morning.do)}</h1>
       ${filled(morning.shake) || filled(morning.then) ? `<dl class="plan">${filled(morning.shake) ? `<dt>마음이 흔들릴 것 같은 때</dt><dd>${esc(morning.shake)}</dd>` : ''}${filled(morning.then) ? `<dt>그때 할 행동</dt><dd>${esc(morning.then)}</dd>` : ''}</dl>` : ''}
-      <p class="soft">저녁에 다시 열면 오늘을 돌아보는 질문이 나와요.</p><div class="acts">${button('아침 기록 고치기', 'data-open="#/am/1"')}${button(reached('pm') < 0 ? '저녁 기록 미리 쓰기' : '저녁 기록 이어서 쓰기', `data-open="#/pm/${Math.max(0, reached('pm')) + 1}"`, 'text')}</div>`;
+      <p class="soft">저녁에 다시 열면 오늘을 돌아보는 질문이 나와요.</p><div class="acts">${button('아침 기록 고치기', 'data-open="#/am/1"')}${button(reached('pm') < 0 ? '저녁 기록 미리 쓰기' : '저녁 기록 이어서 쓰기', `data-open="#/pm/${Math.max(0, reached('pm')) + 1}"`)}</div>`;
   } else {
     const plan = yesterdaysPlan(store.records, today);
-    main = `<h1 tabindex="-1">오늘 하루를 준비해요</h1><p class="soft">집중할 일 하나와, 마음이 흔들릴 때 할 행동을 정해요.</p>${plan ? card('어제 정한 작은 행동', plan) : ''}<div class="acts">${start('am')}</div>`;
+    main = `<h1 tabindex="-1">오늘 하루를 준비해요</h1><p class="soft">집중할 일 하나와, 마음이 흔들릴 때 할 행동을 정해요.</p>${plan ? card('어제 정한 작은 행동', plan) : ''}`;
   }
   const first = Object.keys(store.records.days).length === 0 && !installed() && phoneOf(navigator.userAgent, navigator.maxTouchPoints) !== 'other';
   const ex = WEEK1.exercises[n % 7];
@@ -118,9 +122,9 @@ function drawToday(): void {
   bar.innerHTML = `<p>${dayTitle(today)}</p>${settingsKey()}`;
   view.innerHTML = `<section class="now">${main}</section>
     ${first ? `<section class="part"><h2>홈 화면에 추가하기</h2><p class="soft">앱처럼 바로 열 수 있어요.${phoneOf(navigator.userAgent, navigator.maxTouchPoints) === 'ios' ? ' 아이폰에서는 사파리와 홈 화면 앱의 기록이 따로 저장되니, 먼저 추가하고 쓰는 편이 좋아요.' : ''}</p><div class="acts">${button('추가하는 방법', 'data-open="#/more"')}</div></section>` : ''}
-    ${old ? `<section class="part" id="again"><h2>전에 남긴 문장</h2>${editing ? '' : `<p class="said">${esc(sentence(store.day(old)))}</p>`}${editing ? `${field('newsay', sentence(store.day(old)), '', '고쳐 쓴 문장')}<div class="acts">${button('고친 문장 저장', 'data-again="save"', 'go')}</div>` : `<p class="soft">${dayTitle(old)}에 썼어요. 지금도 그렇게 생각하나요?</p><div class="acts two">${button('네, 그래요', 'data-again="same"')}${button('고쳐 쓰기', 'data-again="edit"')}</div>`}</section>` : ''}
+    ${old ? `<section class="part" id="again"><h2>전에 남긴 문장</h2>${editing ? '' : `<p class="said">${esc(sentence(store.day(old)))}</p>`}${editing ? `${field('newsay', sentence(store.day(old)), '', '고쳐 쓴 문장')}<div class="acts">${button('고친 문장 저장', 'data-again="save"', 'go')}</div>` : `<p class="soft">${dayTitle(old)}에 썼어요. 지금도 그렇게 생각하나요?</p><div class="acts">${button('네, 그래요', 'data-again="same"')}${button('고쳐 쓰기', 'data-again="edit"')}</div>`}</section>` : ''}
     <section class="part"><h2>${over ? '1주차 연습 다시 보기' : '오늘의 연습'}</h2>${over ? '<p class="soft">지금은 1주차까지만 들어 있어요. 풀었던 연습을 다시 볼 수 있어요.</p>' : `<p><b>${ex.name}</b></p><p class="soft">${solved ? '오늘 연습을 마쳤어요.' : n === 0 ? '먼저 ‘이번 주’의 짧은 글을 읽고 풀면 좋아요.' : '하루에 하나씩, 5분 안에 풀 수 있어요.'}</p>`}
-    <div class="acts two">${button('이번 주 글 읽기', 'data-open="#/week"')}${over ? '' : button(solved ? '연습 다시 보기' : '연습 풀기', `data-open="#/practice/${n + 1}"`)}</div></section>`;
+    <div class="acts">${button('이번 주 글 읽기', 'data-open="#/week"')}${over ? '' : button(solved ? '연습 다시 보기' : '연습 풀기', `data-open="#/practice/${n + 1}"`)}</div></section>`;
 }
 const settingsKey = () => `<button type="button" class="key" data-open="#/more" aria-label="설정">${icon('more')}</button>`;
 
@@ -132,8 +136,8 @@ const evening = (): Step[] => (pm().none ? ['four', 'good', 'end'] : ['four', 'w
 function eveningBody(step: Step, v: Evening): string {
   switch (step) {
     case 'four': return choices(FOUR, (i) => Boolean(v.four?.includes(i)), 'four', '오늘 실천한 것', 'rows');
-    case 'when': return `${filled(am().shake) ? card('아침에 예상한 순간', am().shake!) : ''}${field('when', v.when, EVENING.when.example, EVENING.when.ask)}${button('오늘은 없었어요', 'data-none="yes"')}`;
-    case 'good': return `${field('good', v.good, EVENING.good.example, EVENING.good.ask)}${button('흔들린 순간 쓰기', 'data-none="no"')}`;
+    case 'when': return `${filled(am().shake) ? card('아침에 예상한 순간', am().shake!) : ''}${field('when', v.when, EVENING.when.example, EVENING.when.ask)}${`<div class="acts">${button('오늘은 없었어요', 'data-none="yes"')}</div>`}`;
+    case 'good': return `${field('good', v.good, EVENING.good.example, EVENING.good.ask)}${`<div class="acts">${button('흔들린 순간 쓰기', 'data-none="no"')}</div>`}`;
     case 'thought': return `${field('thought', v.thought, EVENING.thought.example, EVENING.thought.ask)}${choices(FEEL, (i) => Boolean(v.feel?.includes(i)), 'feel', '그때의 감정')}`;
     case 'worry': return `${choices(WORRY, (i) => v.worry === i, 'worry', '가장 가까운 걱정')}${field('did', v.did, EVENING.did.example, EVENING.did.ask, true)}`;
     case 'end': return `${field('learned', v.learned, EVENING.learned.example, EVENING.learned.ask, true)}${field('next', v.next, EVENING.next.example, EVENING.next.ask, true)}`;
@@ -156,7 +160,7 @@ function drawQuestion(at: 'am' | 'pm', asked: number): void {
   }
   flowBar(at === 'am' ? '아침 기록' : '저녁 기록', n, steps.length);
   view.innerHTML = `<h1 tabindex="-1">${ask}</h1><p class="soft">${help}</p>${body}`;
-  foot.innerHTML = `<p class="need" id="need" role="alert"></p>${n ? button(`${icon('back')}<span class="sr">이전 질문</span>`, 'data-step="-1"', 'prev') : ''}${button(n < steps.length - 1 ? '다음' : '마치기', 'data-step="1"', 'go')}`;
+  foot.innerHTML = `<p class="need" id="need" role="alert"></p>${n ? button(`${icon('back')}<span class="sr">이전 질문</span>`, 'data-step="-1"', 'prev') : ''}${n < steps.length - 1 ? sunKey('다음', 'data-step="1"') : sunKey('마치기', 'data-step="1"', 'check')}`;
 }
 
 function flowBar(title: string, n: number, of: number): void {
@@ -196,8 +200,8 @@ function drawPractice(asked: number): void {
     : field('answer', x.text, e.frame ?? '여기에 적어 보세요', e.ask);
   scene.show(1, isEvening(new Date()) ? 'pm' : 'am');
   flowBar('1주차 연습', n, WEEK1.exercises.length);
-  view.innerHTML = `<h1 tabindex="-1">${e.name}</h1><p>${e.ask}</p>${body}${x.seen ? `<section class="card answer" id="shown" tabindex="-1"><h2 class="label">해설</h2><p>${e.answer}</p></section>${e.pick ? button('다시 풀기', 'data-again-pick') : ''}` : ''}`;
-  foot.innerHTML = x.seen ? button('마치기', 'data-close', 'go') : button('해설 보기', 'data-check', 'go');
+  view.innerHTML = `<h1 tabindex="-1">${e.name}</h1><p>${e.ask}</p>${body}${x.seen ? `<section class="card answer" id="shown" tabindex="-1"><h2 class="label">해설</h2><p>${e.answer}</p></section>${e.pick ? `<div class="acts">${button('다시 풀기', 'data-again-pick')}</div>` : ''}` : ''}`;
+  foot.innerHTML = x.seen ? sunKey('마치기', 'data-close', 'check') : sunKey('해설 보기', 'data-check');
   ready();
 }
 /** The answer opens once something is written or chosen. */
@@ -242,9 +246,9 @@ function drawMore(): void {
   view.innerHTML = `<h1 tabindex="-1" class="sr">설정</h1>
     ${installed() ? '' : `<section><h2>홈 화면에 추가하기</h2>${canPrompt() ? `<p class="soft">설치하면 앱처럼 바로 열려요.</p><div class="acts">${button('홈 화면에 추가', 'data-install', 'go')}</div>` : `<ol class="how">${STEPS[phone].map((s) => `<li>${s}</li>`).join('')}</ol>`}${phone === 'ios' ? '<p class="soft">아이폰에서는 사파리와 홈 화면 앱의 기록이 따로 저장돼요. 사파리에서 이미 썼다면 백업 파일을 저장한 뒤 홈 화면 앱에서 불러오세요.</p>' : ''}</section>`}
     <section class="part"><h2>기록 보관</h2><p>기록은 이 기기의 브라우저에만 저장되고 서버로 보내지 않아요. 브라우저의 사이트 데이터를 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</p>
-      <div class="acts two">${button('백업 파일 저장', 'data-backup')}${button('백업 불러오기', 'data-restore')}</div><input type="file" id="file" accept=".json,application/json" hidden />
+      <div class="acts">${button('백업 파일 저장', 'data-backup')}${button('백업 불러오기', 'data-restore')}</div><input type="file" id="file" accept=".json,application/json" hidden />
       <p class="need calm" id="notice" role="status">${esc(notice)}</p>
-      ${erasing ? `<div class="card"><p>이 기기에 쓴 기록을 모두 지울까요? 되돌릴 수 없어요.</p><div class="acts two">${button('취소', 'data-erase="no"')}${button('모두 지우기', 'data-erase="yes"', 'warn')}</div></div>` : button('모든 기록 지우기', 'data-erase="ask"', 'text')}</section>
+      ${erasing ? `<div class="card"><p>이 기기에 쓴 기록을 모두 지울까요? 되돌릴 수 없어요.</p><div class="acts">${button('취소', 'data-erase="no"')}${button('모두 지우기', 'data-erase="yes"', 'warn')}</div></div>` : button('모든 기록 지우기', 'data-erase="ask"', 'text')}</section>
     <section class="part"><h2>이 앱에 대해</h2><p>짐 머피의 책 『내면 근력』을 읽고 만든 연습장이에요. 책의 내용은 쪽수를 밝히고 풀어 썼으며, 저자나 출판사와는 관계가 없어요.</p>
       <p>아침에 할 행동을 미리 정하는 방식과 저녁에 하루를 돌아보는 질문은 <a href="https://doi.org/10.1037/ccp0000356" target="_blank" rel="noopener noreferrer">Crane 외(2019)</a>와 <a href="https://doi.org/10.1002/smi.3141" target="_blank" rel="noopener noreferrer">Falon 외(2022)</a>의 자기 성찰 연구를 참고했어요.</p>
       <p class="soft">글꼴: <a href="./assets/Pretendard-LICENSE.txt">Pretendard</a>, <a href="./assets/NotoSerifKR-LICENSE.txt">Noto Serif KR</a></p></section>
@@ -285,7 +289,7 @@ function draw(): void {
   document.body.classList.toggle('plain', route.at === 'more');
   document.body.classList.toggle('reading', route.at === 'week' || route.at === 'log');
   foot.innerHTML = '';
-  if (!flow) scene.show(1, isEvening(new Date()) ? 'pm' : 'am');
+  if (route.at === 'week' || route.at === 'log' || route.at === 'more') scene.show(1, isEvening(new Date()) ? 'pm' : 'am');
   switch (route.at) {
     case 'today': drawToday(); break;
     case 'week': drawWeek(); break;
