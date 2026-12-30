@@ -1,4 +1,4 @@
-/* Phone first: the desert as a band on top, the words under it, the keys at the thumb. From 861px the desert takes the
+/* Phone first: the picture as a band on top, the words under it, the keys at the thumb. From 861px the picture takes the
    left side. The sun is the one key that goes on; every other key is as wide as its word. Spacing steps are 8 12 16 24 32;
    keys are at least 44px high; fields are 17px, so iOS does not zoom in. */
 :root {
@@ -6,11 +6,11 @@
   --bg: light-dark(#ffffff, #15182c);
   --ink: light-dark(#20233a, #f0f1fa);
   --soft: light-dark(#575c78, #b3b8d4);
-  /* The mesa's purple in the evening; its blue in the morning is set with the picture's colours below. */
-  --line: light-dark(#ddd6e8, #413a5a);
-  --fill: light-dark(#f5f2f9, #241f38);
-  --act: light-dark(#5b4a7e, #c9b6ea);
-  --on: light-dark(#ffffff, #1d1730);
+  /* The far mountains' blue; at dusk their purple, set with the picture's light below. */
+  --line: light-dark(#d3daea, #394164);
+  --fill: light-dark(#f0f3fa, #1e2440);
+  --act: light-dark(#4a5a94, #b3c2f0);
+  --on: light-dark(#ffffff, #161b38);
   --bad: light-dark(#a3261c, #ffb4a8);
   --wall: light-dark(#2a2e58, #0c0e1c);
   --side: max(20px, env(safe-area-inset-left, 0px));
@@ -61,20 +61,27 @@ button:active { background: var(--fill); }
 /* ---------- The page ---------- */
 .scene { position: relative; height: clamp(168px, 27svh, 260px); background: var(--wall); --open: 1; }
 .reading .scene { height: clamp(88px, 14svh, 124px); }
-.hole { position: absolute; inset: 0; clip-path: inset(calc((1 - var(--open)) * 16%) calc((1 - var(--open)) * 50%) round calc((1 - var(--open)) * 60px)); transition: clip-path .9s cubic-bezier(.3, .7, .2, 1); }
-.hole svg { display: block; width: 100%; height: 100%; }
+.hole { position: absolute; inset: 0; background: var(--air); clip-path: inset(calc((1 - var(--open)) * 16%) calc((1 - var(--open)) * 50%) round calc((1 - var(--open)) * 60px)); transition: clip-path .9s cubic-bezier(.3, .7, .2, 1); }
+/* Four sheets, each on a layer of its own, so only the sun is drawn again while it moves: sky, sun, land, and the air before it. */
+.hole svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
+.fall { position: absolute; inset: 0; overflow: hidden; }
+.fall::before, .fall::after { position: absolute; inset: calc(-1 * var(--tile)) -80px -40px; background: var(--drop) 0 0 / var(--tile); animation: fall var(--pace) linear infinite; }
+@keyframes fall { to { transform: translateY(var(--tile)); } }
+[data-weather=rain] .fall::before { content: ""; --drop: url(./scene/rain.svg); --tile: 190px; --pace: .85s; rotate: 7deg; opacity: calc(var(--wet) * .6); }
+[data-weather=rain] .fall::after { content: ""; --drop: url(./scene/rain.svg); --tile: 300px; --pace: .8s; rotate: 7deg; opacity: var(--wet); }
+[data-weather=snow] .fall::before { content: ""; --drop: url(./scene/snow.svg); --tile: 170px; --pace: 15s; rotate: -5deg; opacity: .7; }
+[data-weather=snow] .fall::after { content: ""; --drop: url(./scene/snow.svg); --tile: 310px; --pace: 14s; rotate: 6deg; opacity: .95; }
 
 /* 오늘's key lies over the whole picture, its word and arrow at the sun. One unit of the drawing is --u wide. */
-.sun { transform-box: fill-box; transform-origin: center; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
-[data-sun=key] .sun { transform: translateY(-64px) scale(1.1); }
-[data-sun=set] .sun { transform: translateY(44px); }
+.rise { transform-box: fill-box; transform-origin: center; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+:is([data-sun=key], [data-sun=up]) .rise { transform: translateY(-64px) scale(1.1); }
 #start { position: absolute; inset: 0; overflow: hidden; container-type: size; pointer-events: none; }
 .start, .breath { --u: max(calc(100cqw / 900), calc(100cqh / var(--tall))); --x: calc(50cqw + 140 * var(--u)); }
 .start { --y: calc((576 - var(--top)) * var(--u)); --r: calc(81.4 * var(--u)); position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 0; pointer-events: auto; color: var(--say); font-size: 18px; }
 .start:active { background: none; }
 .start span { position: absolute; right: calc(100cqw - var(--x) + var(--r) + 20px); top: var(--y); translate: 0 -50%; white-space: nowrap; }
-.start i { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); display: grid; place-items: center; width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 8px rgb(255 236 196 / .3); color: var(--mark); transition: scale .15s ease; animation: lit .5s .5s backwards; }
-.scene:has(.start:active) .sun { transform: translateY(-64px) scale(1.02); transition-duration: .15s; }
+.start i { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); display: grid; place-items: center; width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; box-shadow: 0 0 0 8px rgb(255 244 214 / .26); color: var(--mark); transition: scale .15s ease; animation: lit .5s .5s backwards; }
+.scene:has(.start:active) .rise { transform: translateY(-64px) scale(1.02); transition-duration: .15s; }
 .start:active i { scale: .93; }
 .start:focus-visible { outline: 0; }
 .start:focus-visible i { box-shadow: 0 0 0 3px #1d2150, 0 0 0 6px #fff; }
@@ -83,7 +90,7 @@ button:active { background: var(--fill); }
 /* The pause: a tall sky, and the sun up for four seconds and down for six. */
 .breathing .app .scene { flex: 1 1 0; height: auto; min-height: 160px; }
 .breathing .app .view { flex: 0 1 auto; }
-[data-sun=breath] .sun { animation: breath 10s cubic-bezier(.4, 0, .6, 1) infinite; }
+[data-sun=breath] .rise { animation: breath 10s cubic-bezier(.4, 0, .6, 1) infinite; }
 @keyframes breath { 0%, 100% { transform: translateY(30px); } 40% { transform: translateY(-130px) scale(1.2); } }
 .breath { position: absolute; right: calc(100cqw - var(--x) + 89 * var(--u) + 20px); top: calc(50cqh + (545 - var(--top) - var(--tall) / 2) * var(--u)); translate: 0 -50%; color: var(--say); font: 400 24px/1.4 "Noto Serif KR", serif; text-align: right; white-space: nowrap; }
 .breath span { animation: words 10s infinite; }
@@ -186,13 +193,20 @@ section > h2 + .how, section > h2 + p { margin-top: 0; }
 
 /* ---------- The light ---------- */
 @media (prefers-color-scheme: dark) { .hole { filter: brightness(.82); } }
-:root { --s1: #1d2150; --s2: #6b5a93; --s3: #f0a58f; --sun: #ffd9a8; --m1: #8d6a99; --m2: #5b4a7e; --m2s: #483b6a; --g1: #c98978; --g2: #6e4a66; --way: #e4ac91; --dune: #57406a; --edge: #a86f7c; --c1: #2f4a52; --c2: #4f6f68; --st: .9; --say: #fff; --mark: #3b2f58; }
-:root[data-light=am] { --s1: #7fb2dd; --s2: #c5dcec; --s3: #ffe3bd; --sun: #ffe08a; --m1: #a9b6d3; --m2: #8794bb; --m2s: #7280aa; --g1: #ecc592; --g2: #c98f62; --way: #fbe3bd; --dune: #b97f5d; --edge: #f0c796; --c1: #4a7a5c; --c2: #7aa67c; --st: 0; --say: #1d2150; --mark: #2a3768; --line: light-dark(#d3daea, #394164); --fill: light-dark(#f0f3fa, #1e2440); --act: light-dark(#4a5a94, #b3c2f0); }
-.s1 { stop-color: var(--s1); } .s2 { stop-color: var(--s2); } .s3 { stop-color: var(--s3); }
-.g1 { stop-color: var(--g1); } .g2 { stop-color: var(--g2); }
-.sun { fill: var(--sun); } .m1 { fill: var(--m1); } .m2 { fill: var(--m2); } .m2s { fill: var(--m2s); }
-.way { fill: var(--way); } .dune { fill: var(--dune); } .edge { fill: var(--edge); } .c1 { fill: var(--c1); } .c2 { fill: var(--c2); }
-.stars { fill: #fff; opacity: var(--st); }
+/* The hour (data-light) and the weather (data-weather) are set by scene.ts. --say is the word on the sky. */
+:root { --air: #b9e1ef; --sun: #ffe493; --core: #fff6cf; --halo: #fff4cc; --shine: .8; --fog: #e9eeef; --wet: .62; --moon: 0; --say: #1d2150; --mark: #2a3768; }
+:root[data-light=dawn] { --air: #dccbe0; --sun: #ffcf92; --core: #ffeccb; --halo: #ffe0b4; --fog: #ebe3e8; }
+:root[data-light=dusk] { --air: #70528a; --sun: #ffd08f; --core: #ffe9c4; --halo: #f0a884; --shine: .3; --fog: #7f7196; --wet: .34; --say: #fff; --mark: #3b2f58; --line: light-dark(#ddd6e8, #413a5a); --fill: light-dark(#f5f2f9, #241f38); --act: light-dark(#5b4a7e, #c9b6ea); --on: light-dark(#ffffff, #1d1730); }
+:root[data-light=night] { --air: #272d70; --sun: #efe9d2; --core: #fbf8ea; --halo: #c3cfff; --shine: .45; --fog: #434c7a; --wet: .3; --moon: .12; --say: #fff; }
+/* A closed sky: a pale sun through the cloud, and quieter colours under it. */
+:root:is([data-weather=overcast], [data-weather=fog], [data-weather=rain], [data-weather=snow]) { --sun: #f3ead2; --core: #fbf6e8; --halo: #fbf6e6; --shine: .5; }
+:root:is([data-weather=overcast], [data-weather=fog], [data-weather=rain], [data-weather=snow])[data-light=dawn] { --sun: #f6dfc9; --core: #fcefe2; }
+:root:is([data-weather=overcast], [data-weather=fog], [data-weather=rain], [data-weather=snow])[data-light=dusk] { --sun: #ecd0b8; --core: #f6e4d3; --halo: #e9bfae; --shine: .32; }
+:root:is([data-weather=overcast], [data-weather=fog], [data-weather=rain], [data-weather=snow])[data-light=night] { --sun: #d8dcec; --core: #e8ebf5; --halo: #aebaf0; --shine: .28; }
+[data-weather=overcast] .land { filter: saturate(.62) brightness(.94); }
+[data-weather=fog] .land { filter: saturate(.5); }
+[data-weather=rain] .land { filter: saturate(.55) brightness(.84); }
+.breath, .start span { text-shadow: 0 0 14px var(--air); }
 
 /* A phone on its side: the breathing sun keeps its height beside the words. */
 @media (min-aspect-ratio: 3/2) and (max-width: 860px) {
@@ -200,7 +214,7 @@ section > h2 + .how, section > h2 + p { margin-top: 0; }
   .breathing .app .scene { grid-row: 1 / -1; }
 }
 
-/* ---------- A wide window: the desert on the left, the same screens on the right ---------- */
+/* ---------- A wide window: the picture on the left, the same screens on the right ---------- */
 @media (min-width: 861px) {
   :root { --side: clamp(32px, 6vw, 88px); --tabs: 0px; }
   h1 { font-size: 34px; }
@@ -220,4 +234,4 @@ section > h2 + .how, section > h2 + p { margin-top: 0; }
   .flow .view { overflow: visible; padding-top: 40px; }
   .flow .foot { max-width: 760px; }
 }
-@media (prefers-reduced-motion: reduce) { .hole, .flow .scene, .sun, .sun-key i, .start i { transition: none; } .start i, [data-sun=breath] .sun { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hole, .flow .scene, .rise, .sun-key i, .start i { transition: none; } .start i, [data-sun=breath] .rise, .fall::before, .fall::after { animation: none; } }

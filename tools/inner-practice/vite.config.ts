@@ -36,7 +36,7 @@ function fontLicences(): Plugin {
 // The built page keeps the CSP as written.
 export function devCsp(html: string): string {
   return html.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]*)/, (_whole, head: string, policy: string) =>
-    head + policy.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'").replace("connect-src 'none'", "connect-src 'self' ws: wss:"),
+    head + policy.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'").replace('connect-src ', "connect-src 'self' ws: wss: "),
   );
 }
 

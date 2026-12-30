@@ -1,57 +1,59 @@
-// The desert seen through an opening in a wall. Each answered question widens the opening; the light is the morning's
-// or the evening's. The author wrote the book in the Arizona desert. On 오늘 the sun is the key that starts the questions:
-// it stands above the mesa while there is something to write, and has set once the evening is written. In the pause it
-// rises and sets with the breath.
-const cactus = (x: number, y: number, s: number) =>
-  `<g transform="translate(${x} ${y}) scale(${s})"><path class="c1" d="M-11 0V-150a11 11 0 0 1 22 0V0zM-11-62h-22a19 19 0 0 1-19-19v-26a9 9 0 0 1 18 0v24a4 4 0 0 0 4 4h19zM11-44h26a19 19 0 0 0 19-19v-42a9 9 0 0 0-18 0v40a4 4 0 0 1-4 4H11z"/><path class="c2" d="M2-160a11 11 0 0 1 9 10V0H2zM47-114a9 9 0 0 1 9 9v42a19 19 0 0 1-19 19H11v-7h24a13 13 0 0 0 12-13z"/></g>`;
-const STARS = [[90, 90], [210, 170], [330, 70], [470, 140], [610, 60], [720, 190], [820, 100], [150, 280], [560, 250], [690, 310], [400, 230], [260, 330], [90, 450], [330, 470], [470, 430], [790, 460]];
+// The picture on top: from a hill with an old road, down to a town by a lake, mountains behind it. It is painted by
+// scripts/paint for each hour, under an open or a closed sky, green or under snow; here the sheets are laid over each
+// other with the sun between them. The picture is seen through an opening that widens with each answered question. On 오늘
+// the sun is the key that starts the questions; in the pause it rises and sets with the breath. At night it is the moon.
+import type { Hour, Weather } from './sky';
 
-const SVG = `<svg aria-hidden="true"><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset=".72" class="s2"/><stop offset="1" class="s3"/></linearGradient>
-<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g1"/><stop offset="1" class="g2"/></linearGradient></defs>
-<rect width="900" height="820" fill="url(#sky)"/>
-<g class="stars">${STARS.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 2.4 : 3.6}"/>`).join('')}</g>
-<circle class="sun" cx="590" cy="640" r="74"/>
-<path class="m1" d="M0 720c40-6 58-52 92-58 60-8 128-4 168 0 22 4 30 44 58 52 60 10 92-2 126-30 26-22 40-30 78-30h120c30 0 40 38 70 54 60 26 120 10 188 2v160H0z"/>
-<path class="m2" d="M0 790c70-40 120-36 190-22 90 18 140 30 230 8 70-18 96-66 150-70 40-2 96-4 128 0 30 6 44 48 84 58 40 8 80 0 118-10v150H0z"/>
-<path class="m2s" d="M698 706c30 6 44 48 84 58 40 8 80 0 118-10v150H740c-10-70-20-150-42-198z"/>
-<path d="M0 850c160-46 320-30 470-10 170 22 300 0 430-24v384H0z" fill="url(#sand)"/>
-<path class="way" d="M512 846c-40 26 70 44 20 82-56 42-190 60-170 122 14 44 96 70 74 150h250c20-96-110-120-112-172-2-50 96-58 104-106 6-42-110-46-92-76z"/>
-<path class="dune" d="M0 1010c120-50 210-34 300 24 60 40 90 96 100 166H0z"/><path class="edge" d="M0 1010c120-50 210-34 300 24 60 40 90 96 100 166h-22c-14-62-46-112-96-146C200 1000 110 990 0 1034z"/>
-${cactus(176, 1010, 1.25)}${cactus(742, 934, .8)}${cactus(842, 1150, 1.7)}
-</svg>`;
+const SHEETS = import.meta.glob<string>('./scene/*.webp', { eager: true, query: '?url', import: 'default' });
+const sheet = (name: string) => SHEETS[`./scene/${name}.webp`];
+const SVG = `<svg aria-hidden="true"><image width="900" height="830" preserveAspectRatio="none"/></svg>
+<svg aria-hidden="true"><defs><radialGradient id="halo"><stop offset=".36" stop-color="var(--halo)"/><stop offset=".6" stop-color="var(--halo)" stop-opacity=".32"/><stop offset="1" stop-color="var(--halo)" stop-opacity="0"/></radialGradient><radialGradient id="disc"><stop offset=".3" stop-color="var(--core)"/><stop offset="1" stop-color="var(--sun)"/></radialGradient></defs>
+<g class="rise"><circle cx="590" cy="640" r="200" fill="url(#halo)" opacity="var(--shine)"/><circle class="sun" cx="590" cy="640" r="74" fill="url(#disc)"/><path fill="#6f7bab" opacity="var(--moon)" d="M540 612c8-20 34-28 46-12s-4 26-20 30-30-4-26-18zM606 592c10-6 24 0 22 10s-18 12-24 4-4-10 2-14zM612 652c12-12 36-8 38 8s-18 30-34 24-14-22-4-32zM556 668c8-4 20 2 18 12s-16 12-22 4-4-12 4-16z"/></g></svg>
+<svg aria-hidden="true" class="land"><image width="900" height="1200" preserveAspectRatio="none"/></svg>
+<svg aria-hidden="true"><defs><linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--fog)" stop-opacity="0"/><stop offset=".24" stop-color="var(--fog)" stop-opacity=".7"/><stop offset=".46" stop-color="var(--fog)" stop-opacity=".9"/><stop offset=".72" stop-color="var(--fog)" stop-opacity=".4"/><stop offset="1" stop-color="var(--fog)" stop-opacity=".16"/></linearGradient></defs><rect y="590" width="900" height="610" fill="url(#fog)" opacity="0"/></svg><div class="fall"></div>`;
+/** How thick the air stands over the valley. */
+const FOG: Record<Weather, number> = { clear: 0, clouds: 0, overcast: 0.14, fog: 1, rain: 0.42, snow: 0.3 };
 
-export type Sun = 'key' | 'low' | 'set' | 'breath';
+export type Sun = 'key' | 'up' | 'low' | 'breath';
 export interface Scene {
-  /** `over` lies on the picture: 오늘's key, or the pause's words. `sun` is for those two. */
-  show(opening: number, light: 'am' | 'pm', sun?: Sun, over?: string): void;
+  /** `over` lies on the picture: 오늘's key, or the pause's words. `sun` is for those two, and for 오늘 once the evening is written. */
+  show(opening: number, sun?: Sun, over?: string): void;
+  under(hour: Hour, weather: Weather): void;
 }
 
 export function drawScene(el: HTMLElement): Scene {
   el.innerHTML = `<div class="hole">${SVG}</div><div id="start"></div>`;
-  const svg = el.querySelector('svg')!, key = el.querySelector<HTMLElement>('#start')!;
+  const sheets = [...el.querySelectorAll('svg')], [sky, land] = el.querySelectorAll('image'), air = sheets[3].querySelector('rect')!, key = el.querySelector<HTMLElement>('#start')!;
   const wide = matchMedia('(min-width: 861px)'), lying = matchMedia('(min-aspect-ratio: 3/2)');
   let whole = false, breath = false, drawn = '';
   // A phone shows a low band of it, lower still when it lies on its side. 오늘 keeps the sky from the sun up, where the key is; the other screens keep the
   // horizon in the middle, and the pause a tall sky. The style sheet works out the sun's place from the same three numbers.
   const frame = () => {
     const [top, height] = wide.matches ? [0, 1200] : breath ? [250, 760] : whole ? [lying.matches ? 484 : 460, 560] : [470, 560];
-    svg.setAttribute('viewBox', `0 ${top} 900 ${height}`);
-    svg.setAttribute('preserveAspectRatio', `xMid${whole && !breath ? 'YMin' : 'YMid'} slice`);
+    for (const svg of sheets) {
+      svg.setAttribute('viewBox', `0 ${top} 900 ${height}`);
+      svg.setAttribute('preserveAspectRatio', `xMid${whole && !breath ? 'YMin' : 'YMid'} slice`);
+    }
     el.style.setProperty('--top', String(top));
     el.style.setProperty('--tall', String(height));
   };
   for (const query of [wide, lying]) query.addEventListener('change', frame);
   frame();
+  const put = (image: SVGImageElement, name: string) => { if (image.getAttribute('href') !== sheet(name)) image.setAttribute('href', sheet(name)); };
   return {
-    show(opening, light, sun, over = '') {
+    show(opening, sun, over = '') {
       whole = sun !== undefined;
       breath = sun === 'breath';
       frame();
       el.style.setProperty('--open', String(opening));
       el.dataset.sun = sun ?? 'low';
       if (drawn !== over) key.innerHTML = drawn = over;
-      document.documentElement.dataset.light = light;
+    },
+    under(hour, weather) {
+      Object.assign(document.documentElement.dataset, { light: hour, weather });
+      put(sky, `sky-${hour}-${weather === 'clear' || weather === 'clouds' ? weather : 'grey'}`);
+      put(land, `land-${hour}-${weather === 'snow' ? 'snow' : 'fair'}`);
+      air.setAttribute('opacity', String(FOG[weather]));
     },
   };
 }
