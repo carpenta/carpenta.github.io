@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "test:e2e:webkit": "playwright test --config playwright.webkit.config.ts",
     "typecheck": "tsc --noEmit",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "paint": "bun scripts/paint.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

@@ -32,9 +32,9 @@ describe('the page', () => {
     expect(page).toContain(`<title>${NAME}</title>`);
     expect(page).toContain(`apple-mobile-web-app-title" content="${NAME}"`);
   });
-  it('may load only its own files and send nothing', () => {
-    expect(page).toContain("default-src 'self'; script-src 'self'; connect-src 'none'");
-    expect(devCsp(page)).toContain("connect-src 'self' ws: wss:");
+  it('may load only its own files, and ask no one but the weather service', () => {
+    expect(page).toContain("default-src 'self'; script-src 'self'; connect-src https://api.open-meteo.com; img-src 'self' data:");
+    expect(devCsp(page)).toContain("connect-src 'self' ws: wss: https://api.open-meteo.com;");
   });
   it('tells an iPad from a Mac by its touch screen', () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';

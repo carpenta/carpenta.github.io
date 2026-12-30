@@ -395,7 +395,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('the sun in the picture starts the questions, is the pause between them, and has set once the evening is written', async ({ page }) => {
+test('the sun in the picture starts the questions, is the pause between them, and is no key once the evening is written', async ({ page }) => {
   await at(page, TODAY, '10:00');
   await seed(page, { version: 1, days: { [TODAY]: { am: PLANNED } }, practice: {} });
   await expect(page.locator('.start')).toHaveText('잠깐 멈추기');
@@ -414,19 +414,30 @@ test('the sun in the picture starts the questions, is the pause between them, an
   await tap(page, '닫기');
   await expect(page.getByRole('button', { name: '이어서 쓰기', exact: true })).toBeVisible();
   await seed(page, { version: 1, days: { '2026-12-30': { pm: { learned: '듣기', done: true } } }, practice: {} });
-  await expect(page.locator('#scene')).toHaveAttribute('data-sun', 'set');
+  await expect(page.locator('#scene')).toHaveAttribute('data-sun', 'up');
   await expect(page.locator('.start')).toHaveCount(0);
 });
 
-for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['잠깐 멈추기', '14:20'], ['저녁 기록 쓰기', '21:00'], ['들이쉬어요', '14:20'], ['들이쉬어요', '21:00']] as const) {
+/** The app as it is with a town picked and this weather there. */
+const WEATHERS = { clear: 0, clouds: 2, overcast: 3, fog: 45, rain: 61, snow: 73 };
+const underSky = (page: Page, day: string, time: string, code: number) => page.evaluate(([c, at]) => { localStorage.setItem('inner-practice:place:v1', 'seoul'); localStorage.setItem('inner-practice:weather:v1', JSON.stringify({ place: 'seoul', code: c, at })); }, [code, new Date(`${day}T${time}:00+09:00`).getTime()] as const);
+
+for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['잠깐 멈추기', '14:20'], ['저녁 기록 쓰기', '17:20'], ['저녁 기록 쓰기', '21:00'], ['들이쉬어요', '07:30'], ['들이쉬어요', '14:20'], ['들이쉬어요', '17:20'], ['들이쉬어요', '21:00']] as const) {
   for (const size of [{ width: 360, height: 560 }, { width: 390, height: 844 }, { width: 800, height: 360 }, { width: 1280, height: 800 }]) {
-    test(`${name} at ${day} reads on the sky at ${size.width}×${size.height}`, async ({ page }, info) => {
+    test(`${name} at ${day} reads on every sky at ${size.width}×${size.height}`, async ({ page }, info) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize(size);
       await at(page, '2026-12-30', day);
       const breath = name === '들이쉬어요';
       await seed(page, { version: 1, days: { [TODAY]: { am: name === '잠깐 멈추기' ? PLANNED : {} } }, practice: {} });
-      if (breath) await page.goto('/#/now/1');
+      for (const [weather, code] of Object.entries(WEATHERS)) {
+      await underSky(page, '2026-12-30', day, code);
+      await page.goto(breath ? '/#/now/1' : '/');
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-weather', weather);
+      await page.evaluate(() => Promise.all([...document.querySelectorAll('image')].map((i) => { const image = new Image(); image.src = i.getAttribute('href')!; return image.decode(); })));
+      // A drop or a flake passes the word in a moment; what stays behind it is measured.
+      await page.locator('.fall').evaluate((el) => { el.hidden = true; });
       const start = breath ? page.locator('.breath') : page.getByRole('button', { name, exact: true });
       const text = start.locator('span').first();
       if (breath) await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 0; } });
@@ -459,10 +470,81 @@ for (const [name, day] of [['아침 기록 쓰기', '07:30'], ['잠깐 멈추기
         for (let i = 0; i < data.length; i += 4) { const [hi, lo] = [word, light(data[i], data[i + 1], data[i + 2])].sort((x, y) => y - x); worst = Math.min(worst, (hi + 0.05) / (lo + 0.05)); }
         return worst;
       }, [shot, ink] as const);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
+      expect(ratio, weather).toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 }
+
+test('the picture follows the hour, and the weather of the town the reader picks', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); // So that the test sees the request itself.
+  const page = await context.newPage();
+  const asked: string[] = [];
+  let code = 73;
+  await context.route('https://api.open-meteo.com/**', (route) => {
+    asked.push(route.request().url());
+    return code < 0 ? route.abort() : route.fulfill({ json: { current: { weather_code: code } }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  const html = page.locator('html');
+  for (const [time, hour] of [['06:20', 'night'], ['07:30', 'dawn'], ['12:00', 'day'], ['17:20', 'dusk'], ['21:00', 'night']]) {
+    await at(page, TODAY, time);
+    await page.goto('/');
+    await page.reload();
+    await expect(html).toHaveAttribute('data-light', hour);
+    await expect(html).toHaveAttribute('data-weather', 'clear');
+  }
+  expect(asked).toEqual([]);
+
+  await tap(page, '지역 고르기');
+  await tap(page, '제주');
+  await expect(html).toHaveAttribute('data-weather', 'snow');
+  await expect(page.getByRole('button', { name: '제주', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#view [aria-pressed=true]')).toHaveCount(1);
+  await expect(page.locator('#weather')).toHaveText('지금 제주 날씨: 눈');
+  expect(asked).toEqual(['https://api.open-meteo.com/v1/forecast?latitude=33.5&longitude=126.53&current=weather_code']);
+  await page.reload();
+  await expect(html).toHaveAttribute('data-weather', 'snow'); // Remembered: not asked again.
+  expect(asked).toHaveLength(1);
+  expect(await stored(page)).toBeNull(); // Not among the records.
+
+  await expect(page.locator('#weather')).toHaveText('지금 제주 날씨: 눈');
+  code = 61;
+  await tap(page, '서울');
+  await expect(page.locator('#weather')).toHaveText('지금 서울 날씨: 비');
+  await expect(html).toHaveAttribute('data-weather', 'rain');
+  code = -1;
+  await tap(page, '부산');
+  await expect(page.locator('#weather')).toHaveText('날씨를 받지 못했어요. 지금은 시각에만 맞춰 그려요.');
+  await expect(html).toHaveAttribute('data-weather', 'clear');
+  await tap(page, '날씨 없이');
+  await expect(page.locator('#weather')).toHaveText('지금은 시각에만 맞춰 그려요.');
+  const before = asked.length;
+  await page.reload();
+  await tap(page, '닫기');
+  await expect(heading(page)).toHaveText('오늘 하루를 돌아봐요');
+  await expect(page.getByRole('heading', { name: '풍경에 날씨 담기' })).toHaveCount(0);
+  expect(asked).toHaveLength(before);
+  await context.close();
+});
+
+test('the offer on 오늘 can be turned down, and asks no one', async ({ page }) => {
+  await at(page, TODAY, '12:00');
+  await page.goto('/');
+  await tap(page, '날씨 없이 보기');
+  await expect(page.getByRole('heading', { name: '풍경에 날씨 담기' })).toHaveCount(0);
+  await page.reload();
+  await expect(heading(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: '풍경에 날씨 담기' })).toHaveCount(0);
+});
+
+test('the moon breathes at night, and the words say so', async ({ page }) => {
+  await at(page, TODAY, '21:00');
+  await page.goto('/#/now/1');
+  await expect(page.locator('#view')).toContainText('달이 뜨면 4초 동안 들이쉬고, 달이 지면 6초 동안');
+  await at(page, TODAY, '14:20');
+  await page.reload();
+  await expect(page.locator('#view')).toContainText('해가 뜨면 4초 동안');
+});
 
 test('keeps the field and the keys in view over the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

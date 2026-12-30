@@ -10,6 +10,7 @@ import { NAME } from './name';
 import { registerOffline } from './offline';
 import { comesBack, COMES_BACK, dayNumber, empty, learnedDays, merge, sentence, settled, underWay, writeMoment, yesterdaysPlan, type Evening, type Moment, type Morning } from './records';
 import { drawScene } from './scene';
+import { askWeather, PLACES, Sky, type Weather } from './sky';
 import { KEY, Store } from './store';
 import { followViewport } from './viewport';
 
@@ -20,6 +21,7 @@ function browserStorage(): Storage | null { try { return window.localStorage; } 
 const store = new Store(browserStorage());
 const [bar, view, foot, tabs] = [$('bar'), $('view'), $('foot'), $('tabs')];
 const scene = drawScene($('scene'));
+const sky = new Sky(browserStorage(), askWeather);
 
 /* ---------- Where the reader is: one address a screen, so the phone's back button steps back a question ---------- */
 
@@ -112,7 +114,7 @@ function drawToday(): void {
   // Between the two, the day's one key is the pause.
   const daytime = Boolean(morning.done) && !evenings && !night.done;
   const key = night.done ? '' : daytime ? sunKey('잠깐 멈추기', 'data-now', 'go', 'start') : start(evenings ? 'pm' : 'am');
-  scene.show(1, evenings || night.done ? 'pm' : 'am', night.done ? 'set' : 'key', key);
+  scene.show(1, night.done ? 'up' : 'key', key);
   let main: string;
   if (night.done) {
     main = `<h1 tabindex="-1">오늘 기록을 마쳤어요</h1><div class="card"><p class="label">오늘 알게 된 것</p><p class="said">${esc(night.learned)}</p></div><p class="soft">${COMES_BACK[0]}일 뒤에 이 문장을 다시 보여 드릴게요.</p>
@@ -137,7 +139,8 @@ function drawToday(): void {
     ${old ? `<section class="part" id="again"><h2>전에 남긴 문장</h2>${editing ? '' : `<p class="said">${esc(sentence(store.day(old)))}</p>`}${editing ? `${field('newsay', sentence(store.day(old)), '', '고쳐 쓴 문장')}<div class="acts">${button('고친 문장 저장', 'data-again="save"', 'go')}</div>` : `<p class="soft">${dayTitle(old)}에 썼어요. 지금도 그렇게 생각하나요?</p><div class="acts">${button('네, 그래요', 'data-again="same"')}${button('고쳐 쓰기', 'data-again="edit"')}</div>`}</section>` : ''}
     ${daytime ? '' : `<section class="part"><h2>마음이 흔들릴 때</h2><p class="soft">숨을 고르고, 지금 할 수 있는 일을 하나 정해요. 1분이면 돼요.</p><div class="acts">${button('잠깐 멈추기', 'data-now')}</div></section>`}
     <section class="part"><h2>${over ? '1주차 연습 다시 보기' : '오늘의 연습'}</h2>${over ? '<p class="soft">지금은 1주차까지만 들어 있어요. 풀었던 연습을 다시 볼 수 있어요.</p>' : `<p><b>${ex.name}</b></p><p class="soft">${solved ? '오늘 연습을 마쳤어요.' : n === 0 ? '먼저 ‘이번 주’의 짧은 글을 읽고 풀면 좋아요.' : '하루에 하나씩, 5분 안에 풀 수 있어요.'}</p>`}
-    <div class="acts">${button('이번 주 글 읽기', 'data-open="#/week"')}${over ? '' : button(solved ? '연습 다시 보기' : '연습 풀기', `data-open="#/practice/${n + 1}"`)}</div></section>`;
+    <div class="acts">${button('이번 주 글 읽기', 'data-open="#/week"')}${over ? '' : button(solved ? '연습 다시 보기' : '연습 풀기', `data-open="#/practice/${n + 1}"`)}</div></section>
+    ${sky.place === null ? `<section class="part"><h2>풍경에 날씨 담기</h2><p class="soft">위쪽 그림은 지금 시각에 맞춰 바뀌어요. 지역을 고르면 그곳의 날씨도 Open-Meteo에서 받아 와 담아요. 쓴 기록은 보내지 않아요.</p><div class="acts">${button('지역 고르기', 'data-open="#/more"')}${button('날씨 없이 보기', 'data-place=""')}</div></section>` : ''}`;
 }
 /** What was written in the day's pauses, one a line. */
 const noted = () => (moments().length ? card('오늘 적어 둔 일', moments().map((m) => `${m.at}  ${m.what?.trim() || m.act!.trim()}`).join('\n')) : '');
@@ -178,8 +181,8 @@ function drawQuestion(at: 'am' | 'now' | 'pm', asked: number): void {
   const n = Math.min(asked, steps.length - 1);
   const breathing = at === 'now' && n === 0;
   document.body.classList.toggle('breathing', breathing);
-  if (breathing) scene.show(1, light(), 'breath', '<p class="breath" aria-hidden="true"><span>들이쉬어요</span><span>내쉬어요</span></p>');
-  else scene.show(0.16 + (0.84 * n) / (steps.length - 1), at === 'now' ? light() : at);
+  if (breathing) scene.show(1, 'breath', '<p class="breath" aria-hidden="true"><span>들이쉬어요</span><span>내쉬어요</span></p>');
+  else scene.show(0.16 + (0.84 * n) / (steps.length - 1));
   let ask: string, help: string, body: string;
   if (at === 'am') {
     const q = MORNING[n];
@@ -188,6 +191,7 @@ function drawQuestion(at: 'am' | 'now' | 'pm', asked: number): void {
     body = `${filled(before) ? card(n === 1 ? '오늘 집중할 일' : '마음이 흔들릴 것 같은 때', before!) : ''}${field(q.id, am()[q.id], q.example, q.ask)}`;
   } else if (at === 'now') {
     ({ ask, help } = PAUSE[MOMENT[n]]);
+    if (breathing && sky.hour() === 'night') help = help.replaceAll('해가', '달이'); // What rises in the picture then.
     body = pauseBody(MOMENT[n]);
   } else {
     ({ ask, help } = EVENING[evening()[n]]);
@@ -236,7 +240,7 @@ function drawPractice(asked: number): void {
   const body = e.pick
     ? `<div class="rows" role="group" aria-label="${e.name}" data-group="pick">${e.pick.options.map((t, i) => `<button type="button" data-i="${i}" aria-pressed="${Boolean(x.pick?.includes(i))}" ${x.seen ? 'disabled' : ''}><span class="box">${icon('check')}</span><span class="grow">${t}</span>${x.seen && e.pick!.right.includes(i) ? '<span class="tag done">정답</span>' : ''}</button>`).join('')}</div>`
     : field('answer', x.text, e.frame ?? '여기에 적어 보세요', e.ask);
-  scene.show(1, light());
+  scene.show(1);
   flowBar('1주차 연습', n, WEEK1.exercises.length);
   view.innerHTML = `<h1 tabindex="-1">${e.name}</h1><p>${e.ask}</p>${body}${x.seen ? `<section class="card answer" id="shown" tabindex="-1"><h2 class="label">해설</h2><p>${e.answer}</p></section>${e.pick ? `<div class="acts">${button('다시 풀기', 'data-again-pick')}</div>` : ''}` : ''}`;
   foot.innerHTML = x.seen ? sunKey('마치기', 'data-close', 'check') : sunKey('해설 보기', 'data-check');
@@ -284,6 +288,8 @@ function drawMore(): void {
   bar.innerHTML = `<button type="button" class="key" data-close aria-label="닫기">${icon('close')}</button><p>설정</p>`;
   view.innerHTML = `<h1 tabindex="-1" class="sr">설정</h1>
     ${installed() ? '' : `<section><h2>홈 화면에 추가하기</h2>${canPrompt() ? `<p class="soft">설치하면 앱처럼 바로 열려요.</p><div class="acts">${button('홈 화면에 추가', 'data-install', 'go')}</div>` : `<ol class="how">${STEPS[phone].map((s) => `<li>${s}</li>`).join('')}</ol>`}${phone === 'ios' ? '<p class="soft">아이폰에서는 사파리와 홈 화면 앱의 기록이 따로 저장돼요. 사파리에서 이미 썼다면 백업 파일을 저장한 뒤 홈 화면 앱에서 불러오세요.</p>' : ''}</section>`}
+    <section class="part"><h2>풍경</h2><p>위쪽 그림은 지금 시각에 맞춰 새벽, 낮, 해&nbsp;질&nbsp;녘, 밤으로 바뀌어요. 지역을 고르면 그곳의 날씨도 담아요.</p>${places()}<p id="weather" role="status">${weatherNow()}</p>
+      <p class="soft">날씨는 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>에서 받아요(<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, 여섯 가지로 묶어 그림). 그때 고른 도시의 위치와 접속 주소(IP)가 전해져요. 휴대폰의 실제 위치는 묻지 않고, 쓴 기록은 보내지 않아요.</p></section>
     <section class="part"><h2>기록 보관</h2><p>기록은 이 기기의 브라우저에만 저장되고 서버로 보내지 않아요. 브라우저의 사이트 데이터를 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</p>
       <div class="acts">${button('백업 파일 저장', 'data-backup')}${button('백업 불러오기', 'data-restore')}</div><input type="file" id="file" accept=".json,application/json" hidden />
       <p class="need calm" id="notice" role="status">${esc(notice)}</p>
@@ -322,7 +328,24 @@ function say(text: string): void { notice = text; if (route.at === 'more') draw(
 
 /* ---------- Drawing and events ---------- */
 
-const light = () => (isEvening(new Date()) ? 'pm' : 'am');
+/** The picture follows the hour and, where a town is picked, its weather. */
+function look(): void { scene.under(sky.hour(), sky.weather() ?? 'clear'); }
+async function lookOut(): Promise<void> {
+  look();
+  if (!(await sky.refresh())) return;
+  look();
+  const line = document.getElementById('weather');
+  if (line) line.textContent = weatherNow();
+}
+const WEATHER: Record<Weather, string> = { clear: '맑음', clouds: '구름 조금', overcast: '흐림', fog: '안개', rain: '비', snow: '눈' };
+function weatherNow(): string {
+  if (!sky.place) return '지금은 시각에만 맞춰 그려요.';
+  const weather = sky.weather();
+  if (weather) return `지금 ${PLACES[sky.place][0]} 날씨: ${WEATHER[weather]}`;
+  return sky.failed ? '날씨를 받지 못했어요. 지금은 시각에만 맞춰 그려요.' : '날씨를 받고 있어요.';
+}
+// Keys rather than a <select>: WebKit styles a select's inside with a style sheet that the page's own policy refuses.
+const places = () => `<div class="chips" role="group" aria-label="날씨를 볼 지역">${[['', '날씨 없이'], ...Object.entries(PLACES).map(([id, [name]]) => [id, name])].map(([id, name]) => `<button type="button" data-place="${id}" aria-pressed="${sky.place === id}">${name}</button>`).join('')}</div>`;
 
 function draw(): void {
   const flow = 'n' in route;
@@ -331,7 +354,7 @@ function draw(): void {
   document.body.classList.remove('breathing');
   document.body.classList.toggle('reading', route.at === 'week' || route.at === 'log');
   foot.innerHTML = '';
-  if (route.at === 'week' || route.at === 'log' || route.at === 'more') scene.show(1, light());
+  if (route.at === 'week' || route.at === 'log' || route.at === 'more') scene.show(1);
   switch (route.at) {
     case 'today': drawToday(); break;
     case 'week': drawWeek(); break;
@@ -426,6 +449,13 @@ document.addEventListener('click', (event) => {
   const d = b.dataset;
   const group = b.closest<HTMLElement>('[data-group]')?.dataset.group;
   if (group) return choose(group, Number(d.i), b);
+  if (d.place !== undefined) {
+    sky.pick(d.place);
+    if (route.at === 'today') return draw(); // The offer has been answered.
+    for (const key of b.parentElement!.children) key.setAttribute('aria-pressed', String(key === b));
+    $('weather').textContent = weatherNow();
+    return void lookOut();
+  }
   if (d.open) { const from = history.state; history.pushState({ depth: Number(from?.depth ?? 0) + 1 }, '', d.open); return arrive(); }
   if (d.tab) {
     if (d.tab === route.at) return scrollTo({ top: 0, behavior: 'smooth' });
@@ -472,6 +502,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (dayOf(new Date()) !== today && (route.at === 'am' || route.at === 'now' || route.at === 'pm')) { today = dayOf(new Date()); return home(); }
   today = dayOf(new Date());
+  void lookOut();
   if (document.body.classList.contains('breathing')) void stayLit(true);
   if (route.at === 'today' && !editing) draw();
 });
@@ -479,4 +510,6 @@ document.addEventListener('visibilitychange', () => {
 followViewport(document.documentElement, document.body);
 holdInstallPrompt(() => { if (route.at === 'more') draw(); });
 draw();
+void lookOut();
+setInterval(() => void lookOut(), 60_000);
 registerOffline();
